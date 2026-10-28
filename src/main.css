@@ -1,0 +1,152 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 330 33% 99%;
+    --foreground: 260 56% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 260 56% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 260 56% 12%;
+    --primary: 322 90% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 268 72% 45%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 268 20% 96%;
+    --muted-foreground: 258 11% 45%;
+    --accent: 18 94% 62%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 77% 54%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 266 18% 89%;
+    --input: 266 18% 86%;
+    --ring: 322 90% 48%;
+    --radius: 0.9rem;
+    --chart-1: 322 90% 48%;
+    --chart-2: 268 72% 45%;
+    --chart-3: 224 72% 50%;
+    --chart-4: 18 94% 62%;
+    --chart-5: 153 62% 42%;
+    --sidebar-background: 260 65% 12%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 322 90% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 268 44% 22%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 268 28% 25%;
+    --sidebar-ring: 322 90% 48%;
+  }
+
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'DM Sans', system-ui, sans-serif;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-display {
+    font-family: 'Manrope', 'DM Sans', system-ui, sans-serif;
+  }
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: rgba(233, 12, 143, 0.18);
+    color: #281044;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8;
+  }
+  .bg-brand-gradient {
+    background: linear-gradient(115deg, #f20b98 0%, #a914b8 48%, #2445b8 100%);
+  }
+  .bg-soft-gradient {
+    background:
+      radial-gradient(circle at 15% 15%, rgba(242, 11, 152, 0.08), transparent 32%),
+      radial-gradient(circle at 88% 20%, rgba(45, 70, 197, 0.09), transparent 30%), #fbf9fc;
+  }
+  .text-gradient {
+    background: linear-gradient(115deg, #ec0b96, #8f16bb 55%, #2445b8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .text-gradient-bright {
+    background: linear-gradient(105deg, #ff5db9 5%, #ff8c61 48%, #8eb4ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[.2em] text-primary;
+  }
+  .section-title {
+    @apply mt-2 font-display text-3xl font-black tracking-tight text-foreground sm:text-4xl;
+  }
+  .status-success {
+    @apply bg-emerald-100 text-emerald-700 hover:bg-emerald-100;
+  }
+  .status-danger {
+    @apply bg-red-100 text-red-700 hover:bg-red-100;
+  }
+  .status-warning {
+    @apply bg-amber-100 text-amber-800 hover:bg-amber-100;
+  }
+  .status-info {
+    @apply bg-blue-100 text-blue-700 hover:bg-blue-100;
+  }
+  .status-demo {
+    @apply bg-violet-100 text-violet-700 hover:bg-violet-100;
+  }
+  .data-table {
+    @apply w-full min-w-[700px] border-collapse text-left text-sm;
+  }
+  .data-table thead {
+    @apply bg-muted/60 text-[11px] uppercase tracking-[.08em] text-muted-foreground;
+  }
+  .data-table th {
+    @apply whitespace-nowrap px-5 py-3 font-bold;
+  }
+  .data-table td {
+    @apply border-t border-border/70 px-5 py-4 align-middle;
+  }
+  .data-table tbody tr {
+    @apply transition hover:bg-muted/30;
+  }
+  .data-table td > span:not(.inline-flex) {
+    @apply mt-1 block text-xs text-muted-foreground;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .h-13 {
+    height: 3.25rem;
+  }
+}

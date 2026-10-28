@@ -1,0 +1,74 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { Toaster } from '@/components/ui/toaster'
+import { AuthProvider } from '@/contexts/AuthContext'
+import { CartProvider } from '@/contexts/CartContext'
+import { StoreLayout } from '@/components/StoreLayout'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { AdminLayout } from '@/components/admin/AdminLayout'
+import HomePage from '@/pages/HomePage'
+import ShopPage from '@/pages/ShopPage'
+import ProductPage from '@/pages/ProductPage'
+import CartPage from '@/pages/CartPage'
+import CheckoutPage from '@/pages/CheckoutPage'
+import AuthPage from '@/pages/AuthPage'
+import AccountPage from '@/pages/AccountPage'
+import DashboardPage from '@/pages/admin/DashboardPage'
+import OrdersPage from '@/pages/admin/OrdersPage'
+import ProductsPage from '@/pages/admin/ProductsPage'
+import CostCalculatorPage from '@/pages/admin/CostCalculatorPage'
+import InventoryPage from '@/pages/admin/InventoryPage'
+import FinancePage from '@/pages/admin/FinancePage'
+import PayablesPage from '@/pages/admin/PayablesPage'
+import CustomersPage from '@/pages/admin/CustomersPage'
+import CouponsPage from '@/pages/admin/CouponsPage'
+import SettingsPage from '@/pages/admin/SettingsPage'
+import NotFound from '@/pages/NotFound'
+
+const queryClient = new QueryClient()
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <CartProvider>
+              <Routes>
+                <Route element={<StoreLayout />}>
+                  <Route index element={<HomePage />} />
+                  <Route path="loja" element={<ShopPage />} />
+                  <Route path="produto/:slug" element={<ProductPage />} />
+                  <Route path="carrinho" element={<CartPage />} />
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="finalizar-pedido" element={<CheckoutPage />} />
+                    <Route path="minha-conta" element={<AccountPage />} />
+                  </Route>
+                </Route>
+                <Route path="entrar" element={<AuthPage />} />
+                <Route element={<ProtectedRoute admin />}>
+                  <Route path="painel" element={<AdminLayout />}>
+                    <Route index element={<DashboardPage />} />
+                    <Route path="pedidos" element={<OrdersPage />} />
+                    <Route path="produtos" element={<ProductsPage />} />
+                    <Route path="custos" element={<CostCalculatorPage />} />
+                    <Route path="estoque" element={<InventoryPage />} />
+                    <Route path="financeiro" element={<FinancePage />} />
+                    <Route path="contas" element={<PayablesPage />} />
+                    <Route path="clientes" element={<CustomersPage />} />
+                    <Route path="cupons" element={<CouponsPage />} />
+                    <Route path="configuracoes" element={<SettingsPage />} />
+                  </Route>
+                </Route>
+                <Route path="/login" element={<Navigate to="/entrar" replace />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+              <Toaster />
+            </CartProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  )
+}

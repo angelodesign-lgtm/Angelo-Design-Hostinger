@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  CreditCard,
+  Gift,
+  LockKeyhole,
+  MessageCircle,
+  QrCode,
+} from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
+import { useCart } from '@/contexts/CartContext'
+import { money, errorMessage } from '@/lib/format'
+import { publicApi } from '@/services/store'
+import type {
+  CheckoutResult,
+  CouponValidation,
+  PaymentMethod,
+  PublicStoreConfig,
+} from '@/lib/types'
+import { PageIntro } from '@/components/PageIntro'
+import { LoadingState } from '@/components/LoadingState'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { useToast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
+
+export default function CheckoutPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { toast } = useToast()
+  const { user, refreshUser } = useAuth()
+  const { items, subtotal, clearCart } = useCart()
+  const coupon = (location.state as { coupon?: CouponValidation } | null)?.coupon ?? null
+  const [config, setConfig] = useState<PublicStoreConfig | null>(null)
+  const [method, setMethod] = useState<PaymentMethod>('pix')
+  const [useCashback, setUseCashback] = useState(false)
+  const [name, setName] = useState(user?.name ?? '')
+  const [phone, setPhone] = useState(user?.phone ?? '')
+  const [notes, setNotes] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [result, setResult] = useState<CheckoutResult | null>(null)
+
+  useEffect(() => {
+    publicApi
+      .config()
+      .then(setConfig)
+      .catch((error) =>
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao carregar checkout',
+          description: errorMessage(error),
+        }),
+      )
+  }, [toast])
+
+  const afterCoupon = Math.max(0, subtotal - (coupon?.discount ?? 0))
+  const cashback = useMemo(
+    () =>
+      Math.min(
+        Number(user?.cashback_balance || 0),
+        (afterCoupon * Number(config?.cashbackMaxUsePercent || 0)) / 100,
+      ),
+    [user, afterCoupon, config],
+  )
+  const total = Math.max(0, afterCoupon - (useCashback ? cashback : 0))
+  const earned = (total * Number(config?.cashbackPercent || 0)) / 100
+
+  const submit = async () => {
+    if (!name.trim() || phone.replace(/\D/g, '').length < 10) {
+      toast({
+        variant: 'destructive',
+        title: 'Revise seus dados',
+        description: 'Informe seu nome e um telefone válido.',
+      })
+      return
+    }
+    setSubmitting(true)
+    try {
+      const checkout = await publicApi.checkout({
+        items: items.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+        couponCode: coupon?.code,
+        useCashback,
+        cashbackAmount: cashback,
+        paymentMethod: method,
+        customerName: name,
+        customerPhone: phone,
+        notes,
+      })
+      setResult(checkout)
+      await clearCart()
+      await refreshUser()
+      if (!checkout.demo && checkout.paymentUrl) window.location.assign(checkout.paymentUrl)
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Não foi possível finalizar',
+        description: errorMessage(error),
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (!config) return <LoadingState label="Preparando pagamento seguro..." />
+  if (!result && items.length === 0)
+    return (
+      <div className="container-page py-24 text-center">
+        <h1 className="font-display text-3xl font-bold">Seu carrinho está vazio</h1>
+        <Button asChild className="mt-6">
+          <Link to="/loja">Escolher produtos</Link>
+        </Button>
+      </div>
+    )
+
+  return (
+    <>
+      <PageIntro
+        eyebrow="Última etapa"
+        title="Finalizar pedido"
+        description="Confira seus dados e escolha como deseja pagar."
+      />
+      <section className="container-page py-10 sm:py-14">
+        <Link
+          to="/carrinho"
+          className="mb-7 inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Voltar ao carrinho
+        </Link>
+        {!config.paymentConfigured && (
+          <Alert className="mb-7 border-amber-300 bg-amber-50 text-amber-950">
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <AlertTitle>Checkout em modo de demonstração</AlertTitle>
+            <AlertDescription>
+              As credenciais do Mercado Pago ainda não foram cadastradas pelo administrador. Seu
+              pedido será salvo, mas nenhuma cobrança real será feita.
+            </AlertDescription>
+          </Alert>
+        )}
+        <div className="grid gap-8 lg:grid-cols-[1fr_390px]">
+          <div className="space-y-6">
+            <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-7">
+              <div className="mb-6 flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-bold text-white">
+                  1
+                </span>
+                <h2 className="font-display text-xl font-bold">Seus dados</h2>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Nome completo</Label>
+                  <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">WhatsApp</Label>
+                  <Input
+                    id="phone"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="(64) 9 9999-9999"
+                  />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="email">E-mail</Label>
+                  <Input id="email" value={user?.email ?? ''} disabled />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="notes">Observações do pedido</Label>
+                  <Textarea
+                    id="notes"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="Ex.: enviarei a arte pelo WhatsApp; preciso para determinada data..."
+                    rows={4}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {Number(user?.cashback_balance || 0) > 0 && (
+              <div className="rounded-3xl border border-primary/20 bg-primary/[.035] p-6 sm:p-7">
+                <div className="flex items-start gap-4">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+                    <Gift className="h-5 w-5" />
+                  </span>
+                  <div className="flex-1">
+                    <h2 className="font-display text-lg font-bold">Usar meu cashback</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Você tem{' '}
+                      <strong className="text-primary">{money(user?.cashback_balance)}</strong>. É
+                      possível usar até {config.cashbackMaxUsePercent}% do valor desta compra.
+                    </p>
+                    <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm font-semibold">
+                      <Checkbox
+                        checked={useCashback}
+                        onCheckedChange={(value) => setUseCashback(Boolean(value))}
+                      />
+                      Aplicar {money(cashback)} neste pedido
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-7">
+              <div className="mb-6 flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-bold text-white">
+                  2
+                </span>
+                <h2 className="font-display text-xl font-bold">Pagamento</h2>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { value: 'pix' as const, icon: QrCode, title: 'Pix', text: 'Rápido e prático' },
+                  {
+                    value: 'card' as const,
+                    icon: CreditCard,
+                    title: 'Cartão',
+                    text: 'Crédito pelo Mercado Pago',
+                  },
+                ].map(({ value, icon: Icon, title, text }) => (
+                  <button
+                    key={value}
+                    onClick={() => setMethod(value)}
+                    className={cn(
+                      'flex items-center gap-4 rounded-2xl border p-5 text-left transition',
+                      method === value
+                        ? 'border-primary bg-primary/[.045] ring-2 ring-primary/15'
+                        : 'border-border hover:border-primary/40',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'grid h-11 w-11 place-items-center rounded-xl',
+                        method === value
+                          ? 'bg-primary text-white'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="font-bold">{title}</p>
+                      <p className="text-xs text-muted-foreground">{text}</p>
+                    </div>
+                    {method === value && <CheckCircle2 className="ml-auto h-5 w-5 text-primary" />}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
+                <LockKeyhole className="h-4 w-4 text-emerald-600" />
+                {config.paymentConfigured
+                  ? 'Pagamento processado com segurança pelo Mercado Pago.'
+                  : 'Simulação: nenhuma informação de cartão será solicitada ou cobrada.'}
+              </div>
+            </div>
+          </div>
+
+          <aside className="h-fit rounded-[1.75rem] border border-border/70 bg-white p-6 shadow-lg shadow-primary/5 lg:sticky lg:top-28">
+            <h2 className="font-display text-xl font-bold">Resumo</h2>
+            <div className="mt-5 max-h-60 space-y-4 overflow-y-auto pr-1">
+              {items.map((item) => (
+                <div key={`${item.productId}:${item.variantId}`} className="flex gap-3">
+                  <img src={item.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">
+                      {item.quantity}x {item.name}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{item.size}</p>
+                  </div>
+                  <span className="text-sm font-semibold">
+                    {money(item.unitPrice * item.quantity)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 space-y-3 border-t border-border pt-5 text-sm">
+              <div className="flex justify-between text-muted-foreground">
+                <span>Subtotal</span>
+                <span>{money(subtotal)}</span>
+              </div>
+              {coupon && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Cupom {coupon.code}</span>
+                  <span>− {money(coupon.discount)}</span>
+                </div>
+              )}
+              {useCashback && (
+                <div className="flex justify-between text-primary">
+                  <span>Cashback usado</span>
+                  <span>− {money(cashback)}</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-border pt-4">
+                <strong>Total</strong>
+                <strong className="font-display text-2xl text-primary">{money(total)}</strong>
+              </div>
+            </div>
+            <div className="mt-5 rounded-2xl bg-emerald-50 p-4 text-xs leading-relaxed text-emerald-900">
+              <Gift className="mb-2 h-4 w-4" />
+              Você ganhará aproximadamente <strong>{money(earned)}</strong> de cashback quando o
+              pagamento for aprovado.
+            </div>
+            <Button
+              size="lg"
+              className="mt-6 h-13 w-full rounded-full font-bold"
+              onClick={submit}
+              disabled={submitting}
+            >
+              {submitting
+                ? 'Registrando pedido...'
+                : config.paymentConfigured
+                  ? `Pagar ${money(total)}`
+                  : 'Registrar pedido demonstrativo'}
+            </Button>
+          </aside>
+        </div>
+      </section>
+
+      <Dialog
+        open={Boolean(result?.demo)}
+        onOpenChange={(open) => {
+          if (!open) navigate('/minha-conta')
+        }}
+      >
+        <DialogContent className="max-w-md rounded-3xl">
+          <DialogHeader className="items-center text-center">
+            <span className="mb-2 grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="h-8 w-8" />
+            </span>
+            <DialogTitle className="font-display text-2xl">Pedido registrado!</DialogTitle>
+            <DialogDescription>
+              O pedido <strong>{result?.orderNumber}</strong> foi salvo em modo de demonstração.
+              Nenhuma cobrança foi realizada.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-2xl bg-muted p-4 text-center">
+            <span className="text-xs text-muted-foreground">Total do pedido</span>
+            <strong className="mt-1 block font-display text-2xl text-primary">
+              {money(result?.total)}
+            </strong>
+          </div>
+          <DialogFooter className="flex-col gap-2 sm:flex-col">
+            <Button asChild className="w-full rounded-full bg-[#25D366] hover:bg-[#20bd5a]">
+              <a href={result?.whatsappUrl} target="_blank" rel="noreferrer">
+                <MessageCircle className="mr-2 h-5 w-5" />
+                Encaminhar no WhatsApp
+              </a>
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full rounded-full"
+              onClick={() => navigate('/minha-conta')}
+            >
+              Ver meus pedidos
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

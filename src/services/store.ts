@@ -1,0 +1,115 @@
+import pb from '@/lib/pocketbase/client'
+import type {
+  CartRecord,
+  CheckoutResult,
+  CostCalculation,
+  Coupon,
+  CouponValidation,
+  FinancialEntry,
+  InventoryItem,
+  Order,
+  Payable,
+  Product,
+  PublicStoreConfig,
+  StoreSettings,
+  UserProfile,
+} from '@/lib/types'
+
+export const productsService = {
+  list: () => pb.collection('products').getFullList<Product>({ sort: '-featured,name' }),
+  getById: (id: string) => pb.collection('products').getOne<Product>(id),
+  create: (data: Partial<Product>) => pb.collection('products').create<Product>(data),
+  update: (id: string, data: Partial<Product>) =>
+    pb.collection('products').update<Product>(id, data),
+  remove: (id: string) => pb.collection('products').delete(id),
+}
+
+export const cartService = {
+  getCurrent: async () => {
+    const records = await pb.collection('carts').getFullList<CartRecord>({ sort: '-updated' })
+    return records[0] ?? null
+  },
+  create: (customer: string, items: CartRecord['items']) =>
+    pb.collection('carts').create<CartRecord>({ customer, items }),
+  update: (id: string, items: CartRecord['items']) =>
+    pb.collection('carts').update<CartRecord>(id, { items }),
+}
+
+export const ordersService = {
+  list: () => pb.collection('orders').getFullList<Order>({ sort: '-created' }),
+  update: (id: string, data: Partial<Order>) => pb.collection('orders').update<Order>(id, data),
+}
+
+export const couponsService = {
+  list: () => pb.collection('coupons').getFullList<Coupon>({ sort: '-active,code' }),
+  create: (data: Partial<Coupon>) => pb.collection('coupons').create<Coupon>(data),
+  update: (id: string, data: Partial<Coupon>) => pb.collection('coupons').update<Coupon>(id, data),
+  remove: (id: string) => pb.collection('coupons').delete(id),
+}
+
+export const inventoryService = {
+  list: () => pb.collection('inventory').getFullList<InventoryItem>({ sort: 'name' }),
+  create: (data: Partial<InventoryItem>) => pb.collection('inventory').create<InventoryItem>(data),
+  update: (id: string, data: Partial<InventoryItem>) =>
+    pb.collection('inventory').update<InventoryItem>(id, data),
+  remove: (id: string) => pb.collection('inventory').delete(id),
+}
+
+export const payablesService = {
+  list: () => pb.collection('payables').getFullList<Payable>({ sort: 'due_date' }),
+  create: (data: Partial<Payable>) => pb.collection('payables').create<Payable>(data),
+  update: (id: string, data: Partial<Payable>) =>
+    pb.collection('payables').update<Payable>(id, data),
+  remove: (id: string) => pb.collection('payables').delete(id),
+}
+
+export const financeService = {
+  list: () =>
+    pb.collection('financial_entries').getFullList<FinancialEntry>({ sort: '-entry_date' }),
+  create: (data: Partial<FinancialEntry>) =>
+    pb.collection('financial_entries').create<FinancialEntry>(data),
+  update: (id: string, data: Partial<FinancialEntry>) =>
+    pb.collection('financial_entries').update<FinancialEntry>(id, data),
+  remove: (id: string) => pb.collection('financial_entries').delete(id),
+}
+
+export const costService = {
+  list: () => pb.collection('cost_calculations').getFullList<CostCalculation>({ sort: '-created' }),
+  create: (data: Partial<CostCalculation>) =>
+    pb.collection('cost_calculations').create<CostCalculation>(data),
+  remove: (id: string) => pb.collection('cost_calculations').delete(id),
+}
+
+export const customersService = {
+  list: () => pb.collection('users').getFullList<UserProfile>({ sort: 'name' }),
+  update: (id: string, data: Partial<UserProfile>) =>
+    pb.collection('users').update<UserProfile>(id, data),
+}
+
+export const settingsService = {
+  get: async () => {
+    const records = await pb.collection('store_settings').getFullList<StoreSettings>()
+    return records[0]
+  },
+  update: (id: string, data: Partial<StoreSettings> & { mercadopago_access_token?: string }) =>
+    pb.collection('store_settings').update<StoreSettings>(id, data),
+}
+
+export const publicApi = {
+  config: () => pb.send<PublicStoreConfig>('/backend/v1/angelo/config', { method: 'GET' }),
+  validateCoupon: (code: string, subtotal: number) =>
+    pb.send<CouponValidation>('/backend/v1/angelo/coupon', {
+      method: 'POST',
+      body: { code, subtotal },
+    }),
+  checkout: (data: {
+    items: Array<{ productId: string; variantId: string; quantity: number }>
+    couponCode?: string
+    useCashback: boolean
+    cashbackAmount?: number
+    paymentMethod: 'pix' | 'card'
+    customerName: string
+    customerPhone: string
+    notes?: string
+  }) => pb.send<CheckoutResult>('/backend/v1/angelo/checkout', { method: 'POST', body: data }),
+}

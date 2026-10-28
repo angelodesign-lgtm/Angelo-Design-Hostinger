@@ -1,0 +1,231 @@
+export type UserRole = 'cliente' | 'admin'
+
+export interface Address {
+  street?: string
+  number?: string
+  complement?: string
+  district?: string
+  city?: string
+  state?: string
+  zip?: string
+}
+
+export interface UserProfile {
+  id: string
+  email: string
+  name: string
+  phone: string
+  role: UserRole
+  cashback_balance: number
+  address?: Address
+  avatar?: string
+  created: string
+  updated: string
+}
+
+export interface ProductVariant {
+  id: string
+  size: string
+  material: string
+  finish: string
+  price_delta: number
+  cost_delta?: number
+  stock: number
+}
+
+export interface Product {
+  id: string
+  name: string
+  slug: string
+  short_description: string
+  description: string
+  category: string
+  image_url: string
+  base_price: number
+  cost_price: number
+  featured: boolean
+  active: boolean
+  variants: ProductVariant[]
+  stock_quantity: number
+  min_stock: number
+  unit: string
+  created: string
+  updated: string
+}
+
+export interface CartItem {
+  productId: string
+  variantId: string
+  name: string
+  slug: string
+  imageUrl: string
+  size: string
+  material: string
+  finish: string
+  unitPrice: number
+  quantity: number
+  stock: number
+}
+
+export interface CartRecord {
+  id: string
+  customer: string
+  items: CartItem[]
+}
+
+export type PaymentMethod = 'pix' | 'card'
+export type PaymentStatus =
+  | 'demonstracao'
+  | 'pendente'
+  | 'aprovado'
+  | 'recusado'
+  | 'reembolsado'
+  | 'cancelado'
+export type OrderStatus = 'novo' | 'em_producao' | 'pronto' | 'concluido' | 'cancelado'
+
+export interface OrderItem {
+  product_id: string
+  name: string
+  image_url: string
+  variant_id: string
+  size: string
+  material: string
+  finish: string
+  quantity: number
+  unit_price: number
+  line_total: number
+}
+
+export interface Order {
+  id: string
+  order_number: string
+  customer: string
+  customer_name: string
+  customer_email: string
+  customer_phone: string
+  items: OrderItem[]
+  subtotal: number
+  discount_amount: number
+  cashback_used: number
+  total: number
+  cashback_earned: number
+  coupon_code: string
+  payment_method: PaymentMethod
+  payment_status: PaymentStatus
+  status: OrderStatus
+  notes: string
+  mp_preference_id: string
+  mp_payment_id: string
+  payment_url: string
+  created: string
+  updated: string
+}
+
+export interface Coupon {
+  id: string
+  code: string
+  type: 'percent' | 'fixed'
+  value: number
+  min_order: number
+  expires_at: string
+  active: boolean
+  usage_limit: number
+  used_count: number
+  created: string
+  updated: string
+}
+
+export interface InventoryItem {
+  id: string
+  name: string
+  category: string
+  unit: string
+  current_quantity: number
+  min_quantity: number
+  unit_cost: number
+  supplier: string
+  active: boolean
+  created: string
+  updated: string
+}
+
+export interface Payable {
+  id: string
+  description: string
+  amount: number
+  due_date: string
+  status: 'pendente' | 'pago' | 'atrasado'
+  category: string
+  notes: string
+  created: string
+  updated: string
+}
+
+export interface FinancialEntry {
+  id: string
+  description: string
+  type: 'entrada' | 'saida'
+  category: string
+  amount: number
+  entry_date: string
+  status: 'previsto' | 'realizado'
+  order?: string
+  created: string
+  updated: string
+}
+
+export interface CostCalculation {
+  id: string
+  name: string
+  width: number
+  height: number
+  quantity: number
+  material: string
+  material_cost_sqm: number
+  finish: string
+  finish_cost_unit: number
+  labor_cost: number
+  waste_percent: number
+  margin_percent: number
+  total_cost: number
+  unit_cost: number
+  suggested_price: number
+  created: string
+}
+
+export interface StoreSettings {
+  id: string
+  company_name: string
+  whatsapp: string
+  cashback_percent: number
+  cashback_max_use_percent: number
+  minimum_order: number
+  mercadopago_public_key: string
+  created: string
+  updated: string
+}
+
+export interface PublicStoreConfig {
+  cashbackPercent: number
+  cashbackMaxUsePercent: number
+  minimumOrder: number
+  paymentConfigured: boolean
+  whatsapp: string
+}
+
+export interface CouponValidation {
+  code: string
+  discount: number
+  type: 'percent' | 'fixed'
+  value: number
+}
+
+export interface CheckoutResult {
+  demo: boolean
+  orderId: string
+  orderNumber: string
+  total: number
+  paymentUrl?: string
+  whatsappUrl: string
+  message?: string
+}

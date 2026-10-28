@@ -1,0 +1,314 @@
+import { useEffect, useMemo, useState } from 'react'
+import { MessageCircle, Search } from 'lucide-react'
+import type { Order, OrderStatus, PaymentStatus } from '@/lib/types'
+import { ordersService } from '@/services/store'
+import {
+  date,
+  errorMessage,
+  money,
+  normalizeWhatsApp,
+  orderStatusLabel,
+  paymentStatusLabel,
+} from '@/lib/format'
+import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
+import { StatusBadge } from '@/components/StatusBadge'
+import { LoadingState } from '@/components/LoadingState'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { useToast } from '@/hooks/use-toast'
+
+const orderStatuses = Object.entries(orderStatusLabel) as Array<[OrderStatus, string]>
+const paymentStatuses = Object.entries(paymentStatusLabel) as Array<[PaymentStatus, string]>
+
+export default function OrdersPage() {
+  const { toast } = useToast()
+  const [orders, setOrders] = useState<Order[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('all')
+  const [selected, setSelected] = useState<Order | null>(null)
+
+  useEffect(() => {
+    ordersService
+      .list()
+      .then(setOrders)
+      .finally(() => setLoading(false))
+  }, [])
+  const filtered = useMemo(
+    () =>
+      orders.filter(
+        (order) =>
+          (status === 'all' || order.status === status) &&
+          (!search ||
+            `${order.order_number} ${order.customer_name} ${order.customer_phone}`
+              .toLowerCase()
+              .includes(search.toLowerCase())),
+      ),
+    [orders, status, search],
+  )
+
+  const update = async (order: Order, data: Partial<Order>) => {
+    try {
+      const updated = await ordersService.update(order.id, data)
+      setOrders((items) => items.map((item) => (item.id === updated.id ? updated : item)))
+      setSelected((item) => (item?.id === updated.id ? updated : item))
+      toast({ title: 'Pedido atualizado' })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao atualizar',
+        description: errorMessage(error),
+      })
+    }
+  }
+
+  const whatsapp = (order: Order) => {
+    const lines = [
+      `Novo pedido ${order.order_number}`,
+      `Cliente: ${order.customer_name}`,
+      `Telefone: ${order.customer_phone}`,
+      '',
+      'Itens:',
+      ...order.items.map(
+        (item) =>
+          `• ${item.quantity}x ${item.name} — ${item.size}, ${item.material}, ${item.finish}`,
+      ),
+      '',
+      `Total: ${money(order.total)}`,
+      `Pagamento: ${paymentStatusLabel[order.payment_status]}`,
+    ]
+    return `https://wa.me/${normalizeWhatsApp('(64) 9 9264-2950')}?text=${encodeURIComponent(lines.join('\n'))}`
+  }
+
+  return (
+    <>
+      <AdminPageHeader
+        title="Pedidos"
+        description="Acompanhe pagamentos, andamento da produção e encaminhe resumos pelo WhatsApp."
+      />
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
+        <div className="relative max-w-lg flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Buscar pedido ou cliente..."
+            className="bg-white pl-9"
+          />
+        </div>
+        <Select value={status} onValueChange={setStatus}>
+          <SelectTrigger className="w-full bg-white sm:w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os status</SelectItem>
+            {orderStatuses.map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {loading ? (
+        <LoadingState />
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Pedido</th>
+                  <th>Cliente</th>
+                  <th>Pagamento</th>
+                  <th>Produção</th>
+                  <th>Total</th>
+                  <th className="text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((order) => (
+                  <tr key={order.id}>
+                    <td>
+                      <button
+                        className="text-left font-bold text-primary hover:underline"
+                        onClick={() => setSelected(order)}
+                      >
+                        {order.order_number}
+                      </button>
+                      <span>{date(order.created, true)}</span>
+                    </td>
+                    <td>
+                      <strong>{order.customer_name}</strong>
+                      <span>{order.customer_phone}</span>
+                    </td>
+                    <td>
+                      <StatusBadge
+                        status={order.payment_status}
+                        label={paymentStatusLabel[order.payment_status]}
+                      />
+                    </td>
+                    <td>
+                      <StatusBadge status={order.status} label={orderStatusLabel[order.status]} />
+                    </td>
+                    <td className="font-semibold">{money(order.total)}</td>
+                    <td>
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setSelected(order)}>
+                          Detalhes
+                        </Button>
+                        <Button size="icon" variant="ghost" asChild className="text-[#20b85a]">
+                          <a
+                            href={whatsapp(order)}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label="Encaminhar para WhatsApp"
+                          >
+                            <MessageCircle className="h-4 w-4" />
+                          </a>
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                      Nenhum pedido encontrado.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">{selected?.order_number}</DialogTitle>
+            <DialogDescription>
+              {selected && `${selected.customer_name} • ${date(selected.created, true)}`}
+            </DialogDescription>
+          </DialogHeader>
+          {selected && (
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    Status da produção
+                  </label>
+                  <Select
+                    value={selected.status}
+                    onValueChange={(value: OrderStatus) => void update(selected, { status: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {orderStatuses.map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    Status do pagamento
+                  </label>
+                  <Select
+                    value={selected.payment_status}
+                    onValueChange={(value: PaymentStatus) =>
+                      void update(selected, { payment_status: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {paymentStatuses.map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-muted/60 p-4">
+                <p className="font-bold">Itens</p>
+                <div className="mt-3 space-y-3">
+                  {selected.items.map((item) => (
+                    <div
+                      key={`${item.product_id}:${item.variant_id}`}
+                      className="flex gap-3 border-t border-border pt-3 first:border-0 first:pt-0"
+                    >
+                      <img
+                        src={item.image_url}
+                        alt=""
+                        className="h-12 w-12 rounded-lg object-cover"
+                      />
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold">
+                          {item.quantity}x {item.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.size} • {item.material} • {item.finish}
+                        </p>
+                      </div>
+                      <span className="text-sm font-semibold">{money(item.line_total)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="grid gap-2 text-sm sm:grid-cols-2">
+                <p>
+                  Subtotal: <strong>{money(selected.subtotal)}</strong>
+                </p>
+                <p>
+                  Desconto:{' '}
+                  <strong>{money(selected.discount_amount + selected.cashback_used)}</strong>
+                </p>
+                <p>
+                  Cashback gerado: <strong>{money(selected.cashback_earned)}</strong>
+                </p>
+                <p>
+                  Total: <strong className="text-primary">{money(selected.total)}</strong>
+                </p>
+              </div>
+              {selected.notes && (
+                <div>
+                  <p className="text-xs font-bold uppercase text-muted-foreground">Observações</p>
+                  <p className="mt-2 text-sm">{selected.notes}</p>
+                </div>
+              )}
+              <Button asChild className="w-full bg-[#25D366] hover:bg-[#20bd5a]">
+                <a href={whatsapp(selected)} target="_blank" rel="noreferrer">
+                  <MessageCircle className="mr-2 h-4 w-4" />
+                  Encaminhar resumo no WhatsApp
+                </a>
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

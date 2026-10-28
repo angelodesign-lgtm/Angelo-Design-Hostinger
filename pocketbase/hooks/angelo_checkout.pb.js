@@ -1,0 +1,451 @@
+routerAdd('GET', '/backend/v1/angelo/config', (e) => {
+  const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
+  if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
+  const settings = rows[0]
+  return e.json(200, {
+    cashbackPercent: settings.getFloat('cashback_percent'),
+    cashbackMaxUsePercent: settings.getFloat('cashback_max_use_percent'),
+    minimumOrder: settings.getFloat('minimum_order'),
+    paymentConfigured: settings.getString('mercadopago_access_token') !== '',
+    whatsapp: settings.getString('whatsapp'),
+  })
+})
+
+routerAdd('POST', '/backend/v1/angelo/coupon', (e) => {
+  const info = e.requestInfo()
+  const subtotal = Math.max(0, Number(info.body.subtotal || 0))
+  const normalized = String(info.body.code || '')
+    .trim()
+    .toUpperCase()
+  if (!/^[A-Z0-9_-]{2,40}$/.test(normalized)) throw new BadRequestError('Código de cupom inválido')
+
+  const rows = e.app.findRecordsByFilter('coupons', "code = '" + normalized + "'", '', 1, 0)
+  if (rows.length === 0) throw new BadRequestError('Cupom não encontrado')
+  const coupon = rows[0]
+  if (!coupon.getBool('active')) throw new BadRequestError('Este cupom está inativo')
+  if (subtotal < coupon.getFloat('min_order')) {
+    throw new BadRequestError(
+      'Este cupom exige um pedido mínimo de R$ ' +
+        coupon.getFloat('min_order').toFixed(2).replace('.', ','),
+    )
+  }
+  const expiresAt = coupon.getString('expires_at')
+  if (expiresAt && new Date(expiresAt).getTime() < Date.now())
+    throw new BadRequestError('Este cupom expirou')
+  const limit = coupon.getInt('usage_limit')
+  if (limit > 0 && coupon.getInt('used_count') >= limit)
+    throw new BadRequestError('Este cupom atingiu o limite de usos')
+
+  let discount =
+    coupon.getString('type') === 'percent'
+      ? (subtotal * coupon.getFloat('value')) / 100
+      : coupon.getFloat('value')
+  discount = Math.round((Math.min(subtotal, discount) + Number.EPSILON) * 100) / 100
+  return e.json(200, {
+    code: normalized,
+    discount: discount,
+    type: coupon.getString('type'),
+    value: coupon.getFloat('value'),
+  })
+})
+
+routerAdd(
+  'POST',
+  '/backend/v1/angelo/checkout',
+  (e) => {
+    const info = e.requestInfo()
+    const body = info.body || {}
+    const requestedItems = Array.isArray(body.items) ? body.items : []
+    if (requestedItems.length === 0) throw new BadRequestError('Seu carrinho está vazio')
+    if (requestedItems.length > 50) throw new BadRequestError('Carrinho com itens demais')
+    if (body.paymentMethod !== 'pix' && body.paymentMethod !== 'card')
+      throw new BadRequestError('Forma de pagamento inválida')
+
+    const customer = e.auth
+    const settingsRows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
+    if (settingsRows.length === 0) throw new Error('Configurações da loja não encontradas')
+    const settings = settingsRows[0]
+    const items = []
+    let subtotal = 0
+
+    for (let i = 0; i < requestedItems.length; i++) {
+      const requested = requestedItems[i]
+      const quantity = Math.floor(Number(requested.quantity || 0))
+      if (!requested.productId || !requested.variantId || quantity < 1 || quantity > 1000)
+        throw new BadRequestError('Um item do carrinho é inválido')
+
+      let product
+      try {
+        product = e.app.findRecordById('products', String(requested.productId))
+      } catch (_) {
+        throw new BadRequestError('Um produto do carrinho não está mais disponível')
+      }
+      if (!product.getBool('active'))
+        throw new BadRequestError(product.getString('name') + ' não está disponível')
+
+      const rawVariants = product.getString('variants')
+      const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []
+      let variant = null
+      for (let j = 0; j < variants.length; j++) {
+        if (String(variants[j].id) === String(requested.variantId)) {
+          variant = variants[j]
+          break
+        }
+      }
+      if (!variant)
+        throw new BadRequestError('Escolha uma variação válida para ' + product.getString('name'))
+      if (Number(variant.stock || 0) < quantity)
+        throw new BadRequestError('Estoque insuficiente para ' + product.getString('name'))
+
+      const unitPrice =
+        Math.round(
+          (product.getFloat('base_price') + Number(variant.price_delta || 0) + Number.EPSILON) *
+            100,
+        ) / 100
+      const lineTotal = Math.round((unitPrice * quantity + Number.EPSILON) * 100) / 100
+      subtotal = Math.round((subtotal + lineTotal + Number.EPSILON) * 100) / 100
+      items.push({
+        product_id: product.id,
+        name: product.getString('name'),
+        image_url: product.getString('image_url'),
+        variant_id: String(variant.id),
+        size: String(variant.size || 'Padrão'),
+        material: String(variant.material || 'Padrão'),
+        finish: String(variant.finish || 'Sem acabamento'),
+        quantity: quantity,
+        unit_price: unitPrice,
+        line_total: lineTotal,
+      })
+    }
+
+    let couponCode = ''
+    let couponDiscount = 0
+    let couponRecord = null
+    const normalizedCoupon = String(body.couponCode || '')
+      .trim()
+      .toUpperCase()
+    if (normalizedCoupon) {
+      if (!/^[A-Z0-9_-]{2,40}$/.test(normalizedCoupon))
+        throw new BadRequestError('Código de cupom inválido')
+      const couponRows = e.app.findRecordsByFilter(
+        'coupons',
+        "code = '" + normalizedCoupon + "'",
+        '',
+        1,
+        0,
+      )
+      if (couponRows.length === 0) throw new BadRequestError('Cupom não encontrado')
+      couponRecord = couponRows[0]
+      if (!couponRecord.getBool('active')) throw new BadRequestError('Este cupom está inativo')
+      if (subtotal < couponRecord.getFloat('min_order'))
+        throw new BadRequestError('Este cupom exige um pedido mínimo maior')
+      const expiresAt = couponRecord.getString('expires_at')
+      if (expiresAt && new Date(expiresAt).getTime() < Date.now())
+        throw new BadRequestError('Este cupom expirou')
+      const usageLimit = couponRecord.getInt('usage_limit')
+      if (usageLimit > 0 && couponRecord.getInt('used_count') >= usageLimit)
+        throw new BadRequestError('Este cupom atingiu o limite de usos')
+      const rawDiscount =
+        couponRecord.getString('type') === 'percent'
+          ? (subtotal * couponRecord.getFloat('value')) / 100
+          : couponRecord.getFloat('value')
+      couponDiscount = Math.round((Math.min(subtotal, rawDiscount) + Number.EPSILON) * 100) / 100
+      couponCode = normalizedCoupon
+    }
+
+    const afterCoupon =
+      Math.round((Math.max(0, subtotal - couponDiscount) + Number.EPSILON) * 100) / 100
+    const availableCashback = customer.getFloat('cashback_balance')
+    const maxCashbackUse =
+      Math.round(
+        ((afterCoupon * settings.getFloat('cashback_max_use_percent')) / 100 + Number.EPSILON) *
+          100,
+      ) / 100
+    const requestedCashback = body.useCashback
+      ? Number(body.cashbackAmount || availableCashback)
+      : 0
+    const cashbackUsed =
+      Math.round(
+        (Math.max(0, Math.min(availableCashback, maxCashbackUse, requestedCashback)) +
+          Number.EPSILON) *
+          100,
+      ) / 100
+    const total = Math.round((Math.max(0, afterCoupon - cashbackUsed) + Number.EPSILON) * 100) / 100
+    if (total < settings.getFloat('minimum_order'))
+      throw new BadRequestError(
+        'O pedido mínimo é de R$ ' +
+          settings.getFloat('minimum_order').toFixed(2).replace('.', ','),
+      )
+
+    const customerName = String(body.customerName || customer.getString('name') || '').trim()
+    const customerPhone = String(body.customerPhone || customer.getString('phone') || '').trim()
+    const customerEmail = customer.getString('email')
+    if (customerName.length < 2) throw new BadRequestError('Informe o nome do cliente')
+    if (customerPhone.replace(/\D/g, '').length < 10)
+      throw new BadRequestError('Informe um telefone válido')
+
+    const configured = settings.getString('mercadopago_access_token') !== ''
+    const orders = e.app.findCollectionByNameOrId('orders')
+    const order = new Record(orders)
+    const orderNumber =
+      'AD-' + new Date().getFullYear() + '-' + $security.randomString(6).toUpperCase()
+    order.set('order_number', orderNumber)
+    order.set('customer', customer.id)
+    order.set('customer_name', customerName)
+    order.set('customer_email', customerEmail)
+    order.set('customer_phone', customerPhone)
+    order.set('items', items)
+    order.set('subtotal', subtotal)
+    order.set('discount_amount', couponDiscount)
+    order.set('cashback_used', cashbackUsed)
+    order.set('total', total)
+    order.set(
+      'cashback_earned',
+      Math.round(((total * settings.getFloat('cashback_percent')) / 100 + Number.EPSILON) * 100) /
+        100,
+    )
+    order.set('coupon_code', couponCode)
+    order.set('payment_method', body.paymentMethod)
+    order.set('payment_status', configured ? 'pendente' : 'demonstracao')
+    order.set('status', 'novo')
+    order.set(
+      'notes',
+      String(body.notes || '')
+        .trim()
+        .slice(0, 2000),
+    )
+    e.app.save(order)
+
+    const textLines = [
+      'Olá, Angelo Design! Acabei de fazer o pedido ' + orderNumber + '.',
+      '',
+      'Itens:',
+    ]
+    for (let i = 0; i < items.length; i++) {
+      textLines.push(
+        '• ' +
+          items[i].quantity +
+          'x ' +
+          items[i].name +
+          ' — ' +
+          items[i].size +
+          ', ' +
+          items[i].material +
+          ', ' +
+          items[i].finish,
+      )
+    }
+    textLines.push('')
+    textLines.push('Total: R$ ' + total.toFixed(2).replace('.', ','))
+    textLines.push('Pagamento: ' + (body.paymentMethod === 'pix' ? 'Pix' : 'Cartão'))
+    textLines.push('Cliente: ' + customerName)
+    const whatsappUrl =
+      'https://wa.me/' +
+      settings.getString('whatsapp') +
+      '?text=' +
+      encodeURIComponent(textLines.join('\n'))
+
+    if (!configured) {
+      return e.json(200, {
+        demo: true,
+        orderId: order.id,
+        orderNumber: orderNumber,
+        total: total,
+        whatsappUrl: whatsappUrl,
+        message: 'Pedido registrado em modo de demonstração. Nenhuma cobrança foi realizada.',
+      })
+    }
+
+    const backendUrl = $os.getenv('PB_INSTANCE_URL')
+    const siteUrl = $os.getenv('SITE_URL')
+    const excludedTypes =
+      body.paymentMethod === 'pix'
+        ? [{ id: 'credit_card' }, { id: 'debit_card' }, { id: 'ticket' }, { id: 'atm' }]
+        : [{ id: 'ticket' }, { id: 'atm' }, { id: 'bank_transfer' }]
+    const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0)
+    const preference = {
+      items: [
+        {
+          id: order.id,
+          title: 'Pedido ' + orderNumber + ' — Angelo Design',
+          description:
+            totalUnits +
+            (totalUnits === 1 ? ' item personalizado' : ' itens personalizados') +
+            (couponCode ? ' • cupom ' + couponCode : ''),
+          quantity: 1,
+          unit_price: total,
+          currency_id: 'BRL',
+        },
+      ],
+      payer: {
+        name: customerName,
+        email: customerEmail,
+        phone: { number: customerPhone.replace(/\D/g, '') },
+      },
+      payment_methods: { excluded_payment_types: excludedTypes, installments: 12 },
+      external_reference: order.id,
+      notification_url: backendUrl + '/backend/v1/angelo/mercadopago/webhook',
+      back_urls: {
+        success: siteUrl + '/minha-conta?pagamento=aprovado',
+        pending: siteUrl + '/minha-conta?pagamento=pendente',
+        failure: siteUrl + '/carrinho?pagamento=falhou',
+      },
+      auto_return: 'approved',
+      statement_descriptor: 'ANGELO DESIGN',
+    }
+
+    const response = $http.send({
+      url: 'https://api.mercadopago.com/checkout/preferences',
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + settings.getString('mercadopago_access_token'),
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': order.id,
+      },
+      body: JSON.stringify(preference),
+      timeout: 30,
+    })
+    if (
+      response.statusCode < 200 ||
+      response.statusCode >= 300 ||
+      !response.json ||
+      !response.json.init_point
+    ) {
+      e.app.delete(order)
+      console.error('Mercado Pago preference error', response.statusCode, response.raw)
+      throw new BadRequestError(
+        'Não foi possível iniciar o pagamento. Verifique as credenciais do Mercado Pago no painel.',
+      )
+    }
+
+    order.set('mp_preference_id', String(response.json.id || ''))
+    order.set('payment_url', String(response.json.init_point))
+    e.app.save(order)
+    return e.json(200, {
+      demo: false,
+      orderId: order.id,
+      orderNumber: orderNumber,
+      total: total,
+      paymentUrl: String(response.json.init_point),
+      whatsappUrl: whatsappUrl,
+    })
+  },
+  $apis.requireAuth(),
+)
+
+routerAdd('POST', '/backend/v1/angelo/mercadopago/webhook', (e) => {
+  const info = e.requestInfo()
+  const body = info.body || {}
+  const paymentId = body.data && body.data.id ? String(body.data.id) : ''
+  if (!paymentId || !/^\d+$/.test(paymentId)) return e.json(200, { received: true })
+
+  const settingsRows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
+  if (settingsRows.length === 0) return e.json(200, { received: true })
+  const settings = settingsRows[0]
+  const token = settings.getString('mercadopago_access_token')
+  if (!token) return e.json(200, { received: true, demo: true })
+
+  const response = $http.send({
+    url: 'https://api.mercadopago.com/v1/payments/' + paymentId,
+    method: 'GET',
+    headers: { Authorization: 'Bearer ' + token },
+    timeout: 30,
+  })
+  if (response.statusCode !== 200 || !response.json) {
+    console.error('Mercado Pago payment lookup error', response.statusCode, response.raw)
+    return e.json(200, { received: true })
+  }
+
+  const externalReference = String(response.json.external_reference || '')
+  if (!externalReference) return e.json(200, { received: true })
+  let order
+  try {
+    order = e.app.findRecordById('orders', externalReference)
+  } catch (_) {
+    return e.json(200, { received: true })
+  }
+
+  const previous = order.getString('payment_status')
+  const mpStatus = String(response.json.status || '')
+  let status = 'pendente'
+  if (mpStatus === 'approved') status = 'aprovado'
+  else if (mpStatus === 'rejected') status = 'recusado'
+  else if (mpStatus === 'cancelled') status = 'cancelado'
+  else if (mpStatus === 'refunded' || mpStatus === 'charged_back') status = 'reembolsado'
+  order.set('payment_status', status)
+  order.set('mp_payment_id', paymentId)
+  e.app.save(order)
+
+  if (status === 'aprovado' && previous !== 'aprovado') {
+    try {
+      const customer = e.app.findRecordById('_pb_users_auth_', order.getString('customer'))
+      const newBalance = Math.max(
+        0,
+        customer.getFloat('cashback_balance') -
+          order.getFloat('cashback_used') +
+          order.getFloat('cashback_earned'),
+      )
+      customer.set('cashback_balance', Math.round((newBalance + Number.EPSILON) * 100) / 100)
+      e.app.save(customer)
+    } catch (error) {
+      console.error('Cashback update failed', error)
+    }
+
+    const couponCode = order.getString('coupon_code')
+    if (couponCode) {
+      const couponRows = e.app.findRecordsByFilter(
+        'coupons',
+        "code = '" + couponCode + "'",
+        '',
+        1,
+        0,
+      )
+      if (couponRows.length > 0) {
+        couponRows[0].set('used_count', couponRows[0].getInt('used_count') + 1)
+        e.app.save(couponRows[0])
+      }
+    }
+
+    const rawItems = order.getString('items')
+    const items = rawItems && rawItems !== 'null' ? JSON.parse(rawItems) : []
+    for (let i = 0; i < items.length; i++) {
+      try {
+        const product = e.app.findRecordById('products', items[i].product_id)
+        const rawVariants = product.getString('variants')
+        const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []
+        for (let j = 0; j < variants.length; j++) {
+          if (String(variants[j].id) === String(items[i].variant_id))
+            variants[j].stock = Math.max(
+              0,
+              Number(variants[j].stock || 0) - Number(items[i].quantity || 0),
+            )
+        }
+        product.set('variants', variants)
+        product.set(
+          'stock_quantity',
+          Math.max(0, product.getFloat('stock_quantity') - Number(items[i].quantity || 0)),
+        )
+        e.app.save(product)
+      } catch (error) {
+        console.error('Stock update failed', error)
+      }
+    }
+
+    try {
+      const entries = e.app.findCollectionByNameOrId('financial_entries')
+      const entry = new Record(entries)
+      entry.set('description', 'Venda ' + order.getString('order_number'))
+      entry.set('type', 'entrada')
+      entry.set('category', 'Vendas')
+      entry.set('amount', order.getFloat('total'))
+      entry.set('entry_date', new Date().toISOString())
+      entry.set('status', 'realizado')
+      entry.set('order', order.id)
+      e.app.save(entry)
+    } catch (error) {
+      console.error('Financial entry creation failed', error)
+    }
+  }
+
+  return e.json(200, { received: true })
+})
