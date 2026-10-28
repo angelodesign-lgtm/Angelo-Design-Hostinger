@@ -2,13 +2,18 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Box,
+  Eye,
+  EyeOff,
   Gift,
+  KeyRound,
+  LockKeyhole,
   LogOut,
   MessageCircle,
   PackageCheck,
   Pencil,
   Save,
   ShoppingBag,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -39,7 +44,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 
 export default function AccountPage() {
-  const { user, logout, updateProfile } = useAuth()
+  const { user, logout, updateProfile, changePassword } = useAuth()
   const { toast } = useToast()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
@@ -50,6 +55,16 @@ export default function AccountPage() {
     phone: user?.phone ?? '',
     address: user?.address ?? ({} as Address),
   })
+
+  // Alteração de senha
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  })
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
 
   useEffect(() => {
     ordersService
@@ -79,6 +94,67 @@ export default function AccountPage() {
       })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!passwordData.currentPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Informe a senha atual',
+        description: 'Digite sua senha atual para autorizar a mudança.',
+      })
+      return
+    }
+    if (passwordData.newPassword.length < 8) {
+      toast({
+        variant: 'destructive',
+        title: 'Nova senha muito curta',
+        description: 'A nova senha precisa ter pelo menos 8 caracteres.',
+      })
+      return
+    }
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Senhas não coincidem',
+        description: 'A confirmação precisa ser idêntica à nova senha.',
+      })
+      return
+    }
+    if (passwordData.currentPassword === passwordData.newPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Senha idêntica',
+        description: 'A nova senha deve ser diferente da senha atual.',
+      })
+      return
+    }
+
+    setChangingPassword(true)
+    try {
+      await changePassword(
+        passwordData.currentPassword,
+        passwordData.newPassword,
+        passwordData.confirmPassword,
+      )
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      toast({
+        title: 'Senha alterada com sucesso!',
+        description: 'Sua conta já está protegida com a nova credencial.',
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao trocar senha',
+        description: errorMessage(
+          error,
+          'Verifique se a sua senha atual foi digitada corretamente.',
+        ),
+      })
+    } finally {
+      setChangingPassword(false)
     }
   }
 
@@ -140,6 +216,9 @@ export default function AccountPage() {
             </TabsTrigger>
             <TabsTrigger value="profile" className="rounded-lg px-5">
               Meus dados
+            </TabsTrigger>
+            <TabsTrigger value="security" className="rounded-lg px-5">
+              Segurança e senha
             </TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-6">
@@ -305,6 +384,124 @@ export default function AccountPage() {
                   </Button>
                 </div>
               )}
+            </div>
+          </TabsContent>
+          <TabsContent value="security" className="mt-6">
+            <div className="max-w-2xl rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-8">
+              <div className="mb-6">
+                <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Segurança da conta
+                </div>
+                <h2 className="mt-3 font-display text-xl font-bold">Alterar senha de acesso</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Para sua segurança, informe sua senha atual para definir uma nova senha.
+                </p>
+              </div>
+
+              <form onSubmit={handleChangePassword} className="space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="account-current-password">Senha atual</Label>
+                  <div className="relative">
+                    <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="account-current-password"
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      required
+                      value={passwordData.currentPassword}
+                      onChange={(e) =>
+                        setPasswordData({ ...passwordData, currentPassword: e.target.value })
+                      }
+                      placeholder="Sua senha atual"
+                      className="h-11 px-10"
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label="Mostrar ou ocultar senha"
+                    >
+                      {showCurrentPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="account-new-password">Nova senha</Label>
+                    <div className="relative">
+                      <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="account-new-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        value={passwordData.newPassword}
+                        onChange={(e) =>
+                          setPasswordData({ ...passwordData, newPassword: e.target.value })
+                        }
+                        placeholder="Mínimo 8 dígitos"
+                        className="h-11 px-10"
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label="Mostrar ou ocultar senha"
+                      >
+                        {showNewPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="account-confirm-password">Confirmar nova senha</Label>
+                    <div className="relative">
+                      <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="account-confirm-password"
+                        type={showNewPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        value={passwordData.confirmPassword}
+                        onChange={(e) =>
+                          setPasswordData({ ...passwordData, confirmPassword: e.target.value })
+                        }
+                        placeholder="Repita a nova senha"
+                        className="h-11 px-10"
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-border/80 bg-muted/40 p-4 text-xs text-muted-foreground flex items-center gap-3">
+                  <ShieldCheck className="h-5 w-5 text-primary shrink-0" />
+                  <span>
+                    Após alterar a senha, sua sessão continuará ativa e novas tentativas de login
+                    exigirão a credencial atualizada.
+                  </span>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={changingPassword}
+                  className="rounded-full font-bold"
+                >
+                  <LockKeyhole className="mr-2 h-4 w-4" />
+                  {changingPassword ? 'Atualizando senha...' : 'Atualizar minha senha'}
+                </Button>
+              </form>
             </div>
           </TabsContent>
         </Tabs>

@@ -34,6 +34,13 @@ interface AuthContextValue {
     passwordConfirm?: string
     oldPassword?: string
   }) => Promise<UserProfile>
+  changePassword: (
+    oldPassword: string,
+    newPassword: string,
+    passwordConfirm: string,
+  ) => Promise<void>
+  requestPasswordReset: (email: string) => Promise<void>
+  confirmPasswordReset: (token: string, password: string, passwordConfirm: string) => Promise<void>
   refreshUser: () => Promise<void>
 }
 
@@ -114,6 +121,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   )
 
+  const changePassword = useCallback(
+    async (oldPassword: string, newPassword: string, passwordConfirm: string) => {
+      if (!user || !user.email) throw new Error('Entre na sua conta para continuar.')
+      if (newPassword.length < 8) throw new Error('A nova senha deve ter pelo menos 8 caracteres.')
+      if (newPassword !== passwordConfirm)
+        throw new Error('A confirmação não confere com a nova senha.')
+
+      // 1. Validar senha atual reautenticando
+      await pb.collection('users').authWithPassword(user.email, oldPassword)
+
+      // 2. Atualizar com a nova senha
+      const updated = await pb.collection('users').update(user.id, {
+        oldPassword,
+        password: newPassword,
+        passwordConfirm,
+      })
+
+      // 3. Re-autenticar com a nova senha para garantir token atualizado
+      const freshAuth = await pb.collection('users').authWithPassword(user.email, newPassword)
+      setUser(freshAuth.record as unknown as UserProfile)
+    },
+    [user],
+  )
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const trimmed = email.trim().toLowerCase()
+    if (!trimmed) throw new Error('Informe o seu e-mail cadastrado.')
+    await pb.collection('users').requestPasswordReset(trimmed)
+  }, [])
+
+  const confirmPasswordReset = useCallback(
+    async (token: string, password: string, passwordConfirm: string) => {
+      if (!token) throw new Error('Token de recuperação inválido ou expirado.')
+      if (password.length < 8) throw new Error('A senha deve ter pelo menos 8 caracteres.')
+      if (password !== passwordConfirm) throw new Error('A confirmação de senha não confere.')
+      await pb.collection('users').confirmPasswordReset(token, password, passwordConfirm)
+    },
+    [],
+  )
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -124,9 +171,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       updateProfile,
+      changePassword,
+      requestPasswordReset,
+      confirmPasswordReset,
       refreshUser,
     }),
-    [user, loading, login, register, logout, updateProfile, refreshUser],
+    [
+      user,
+      loading,
+      login,
+      register,
+      logout,
+      updateProfile,
+      changePassword,
+      requestPasswordReset,
+      confirmPasswordReset,
+      refreshUser,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

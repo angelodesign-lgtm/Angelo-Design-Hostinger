@@ -1,6 +1,18 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, Phone, UserRound } from 'lucide-react'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  KeyRound,
+  LockKeyhole,
+  Mail,
+  Phone,
+  Send,
+  UserRound,
+} from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { errorMessage } from '@/lib/format'
 import { Logo } from '@/components/Logo'
@@ -8,16 +20,28 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useToast } from '@/hooks/use-toast'
 
 export default function AuthPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { toast } = useToast()
-  const { login, register, isAuthenticated, isAdmin } = useAuth()
+  const { login, register, requestPasswordReset, isAuthenticated, isAdmin } = useAuth()
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [loginData, setLoginData] = useState({ email: '', password: '' })
+  const [forgotOpen, setForgotOpen] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotLoading, setForgotLoading] = useState(false)
+  const [forgotSent, setForgotSent] = useState(false)
   const [registerData, setRegisterData] = useState({
     name: '',
     phone: '',
@@ -48,6 +72,46 @@ export default function AuthPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleForgotPassword = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const targetEmail = forgotEmail.trim()
+    if (!targetEmail) {
+      toast({
+        variant: 'destructive',
+        title: 'Informe o e-mail',
+        description: 'Digite o e-mail cadastrado na sua conta.',
+      })
+      return
+    }
+
+    setForgotLoading(true)
+    try {
+      await requestPasswordReset(targetEmail)
+      setForgotSent(true)
+      toast({
+        title: 'E-mail enviado com sucesso!',
+        description: 'Verifique sua caixa de entrada e também a pasta de spam.',
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao solicitar recuperação',
+        description: errorMessage(
+          error,
+          'Não foi possível enviar o e-mail de recuperação. Verifique o endereço digitado.',
+        ),
+      })
+    } finally {
+      setForgotLoading(false)
+    }
+  }
+
+  const openForgotPasswordDialog = () => {
+    setForgotSent(false)
+    setForgotEmail(loginData.email || '')
+    setForgotOpen(true)
   }
 
   const submitRegister = async (event: React.FormEvent) => {
@@ -166,7 +230,16 @@ export default function AuthPage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="login-password">Senha</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="login-password">Senha</Label>
+                      <button
+                        type="button"
+                        onClick={openForgotPasswordDialog}
+                        className="text-xs font-semibold text-primary hover:underline hover:text-primary/90 transition-colors"
+                      >
+                        Esqueci minha senha
+                      </button>
+                    </div>
                     <div className="relative">
                       <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
@@ -298,6 +371,103 @@ export default function AuthPage() {
           </button>
         </div>
       </main>
+
+      {/* Modal Esqueci minha senha */}
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl p-6">
+          {forgotSent ? (
+            <div className="space-y-4 py-2 text-center">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-600">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <DialogHeader>
+                <DialogTitle className="font-display text-2xl font-black text-center">
+                  E-mail enviado!
+                </DialogTitle>
+                <DialogDescription className="text-center text-sm text-muted-foreground pt-1">
+                  Enviamos as instruções e o link seguro de redefinição para:
+                  <strong className="block text-foreground mt-1 text-base">{forgotEmail}</strong>
+                </DialogDescription>
+              </DialogHeader>
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 text-left space-y-1">
+                <p className="font-semibold flex items-center gap-1.5">
+                  <HelpCircle className="h-4 w-4 text-amber-600" />
+                  Dica importante:
+                </p>
+                <p>
+                  Caso não veja o e-mail em instantes, confira a pasta de{' '}
+                  <strong>Spam / Lixo Eletrônico</strong> ou <strong>Promoções</strong> do seu
+                  provedor.
+                </p>
+              </div>
+              <DialogFooter className="pt-2 sm:justify-center">
+                <Button
+                  onClick={() => setForgotOpen(false)}
+                  className="rounded-full w-full font-bold"
+                >
+                  Entendi, vou verificar
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <DialogHeader>
+                <div className="mx-auto sm:mx-0 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary mb-2">
+                  <KeyRound className="h-6 w-6" />
+                </div>
+                <DialogTitle className="font-display text-2xl font-black">
+                  Recuperar senha
+                </DialogTitle>
+                <DialogDescription className="text-sm text-muted-foreground">
+                  Digite seu e-mail cadastrado. Vamos enviar um link seguro para você redefinir sua
+                  senha de acesso.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2 py-2">
+                <Label htmlFor="forgot-email">E-mail da sua conta</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="forgot-email"
+                    type="email"
+                    required
+                    placeholder="voce@email.com"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    className="h-11 pl-10"
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground flex items-start gap-2">
+                <HelpCircle className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                <span>
+                  O e-mail contém um link válido por tempo limitado. Caso demore, lembre-se de
+                  conferir sua caixa de spam.
+                </span>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setForgotOpen(false)}
+                  className="rounded-full"
+                >
+                  <ArrowLeft className="mr-2 h-4 w-4" />
+                  Voltar
+                </Button>
+                <Button type="submit" disabled={forgotLoading} className="rounded-full font-bold">
+                  <Send className="mr-2 h-4 w-4" />
+                  {forgotLoading ? 'Enviando...' : 'Enviar link'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

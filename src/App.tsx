@@ -14,6 +14,7 @@ import CartPage from '@/pages/CartPage'
 import CheckoutPage from '@/pages/CheckoutPage'
 import AuthPage from '@/pages/AuthPage'
 import AccountPage from '@/pages/AccountPage'
+import ResetPasswordPage from '@/pages/ResetPasswordPage'
 import DashboardPage from '@/pages/admin/DashboardPage'
 import OrdersPage from '@/pages/admin/OrdersPage'
 import ProductsPage from '@/pages/admin/ProductsPage'
@@ -48,6 +49,8 @@ export default function App() {
                   </Route>
                 </Route>
                 <Route path="entrar" element={<AuthPage />} />
+                <Route path="redefinir-senha" element={<ResetPasswordPage />} />
+                <Route path="reset-password" element={<ResetPasswordPage />} />
                 <Route element={<ProtectedRoute admin />}>
                   <Route path="painel" element={<AdminLayout />}>
                     <Route index element={<DashboardPage />} />
