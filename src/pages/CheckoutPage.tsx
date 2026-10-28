@@ -96,6 +96,9 @@ export default function CheckoutPage() {
           productId: item.productId,
           variantId: item.variantId,
           quantity: item.quantity,
+          measurement: item.measurement,
+          width: item.width,
+          height: item.height,
         })),
         couponCode: coupon?.code,
         useCashback,
@@ -279,12 +282,21 @@ export default function CheckoutPage() {
             <h2 className="font-display text-xl font-bold">Resumo</h2>
             <div className="mt-5 max-h-60 space-y-4 overflow-y-auto pr-1">
               {items.map((item) => (
-                <div key={`${item.productId}:${item.variantId}`} className="flex gap-3">
+                <div
+                  key={`${item.productId}:${item.variantId}:${item.measurement || 0}`}
+                  className="flex gap-3"
+                >
                   <img src={item.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">
                       {item.quantity}x {item.name}
                     </p>
+                    {item.unitType === 'metro' && item.measurement ? (
+                      <p className="truncate text-xs font-medium text-primary">
+                        Metragem: {item.measurement} {item.unitLabel || 'm'}
+                        {item.width && item.height ? ` (${item.width}m × ${item.height}m)` : ''}
+                      </p>
+                    ) : null}
                     <p className="truncate text-xs text-muted-foreground">{item.size}</p>
                   </div>
                   <span className="text-sm font-semibold">

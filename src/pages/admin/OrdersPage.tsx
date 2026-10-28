@@ -83,10 +83,13 @@ export default function OrdersPage() {
       `Telefone: ${order.customer_phone}`,
       '',
       'Itens:',
-      ...order.items.map(
-        (item) =>
-          `• ${item.quantity}x ${item.name} — ${item.size}, ${item.material}, ${item.finish}`,
-      ),
+      ...order.items.map((item) => {
+        const meterInfo =
+          item.unit_type === 'metro' && item.measurement
+            ? ` (${item.measurement} ${item.unit_label || 'm'})`
+            : ''
+        return `• ${item.quantity}x ${item.name}${meterInfo} — ${item.size}, ${item.material}, ${item.finish}`
+      }),
       '',
       `Total: ${money(order.total)}`,
       `Pagamento: ${paymentStatusLabel[order.payment_status]}`,
@@ -268,6 +271,11 @@ export default function OrdersPage() {
                       <div className="flex-1">
                         <p className="text-sm font-semibold">
                           {item.quantity}x {item.name}
+                          {item.unit_type === 'metro' && item.measurement && (
+                            <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
+                              {item.measurement} {item.unit_label || 'm'}
+                            </span>
+                          )}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {item.size} • {item.material} • {item.finish}

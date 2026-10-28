@@ -62,7 +62,7 @@ export default function CartPage() {
             <div className="space-y-4">
               {items.map((item) => (
                 <article
-                  key={`${item.productId}:${item.variantId}`}
+                  key={`${item.productId}:${item.variantId}:${item.measurement || 0}`}
                   className="flex flex-col gap-4 rounded-3xl border border-border/70 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
                 >
                   <Link
@@ -82,11 +82,32 @@ export default function CartPage() {
                     >
                       {item.name}
                     </Link>
+                    {item.unitType === 'metro' && item.measurement ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="rounded-md bg-primary/10 px-2 py-0.5 font-bold text-primary">
+                          {item.measurement} {item.unitLabel || 'm'}
+                          {item.width && item.height ? ` (${item.width}m × ${item.height}m)` : ''}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {item.pricingType === 'metro_quadrado'
+                            ? 'Cálculo por m²'
+                            : 'Cálculo por metro'}
+                        </span>
+                      </div>
+                    ) : null}
                     <p className="mt-1 text-sm text-muted-foreground">{item.size}</p>
                     <p className="text-xs text-muted-foreground">
                       {item.material} • {item.finish}
                     </p>
-                    <strong className="mt-3 block text-primary">{money(item.unitPrice)}</strong>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <strong className="block text-primary">{money(item.unitPrice)}</strong>
+                      {item.unitType === 'metro' && (
+                        <span className="text-xs text-muted-foreground">
+                          / item ({item.measurement}
+                          {item.unitLabel || 'm'})
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
                     <button

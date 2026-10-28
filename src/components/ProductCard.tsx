@@ -44,8 +44,21 @@ export function ProductCard({ product }: { product: Product }) {
         </p>
         <div className="mt-5 flex items-end justify-between gap-4 border-t border-border/60 pt-4">
           <div>
-            <span className="block text-xs text-muted-foreground">a partir de</span>
-            <strong className="font-display text-xl text-foreground">{money(lowest)}</strong>
+            <span className="block text-xs text-muted-foreground">
+              {product.unit_type === 'metro'
+                ? product.pricing_type === 'metro_quadrado'
+                  ? 'preço por m²'
+                  : 'preço por metro'
+                : 'a partir de'}
+            </span>
+            <strong className="font-display text-xl text-foreground">
+              {money(lowest)}
+              {product.unit_type === 'metro' && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                </span>
+              )}
+            </strong>
           </div>
           <Link
             to={`/produto/${product.slug}`}

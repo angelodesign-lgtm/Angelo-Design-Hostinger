@@ -122,7 +122,14 @@ export const publicApi = {
       body: { code, subtotal },
     }),
   checkout: (data: {
-    items: Array<{ productId: string; variantId: string; quantity: number }>
+    items: Array<{
+      productId: string
+      variantId: string
+      quantity: number
+      measurement?: number
+      width?: number
+      height?: number
+    }>
     couponCode?: string
     useCashback: boolean
     cashbackAmount?: number

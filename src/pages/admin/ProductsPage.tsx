@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MoreHorizontal, PackagePlus, Pencil, Plus, Search, Trash2 } from 'lucide-react'
-import type { Product, ProductVariant } from '@/lib/types'
+import {
+  Info,
+  MoreHorizontal,
+  PackagePlus,
+  Pencil,
+  Plus,
+  Ruler,
+  Search,
+  Trash2,
+} from 'lucide-react'
+import type { Product, ProductPricingType, ProductUnitType, ProductVariant } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { errorMessage, money } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
@@ -74,6 +83,9 @@ const blankProduct = (): Partial<Product> => ({
   stock_quantity: 0,
   min_stock: 0,
   unit: 'unidade',
+  unit_type: 'unidade',
+  pricing_type: 'unitario',
+  min_measurement: 0.5,
   variants: [blankVariant()],
 })
 
@@ -120,8 +132,26 @@ export default function ProductsPage() {
     if (!editing?.name || !editing.short_description || !editing.variants?.length)
       return toast({ variant: 'destructive', title: 'Preencha os campos obrigatórios' })
     setSaving(true)
+    const unitType: ProductUnitType = editing.unit_type === 'metro' ? 'metro' : 'unidade'
+    const pricingType: ProductPricingType =
+      unitType === 'metro'
+        ? editing.pricing_type === 'metragem_linear'
+          ? 'metragem_linear'
+          : 'metro_quadrado'
+        : 'unitario'
+    const defaultUnitLabel =
+      unitType === 'metro'
+        ? pricingType === 'metro_quadrado'
+          ? 'm²'
+          : 'm'
+        : editing.unit || 'unidade'
+
     const payload = {
       ...editing,
+      unit_type: unitType,
+      pricing_type: pricingType,
+      unit: defaultUnitLabel,
+      min_measurement: unitType === 'metro' ? Number(editing.min_measurement || 0.5) : 1,
       slug:
         editing.slug ||
         editing.name
@@ -238,12 +268,31 @@ export default function ProductsPage() {
                 </p>
                 <div className="mt-4 flex items-end justify-between border-t border-border pt-4">
                   <div>
-                    <span className="block text-xs text-muted-foreground">Preço base</span>
-                    <strong className="text-lg">{money(product.base_price)}</strong>
+                    <span className="block text-xs text-muted-foreground">
+                      {product.unit_type === 'metro'
+                        ? product.pricing_type === 'metro_quadrado'
+                          ? 'Preço por m²'
+                          : 'Preço por metro'
+                        : 'Preço base'}
+                    </span>
+                    <strong className="text-lg">
+                      {money(product.base_price)}
+                      {product.unit_type === 'metro' && (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                        </span>
+                      )}
+                    </strong>
                   </div>
                   <div className="text-right">
-                    <span className="block text-xs text-muted-foreground">Variações</span>
-                    <strong>{product.variants.length}</strong>
+                    <span className="block text-xs text-muted-foreground">Tipo</span>
+                    <strong className="text-xs font-semibold text-primary">
+                      {product.unit_type === 'metro'
+                        ? product.pricing_type === 'metro_quadrado'
+                          ? 'Metragem (m²)'
+                          : 'Metragem (m)'
+                        : 'Unidade'}
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -291,12 +340,131 @@ export default function ProductsPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Unidade</Label>
-                  <Input
-                    value={editing.unit ?? ''}
-                    onChange={(event) => updateField('unit', event.target.value)}
-                  />
+                  <Label>Tipo de unidade *</Label>
+                  <Select
+                    value={editing.unit_type ?? 'unidade'}
+                    onValueChange={(val: 'unidade' | 'metro') => {
+                      setEditing((item) => {
+                        if (!item) return item
+                        if (val === 'metro') {
+                          return {
+                            ...item,
+                            unit_type: 'metro',
+                            pricing_type:
+                              item.pricing_type === 'metragem_linear'
+                                ? 'metragem_linear'
+                                : 'metro_quadrado',
+                            unit: item.pricing_type === 'metragem_linear' ? 'm' : 'm²',
+                            min_measurement: item.min_measurement || 0.5,
+                          }
+                        }
+                        return {
+                          ...item,
+                          unit_type: 'unidade',
+                          pricing_type: 'unitario',
+                          unit:
+                            item.unit && item.unit !== 'm' && item.unit !== 'm²'
+                              ? item.unit
+                              : 'unidade',
+                        }
+                      })
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unidade">Unidade (peça, kit, cento...)</SelectItem>
+                      <SelectItem value="metro">Metragem (calculado por metro / m²)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {editing.unit_type === 'metro' ? (
+                  <>
+                    <div className="space-y-2">
+                      <Label>Modo de cálculo da metragem</Label>
+                      <Select
+                        value={editing.pricing_type ?? 'metro_quadrado'}
+                        onValueChange={(val: ProductPricingType) => {
+                          setEditing((item) =>
+                            item
+                              ? {
+                                  ...item,
+                                  pricing_type: val,
+                                  unit: val === 'metro_quadrado' ? 'm²' : 'm',
+                                }
+                              : item,
+                          )
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="metro_quadrado">
+                            Metro quadrado (m²: largura × altura)
+                          </SelectItem>
+                          <SelectItem value="metragem_linear">
+                            Metro linear (m corrido / comprimento)
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Metragem mínima (ex: 0.5 m² ou 1 m)</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={editing.min_measurement ?? 0.5}
+                        onChange={(event) =>
+                          updateField('min_measurement', Number(event.target.value))
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Rótulo da unidade</Label>
+                      <Input
+                        value={
+                          editing.unit ?? (editing.pricing_type === 'metro_quadrado' ? 'm²' : 'm')
+                        }
+                        onChange={(event) => updateField('unit', event.target.value)}
+                        placeholder="m² ou m"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2 rounded-2xl border border-primary/20 bg-primary/[.04] p-4 text-xs text-foreground">
+                      <div className="flex items-center gap-2 font-bold text-primary mb-1">
+                        <Ruler className="h-4 w-4" />
+                        Produto por metragem configurado
+                      </div>
+                      <p className="text-muted-foreground leading-relaxed">
+                        O <strong>Preço base</strong> abaixo passa a representar o{' '}
+                        <strong>
+                          valor por{' '}
+                          {editing.pricing_type === 'metro_quadrado'
+                            ? 'metro quadrado (m²)'
+                            : 'metro linear (m)'}
+                        </strong>
+                        . Na loja, o cliente poderá digitar as dimensões ou metros desejados e o
+                        valor total do pedido será calculado multiplicando a metragem pelo valor do
+                        metro (mais possíveis variações).
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <Label>Rótulo da unidade (ex.: un, cento, kit)</Label>
+                    <Input
+                      value={editing.unit ?? 'unidade'}
+                      onChange={(event) => updateField('unit', event.target.value)}
+                      placeholder="unidade, cento, kit..."
+                    />
+                  </div>
+                )}
                 <div className="space-y-2 sm:col-span-2">
                   <Label>Descrição curta *</Label>
                   <Textarea
@@ -312,16 +480,29 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Preço base</Label>
+                  <Label>
+                    {editing.unit_type === 'metro'
+                      ? `Valor por ${editing.pricing_type === 'metro_quadrado' ? 'metro quadrado (m²)' : 'metro linear (m)'} *`
+                      : 'Preço base *'}
+                  </Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={editing.base_price ?? 0}
                     onChange={(event) => updateField('base_price', Number(event.target.value))}
                   />
+                  {editing.unit_type === 'metro' && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Cadastre o preço de 1 {editing.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-2">
-                  <Label>Custo base</Label>
+                  <Label>
+                    {editing.unit_type === 'metro'
+                      ? `Custo por ${editing.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}`
+                      : 'Custo base'}
+                  </Label>
                   <Input
                     type="number"
                     step="0.01"

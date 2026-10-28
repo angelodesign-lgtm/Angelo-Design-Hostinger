@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-28T19:46:16.121Z",
+  "generatedAt": "2026-10-28T20:12:08.085Z",
   "collections": [
     {
       "name": "users",
@@ -185,6 +185,26 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "unit_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["unidade", "metro"]
+        },
+        {
+          "name": "pricing_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["unitario", "metragem_linear", "metro_quadrado"]
+        },
+        {
+          "name": "min_measurement",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

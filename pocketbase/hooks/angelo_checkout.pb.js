@@ -97,13 +97,41 @@ routerAdd(
       if (Number(variant.stock || 0) < quantity)
         throw new BadRequestError('Estoque insuficiente para ' + product.getString('name'))
 
+      const unitType = product.getString('unit_type') || 'unidade'
+      const pricingType = product.getString('pricing_type') || 'unitario'
+      const isMeter =
+        unitType === 'metro' ||
+        pricingType === 'metragem_linear' ||
+        pricingType === 'metro_quadrado'
+
+      let measurement = requested.measurement ? Number(requested.measurement) : 1
+      const minMeasurement = product.getFloat('min_measurement') || 0.1
+      if (isMeter) {
+        if (measurement < minMeasurement) measurement = minMeasurement
+        measurement = Math.round((measurement + Number.EPSILON) * 1000) / 1000
+      } else {
+        measurement = 1
+      }
+
       const unitPrice =
         Math.round(
           (product.getFloat('base_price') + Number(variant.price_delta || 0) + Number.EPSILON) *
             100,
         ) / 100
-      const lineTotal = Math.round((unitPrice * quantity + Number.EPSILON) * 100) / 100
+
+      // For meter items, lineTotal = (unitPrice * measurement) * quantity
+      const effectiveUnitTotal = isMeter
+        ? Math.round((unitPrice * measurement + Number.EPSILON) * 100) / 100
+        : unitPrice
+      const lineTotal = Math.round((effectiveUnitTotal * quantity + Number.EPSILON) * 100) / 100
       subtotal = Math.round((subtotal + lineTotal + Number.EPSILON) * 100) / 100
+
+      const unitLabel = isMeter
+        ? pricingType === 'metro_quadrado'
+          ? 'm²'
+          : 'm'
+        : product.getString('unit') || 'un.'
+
       items.push({
         product_id: product.id,
         name: product.getString('name'),
@@ -115,6 +143,12 @@ routerAdd(
         quantity: quantity,
         unit_price: unitPrice,
         line_total: lineTotal,
+        unit_type: unitType,
+        pricing_type: pricingType,
+        measurement: isMeter ? measurement : undefined,
+        unit_label: unitLabel,
+        width: requested.width ? Number(requested.width) : undefined,
+        height: requested.height ? Number(requested.height) : undefined,
       })
     }
 
@@ -222,17 +256,23 @@ routerAdd(
       'Itens:',
     ]
     for (let i = 0; i < items.length; i++) {
+      const it = items[i]
+      const meterInfo =
+        it.measurement && it.unit_type === 'metro'
+          ? ' (' + it.measurement + ' ' + (it.unit_label || 'm') + ')'
+          : ''
       textLines.push(
         '• ' +
-          items[i].quantity +
+          it.quantity +
           'x ' +
-          items[i].name +
+          it.name +
+          meterInfo +
           ' — ' +
-          items[i].size +
+          it.size +
           ', ' +
-          items[i].material +
+          it.material +
           ', ' +
-          items[i].finish,
+          it.finish,
       )
     }
     textLines.push('')

@@ -352,6 +352,11 @@ export default function AccountPage() {
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-semibold">
                                   {item.quantity}x {item.name}
+                                  {item.unit_type === 'metro' && item.measurement && (
+                                    <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
+                                      {item.measurement} {item.unit_label || 'm'}
+                                    </span>
+                                  )}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground">
                                   {item.size} • {item.material}

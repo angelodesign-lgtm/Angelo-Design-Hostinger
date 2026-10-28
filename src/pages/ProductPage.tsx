@@ -2,18 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  Calculator,
   Check,
   Copy,
   Heart,
+  Info,
   MessageCircle,
   Minus,
   Plus,
+  Ruler,
   Share2,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   WalletCards,
 } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import type { Product, ProductVariant } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { useCart } from '@/contexts/CartContext'
@@ -34,6 +39,9 @@ export default function ProductPage() {
   const [product, setProduct] = useState<Product | null>(null)
   const [selected, setSelected] = useState<ProductVariant | null>(null)
   const [quantity, setQuantity] = useState(1)
+  const [width, setWidth] = useState<number>(1)
+  const [height, setHeight] = useState<number>(1)
+  const [linearMeters, setLinearMeters] = useState<number>(1)
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -49,6 +57,14 @@ export default function ProductPage() {
       .then((item) => {
         setProduct(item)
         setSelected(item?.variants?.[0] ?? null)
+        if (item?.unit_type === 'metro') {
+          if (item.pricing_type === 'metragem_linear') {
+            setLinearMeters(Math.max(1, Number(item.min_measurement || 1)))
+          } else {
+            setWidth(1)
+            setHeight(1)
+          }
+        }
       })
       .finally(() => setLoading(false))
   }, [slug])
@@ -85,10 +101,41 @@ export default function ProductPage() {
     }
   }, [product])
 
-  const price = useMemo(
+  const isMeterProduct = product?.unit_type === 'metro'
+  const isSqm =
+    product?.pricing_type === 'metro_quadrado' || (!product?.pricing_type && isMeterProduct)
+
+  // Metragem calculada
+  const currentMeasurement = useMemo(() => {
+    if (!isMeterProduct) return 1
+    if (isSqm) {
+      const w = Math.max(0.01, Number(width || 0))
+      const h = Math.max(0.01, Number(height || 0))
+      const calculated = Math.round((w * h + Number.EPSILON) * 1000) / 1000
+      const min = Number(product?.min_measurement || 0.1)
+      return Math.max(min, calculated)
+    }
+    const m = Math.max(0.01, Number(linearMeters || 0))
+    const min = Number(product?.min_measurement || 0.1)
+    return Math.max(min, Math.round((m + Number.EPSILON) * 1000) / 1000)
+  }, [isMeterProduct, isSqm, width, height, linearMeters, product?.min_measurement])
+
+  // Preço base por metro/m² (com adicionais da variação selecionada)
+  const ratePerMeter = useMemo(
     () => (product && selected ? product.base_price + Number(selected.price_delta || 0) : 0),
     [product, selected],
   )
+
+  // Preço unitário da peça (com a metragem calculada)
+  const itemPrice = useMemo(() => {
+    if (!isMeterProduct) return ratePerMeter
+    return Math.round((ratePerMeter * currentMeasurement + Number.EPSILON) * 100) / 100
+  }, [isMeterProduct, ratePerMeter, currentMeasurement])
+
+  // Preço total da seleção atual (preço da peça × quantidade de peças)
+  const totalPrice = useMemo(() => {
+    return Math.round((itemPrice * quantity + Number.EPSILON) * 100) / 100
+  }, [itemPrice, quantity])
 
   const shareableUrl = useMemo(() => {
     if (typeof window === 'undefined') return ''
@@ -155,8 +202,21 @@ export default function ProductPage() {
     }
     setAdding(true)
     try {
-      await addItem(product, selected, quantity)
-      toast({ title: 'Adicionado ao carrinho', description: `${quantity}x ${product.name}` })
+      if (isMeterProduct) {
+        await addItem(product, selected, quantity, {
+          measurement: currentMeasurement,
+          width: isSqm ? width : undefined,
+          height: isSqm ? height : undefined,
+        })
+        const unitSymbol = isSqm ? 'm²' : 'm'
+        toast({
+          title: 'Adicionado ao carrinho',
+          description: `${quantity}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
+        })
+      } else {
+        await addItem(product, selected, quantity)
+        toast({ title: 'Adicionado ao carrinho', description: `${quantity}x ${product.name}` })
+      }
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -215,29 +275,150 @@ export default function ProductPage() {
             {product.short_description}
           </p>
           <div className="mt-7 flex items-end gap-3">
-            <span className="text-sm text-muted-foreground">a partir de</span>
+            <span className="text-sm text-muted-foreground">
+              {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'a partir de'}
+            </span>
             <strong className="font-display text-3xl font-black text-primary">
-              {money(price)}
+              {money(ratePerMeter)}
             </strong>
+            {isMeterProduct && (
+              <span className="text-xs font-semibold text-muted-foreground">
+                / {isSqm ? 'm²' : 'metro linear'}
+              </span>
+            )}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Preço por configuração selecionada</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {isMeterProduct
+              ? 'O valor final do item é calculado pela metragem informada abaixo'
+              : 'Preço por configuração selecionada'}
+          </p>
+
+          {/* Seção de cálculo de metragem quando produto for por metro */}
+          {isMeterProduct && (
+            <div className="mt-7 rounded-3xl border-2 border-primary/25 bg-gradient-to-br from-primary/[.04] to-purple-500/[.03] p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-white">
+                    <Ruler className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-bold text-foreground">
+                      {isSqm ? 'Informe as dimensões (m²)' : 'Informe a metragem (m)'}
+                    </h2>
+                    <p className="text-[11px] text-muted-foreground">
+                      Cálculo automático do valor por metro
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                  {currentMeasurement} {isSqm ? 'm²' : 'm'}
+                </span>
+              </div>
+
+              {isSqm ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="width" className="text-xs font-semibold">
+                      Largura em metros (m)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="width"
+                        type="number"
+                        step="0.05"
+                        min="0.1"
+                        value={width}
+                        onChange={(e) => setWidth(Math.max(0.01, Number(e.target.value)))}
+                        className="bg-white pr-9 font-semibold"
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                        m
+                      </span>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="height" className="text-xs font-semibold">
+                      Altura em metros (m)
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="height"
+                        type="number"
+                        step="0.05"
+                        min="0.1"
+                        value={height}
+                        onChange={(e) => setHeight(Math.max(0.01, Number(e.target.value)))}
+                        className="bg-white pr-9 font-semibold"
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                        m
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-1.5">
+                  <Label htmlFor="linearMeters" className="text-xs font-semibold">
+                    Comprimento / metros lineares desejados
+                  </Label>
+                  <div className="relative max-w-xs">
+                    <Input
+                      id="linearMeters"
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      value={linearMeters}
+                      onChange={(e) => setLinearMeters(Math.max(0.01, Number(e.target.value)))}
+                      className="bg-white pr-9 font-semibold"
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                      m
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Prévia do cálculo do metro em tempo real */}
+              <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(ratePerMeter)}
+                  </span>
+                  <span className="font-semibold text-foreground">
+                    Valor da peça:{' '}
+                    <strong className="text-primary text-sm">{money(itemPrice)}</strong>
+                  </span>
+                </div>
+                {Number(product?.min_measurement || 0) > 0 &&
+                  currentMeasurement === product?.min_measurement && (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      * Metragem mínima faturada para este produto: {product.min_measurement}{' '}
+                      {isSqm ? 'm²' : 'm'}.
+                    </p>
+                  )}
+              </div>
+            </div>
+          )}
 
           <div className="mt-8">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display font-bold">Escolha uma configuração</h2>
               <span className="text-xs text-muted-foreground">
-                {product.variants.length} opções
+                {product.variants.length} {product.variants.length === 1 ? 'opção' : 'opções'}
               </span>
             </div>
             <div className="space-y-3">
               {product.variants.map((variant) => {
                 const active = selected?.id === variant.id
+                const variantRate = product.base_price + Number(variant.price_delta || 0)
+                const variantCalculated = isMeterProduct
+                  ? Math.round((variantRate * currentMeasurement + Number.EPSILON) * 100) / 100
+                  : variantRate
                 return (
                   <button
                     key={variant.id}
                     onClick={() => {
                       setSelected(variant)
-                      setQuantity(1)
                     }}
                     disabled={variant.stock < 1}
                     className={cn(
@@ -258,7 +439,12 @@ export default function ProductPage() {
                         {active && <Check className="h-3 w-3" />}
                       </span>
                       <div>
-                        <p className="font-semibold text-foreground">{variant.size}</p>
+                        <p className="font-semibold text-foreground">
+                          {isMeterProduct &&
+                          (!variant.size || variant.size.toLowerCase() === 'padrão')
+                            ? 'Medida sob demanda'
+                            : variant.size}
+                        </p>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {variant.material} • {variant.finish}
                         </p>
@@ -267,16 +453,31 @@ export default function ProductPage() {
                         </p>
                       </div>
                     </div>
-                    <strong className="shrink-0 text-sm">
-                      {money(product.base_price + Number(variant.price_delta || 0))}
-                    </strong>
+                    <div className="text-right">
+                      <strong className="block text-sm">{money(variantCalculated)}</strong>
+                      {isMeterProduct && (
+                        <span className="text-[11px] text-muted-foreground">
+                          ({money(variantRate)}/{isSqm ? 'm²' : 'm'})
+                        </span>
+                      )}
+                    </div>
                   </button>
                 )
               })}
             </div>
           </div>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          {/* Resumo do total antes de adicionar */}
+          <div className="mt-6 flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
+            <span className="text-xs font-medium text-muted-foreground">
+              Total {quantity > 1 ? `(${quantity} unidades)` : ''}:
+            </span>
+            <strong className="font-display text-2xl font-black text-primary">
+              {money(totalPrice)}
+            </strong>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <div className="flex h-13 items-center justify-between rounded-full border border-border bg-white px-2 sm:w-36">
               <Button
                 variant="ghost"

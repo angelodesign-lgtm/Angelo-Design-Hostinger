@@ -33,6 +33,9 @@ export interface ProductVariant {
   stock: number
 }
 
+export type ProductUnitType = 'unidade' | 'metro'
+export type ProductPricingType = 'unitario' | 'metragem_linear' | 'metro_quadrado'
+
 export interface Product {
   id: string
   name: string
@@ -49,6 +52,9 @@ export interface Product {
   stock_quantity: number
   min_stock: number
   unit: string
+  unit_type?: ProductUnitType
+  pricing_type?: ProductPricingType
+  min_measurement?: number
   created: string
   updated: string
 }
@@ -65,6 +71,12 @@ export interface CartItem {
   unitPrice: number
   quantity: number
   stock: number
+  unitType?: ProductUnitType
+  pricingType?: ProductPricingType
+  measurement?: number
+  unitLabel?: string
+  width?: number
+  height?: number
 }
 
 export interface CartRecord {
@@ -94,6 +106,12 @@ export interface OrderItem {
   quantity: number
   unit_price: number
   line_total: number
+  unit_type?: ProductUnitType
+  pricing_type?: ProductPricingType
+  measurement?: number
+  unit_label?: string
+  width?: number
+  height?: number
 }
 
 export interface Order {

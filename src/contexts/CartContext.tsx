@@ -17,7 +17,16 @@ interface CartContextValue {
   loading: boolean
   count: number
   subtotal: number
-  addItem: (product: Product, variant: ProductVariant, quantity: number) => Promise<void>
+  addItem: (
+    product: Product,
+    variant: ProductVariant,
+    quantity: number,
+    measurementDetails?: {
+      measurement?: number
+      width?: number
+      height?: number
+    },
+  ) => Promise<void>
   setQuantity: (productId: string, variantId: string, quantity: number) => Promise<void>
   removeItem: (productId: string, variantId: string) => Promise<void>
   clearCart: () => Promise<void>
@@ -71,10 +80,42 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const addItem = useCallback(
-    async (product: Product, variant: ProductVariant, quantity: number) => {
+    async (
+      product: Product,
+      variant: ProductVariant,
+      quantity: number,
+      measurementDetails?: {
+        measurement?: number
+        width?: number
+        height?: number
+      },
+    ) => {
+      const isMeter = product.unit_type === 'metro'
+      const measurement = isMeter ? Number(measurementDetails?.measurement || 1) : undefined
+      const width = isMeter ? measurementDetails?.width : undefined
+      const height = isMeter ? measurementDetails?.height : undefined
+      const unitLabel = isMeter
+        ? product.pricing_type === 'metro_quadrado'
+          ? 'm²'
+          : 'm'
+        : product.unit || 'un.'
+
+      // For meter items, match existing if same product, variant and measurement
       const existing = items.find(
-        (item) => item.productId === product.id && item.variantId === variant.id,
+        (item) =>
+          item.productId === product.id &&
+          item.variantId === variant.id &&
+          (!isMeter || Math.abs(Number(item.measurement || 0) - Number(measurement || 0)) < 0.001),
       )
+
+      const baseUnitRate = product.base_price + Number(variant.price_delta || 0)
+      // When meter, unitPrice stored can be per unit or the computed rate.
+      // If we store unitPrice as the base rate per meter/m², or the item effective price:
+      // Note: In CartItem, subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0).
+      // So if item has measurement: effective single item price = baseUnitRate * measurement.
+      const effectivePricePerUnit =
+        isMeter && measurement ? baseUnitRate * measurement : baseUnitRate
+
       const nextItems = existing
         ? items.map((item) =>
             item === existing
@@ -92,9 +133,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
               size: variant.size,
               material: variant.material,
               finish: variant.finish,
-              unitPrice: product.base_price + Number(variant.price_delta || 0),
+              unitPrice: effectivePricePerUnit,
               quantity: Math.min(quantity, variant.stock),
               stock: variant.stock,
+              unitType: product.unit_type ?? 'unidade',
+              pricingType: product.pricing_type ?? 'unitario',
+              measurement: isMeter ? measurement : undefined,
+              unitLabel: unitLabel,
+              width: width,
+              height: height,
             },
           ]
       await persist(nextItems)
