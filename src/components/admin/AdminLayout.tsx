@@ -150,7 +150,12 @@ export function AdminLayout() {
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold">{user?.name || 'Administrador'}</p>
-              <p className="text-xs text-muted-foreground">Administrador</p>
+              <p
+                className="text-xs text-muted-foreground truncate max-w-[200px]"
+                title={user?.email || 'admin'}
+              >
+                {user?.email || 'Administrador'}
+              </p>
             </div>
             <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-gradient font-display font-bold text-white">
               {user?.name?.[0]?.toUpperCase() || 'A'}

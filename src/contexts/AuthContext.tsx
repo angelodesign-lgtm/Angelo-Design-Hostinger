@@ -39,6 +39,11 @@ interface AuthContextValue {
     newPassword: string,
     passwordConfirm: string,
   ) => Promise<void>
+  changeEmail: (
+    newEmail: string,
+    newEmailConfirm: string,
+    currentPassword: string,
+  ) => Promise<UserProfile>
   requestPasswordReset: (email: string) => Promise<void>
   confirmPasswordReset: (token: string, password: string, passwordConfirm: string) => Promise<void>
   refreshUser: () => Promise<void>
@@ -145,6 +150,89 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   )
 
+  const changeEmail = useCallback(
+    async (newEmail: string, newEmailConfirm: string, currentPassword: string) => {
+      if (!user || !user.email) throw new Error('Entre na sua conta para continuar.')
+      const normalizedNewEmail = newEmail.trim().toLowerCase()
+      const normalizedConfirm = newEmailConfirm.trim().toLowerCase()
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+      if (!normalizedNewEmail || !emailRegex.test(normalizedNewEmail)) {
+        throw new Error('Informe um endereço de e-mail válido.')
+      }
+      if (normalizedNewEmail !== normalizedConfirm) {
+        throw new Error('A confirmação de e-mail não confere com o novo e-mail.')
+      }
+      if (normalizedNewEmail === user.email.toLowerCase()) {
+        throw new Error('O novo e-mail deve ser diferente do e-mail atual.')
+      }
+      if (!currentPassword) {
+        throw new Error('Informe sua senha atual para confirmar a alteração.')
+      }
+
+      // 1. Reautenticar para validar a senha atual e garantir token válido
+      try {
+        await pb.collection('users').authWithPassword(user.email, currentPassword)
+      } catch {
+        throw new Error('Senha atual incorreta. Verifique e tente novamente.')
+      }
+
+      // 2. Verificar se o e-mail já está em uso por outro usuário
+      try {
+        const existing = await pb
+          .collection('users')
+          .getFirstListItem(`email = "${normalizedNewEmail}" && id != "${user.id}"`)
+        if (existing) {
+          throw new Error('Este e-mail já está em uso por outra conta.')
+        }
+      } catch (err: unknown) {
+        // Se o erro foi nossa validação de e-mail em uso, repassa
+        if (err instanceof Error && err.message === 'Este e-mail já está em uso por outra conta.') {
+          throw err
+        }
+        // Se foi 404 (não encontrou nenhum registro com esse email), continua normalmente
+      }
+
+      // 3. Atualizar o e-mail no PocketBase
+      let updatedRecord
+      try {
+        updatedRecord = await pb.collection('users').update(user.id, {
+          email: normalizedNewEmail,
+        })
+      } catch (err: unknown) {
+        // Tratar erro do PocketBase caso colida no índice único
+        const errObj = err as { response?: { data?: Record<string, { message?: string }> } }
+        const emailErr = errObj?.response?.data?.email?.message?.toLowerCase() || ''
+        if (
+          emailErr.includes('unique') ||
+          emailErr.includes('already exists') ||
+          emailErr.includes('exist')
+        ) {
+          throw new Error('Este e-mail já está em uso por outra conta.')
+        }
+        throw err
+      }
+
+      // 4. Se a senha foi informada, reautenticar com o novo e-mail para atualizar a authStore
+      try {
+        const freshAuth = await pb
+          .collection('users')
+          .authWithPassword(normalizedNewEmail, currentPassword)
+        const freshProfile = freshAuth.record as unknown as UserProfile
+        setUser(freshProfile)
+        return freshProfile
+      } catch {
+        // Se a reautenticação imediata não funcionar (ex: se o PB exigir confirmação prévia),
+        // salva o registro atualizado na authStore
+        pb.authStore.save(pb.authStore.token, updatedRecord)
+        const fallbackProfile = updatedRecord as unknown as UserProfile
+        setUser(fallbackProfile)
+        return fallbackProfile
+      }
+    },
+    [user],
+  )
+
   const requestPasswordReset = useCallback(async (email: string) => {
     const trimmed = email.trim().toLowerCase()
     if (!trimmed) throw new Error('Informe o seu e-mail cadastrado.')
@@ -172,6 +260,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       updateProfile,
       changePassword,
+      changeEmail,
       requestPasswordReset,
       confirmPasswordReset,
       refreshUser,
@@ -184,6 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       updateProfile,
       changePassword,
+      changeEmail,
       requestPasswordReset,
       confirmPasswordReset,
       refreshUser,

@@ -51,10 +51,27 @@ export const errorMessage = (error: unknown, fallback = 'Não foi possível conc
           ).response
         : undefined
     if (response?.data) {
+      if (response.data.email?.message) {
+        const emailMsg = response.data.email.message.toLowerCase()
+        if (
+          emailMsg.includes('unique') ||
+          emailMsg.includes('already exists') ||
+          emailMsg.includes('exist')
+        ) {
+          return 'Este e-mail já está em uso por outra conta.'
+        }
+        return response.data.email.message
+      }
       const first = Object.values(response.data).find((item) => item?.message)
       if (first?.message) return first.message
     }
-    if (response?.message) return response.message
+    if (response?.message) {
+      const msg = response.message.toLowerCase()
+      if (msg.includes('email') && (msg.includes('unique') || msg.includes('exist'))) {
+        return 'Este e-mail já está em uso por outra conta.'
+      }
+      return response.message
+    }
     if ('message' in error && typeof (error as { message?: unknown }).message === 'string') {
       return (error as { message: string }).message
     }

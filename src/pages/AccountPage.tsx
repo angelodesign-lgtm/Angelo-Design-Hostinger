@@ -2,19 +2,20 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Box,
+  CheckCircle2,
   Eye,
   EyeOff,
   Gift,
   KeyRound,
   LockKeyhole,
   LogOut,
+  Mail,
   MessageCircle,
   PackageCheck,
   Pencil,
   Save,
   ShoppingBag,
   ShieldCheck,
-  UserRound,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { ordersService } from '@/services/store'
@@ -44,7 +45,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 
 export default function AccountPage() {
-  const { user, logout, updateProfile, changePassword } = useAuth()
+  const { user, logout, updateProfile, changePassword, changeEmail } = useAuth()
   const { toast } = useToast()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
@@ -65,6 +66,15 @@ export default function AccountPage() {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [changingPassword, setChangingPassword] = useState(false)
+
+  // Alteração de e-mail
+  const [emailData, setEmailData] = useState({
+    newEmail: '',
+    confirmEmail: '',
+    currentPassword: '',
+  })
+  const [showEmailCurrentPassword, setShowEmailCurrentPassword] = useState(false)
+  const [changingEmail, setChangingEmail] = useState(false)
 
   useEffect(() => {
     ordersService
@@ -158,6 +168,70 @@ export default function AccountPage() {
     }
   }
 
+  const handleChangeEmail = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmedNew = emailData.newEmail.trim().toLowerCase()
+    const trimmedConfirm = emailData.confirmEmail.trim().toLowerCase()
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!trimmedNew || !emailRegex.test(trimmedNew)) {
+      toast({
+        variant: 'destructive',
+        title: 'E-mail inválido',
+        description: 'Por favor, digite um endereço de e-mail válido.',
+      })
+      return
+    }
+
+    if (trimmedNew !== trimmedConfirm) {
+      toast({
+        variant: 'destructive',
+        title: 'E-mails não coincidem',
+        description: 'A confirmação do e-mail precisa ser idêntica ao novo e-mail digitado.',
+      })
+      return
+    }
+
+    if (user?.email && trimmedNew === user.email.toLowerCase()) {
+      toast({
+        variant: 'destructive',
+        title: 'E-mail idêntico',
+        description: 'O novo e-mail deve ser diferente do seu e-mail atual.',
+      })
+      return
+    }
+
+    if (!emailData.currentPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Informe sua senha atual',
+        description: 'Para sua segurança, digite a senha atual para confirmar a alteração.',
+      })
+      return
+    }
+
+    setChangingEmail(true)
+    try {
+      await changeEmail(trimmedNew, trimmedConfirm, emailData.currentPassword)
+      setEmailData({ newEmail: '', confirmEmail: '', currentPassword: '' })
+      toast({
+        title: 'E-mail alterado com sucesso!',
+        description: `Seu novo e-mail de login agora é ${trimmedNew}.`,
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao alterar e-mail',
+        description: errorMessage(
+          error,
+          'Verifique se a senha atual está correta e tente novamente.',
+        ),
+      })
+    } finally {
+      setChangingEmail(false)
+    }
+  }
+
   const whatsappOrder = (order: Order) => {
     const lines = [
       `Olá, Angelo Design! Gostaria de falar sobre o pedido ${order.order_number}.`,
@@ -218,7 +292,7 @@ export default function AccountPage() {
               Meus dados
             </TabsTrigger>
             <TabsTrigger value="security" className="rounded-lg px-5">
-              Segurança e senha
+              Segurança e acesso
             </TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-6">
@@ -343,8 +417,13 @@ export default function AccountPage() {
                   />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>E-mail</Label>
-                  <Input value={user?.email ?? ''} disabled />
+                  <div className="flex items-center justify-between">
+                    <Label>E-mail de login</Label>
+                    <span className="text-xs text-muted-foreground">
+                      Para alterar, acesse a aba &ldquo;Segurança e acesso&rdquo;
+                    </span>
+                  </div>
+                  <Input value={user?.email ?? ''} disabled className="bg-muted/50" />
                 </div>
                 <div className="space-y-2">
                   <Label>CEP</Label>
@@ -386,7 +465,108 @@ export default function AccountPage() {
               )}
             </div>
           </TabsContent>
-          <TabsContent value="security" className="mt-6">
+          <TabsContent value="security" className="mt-6 space-y-6">
+            {/* Bloco 1: Alteração de e-mail de login */}
+            <div className="max-w-2xl rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-8">
+              <div className="mb-6">
+                <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  <Mail className="h-3.5 w-3.5" />
+                  E-mail de acesso
+                </div>
+                <h2 className="mt-3 font-display text-xl font-bold">Alterar e-mail de login</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Seu e-mail atual é{' '}
+                  <strong className="text-foreground">{user?.email || 'não informado'}</strong>.
+                  Informe o novo endereço e sua senha atual para confirmar.
+                </p>
+              </div>
+
+              <form onSubmit={handleChangeEmail} className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="account-new-email">Novo e-mail</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="account-new-email"
+                        type="email"
+                        required
+                        value={emailData.newEmail}
+                        onChange={(e) => setEmailData({ ...emailData, newEmail: e.target.value })}
+                        placeholder="novo@email.com"
+                        className="h-11 pl-10"
+                        autoComplete="email"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="account-confirm-email">Confirmar novo e-mail</Label>
+                    <div className="relative">
+                      <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="account-confirm-email"
+                        type="email"
+                        required
+                        value={emailData.confirmEmail}
+                        onChange={(e) =>
+                          setEmailData({ ...emailData, confirmEmail: e.target.value })
+                        }
+                        placeholder="Repita o novo e-mail"
+                        className="h-11 pl-10"
+                        autoComplete="email"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="account-email-current-password">Senha atual para confirmar</Label>
+                  <div className="relative">
+                    <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="account-email-current-password"
+                      type={showEmailCurrentPassword ? 'text' : 'password'}
+                      required
+                      value={emailData.currentPassword}
+                      onChange={(e) =>
+                        setEmailData({ ...emailData, currentPassword: e.target.value })
+                      }
+                      placeholder="Sua senha atual"
+                      className="h-11 px-10"
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEmailCurrentPassword(!showEmailCurrentPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label="Mostrar ou ocultar senha"
+                    >
+                      {showEmailCurrentPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-border/80 bg-muted/40 p-4 text-xs text-muted-foreground flex items-center gap-3">
+                  <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
+                  <span>
+                    Após a troca, sua sessão continua ativa imediatamente e seus próximos logins
+                    serão feitos com o novo e-mail.
+                  </span>
+                </div>
+
+                <Button type="submit" disabled={changingEmail} className="rounded-full font-bold">
+                  <Mail className="mr-2 h-4 w-4" />
+                  {changingEmail ? 'Atualizando e-mail...' : 'Salvar novo e-mail'}
+                </Button>
+              </form>
+            </div>
+
+            {/* Bloco 2: Alteração de senha */}
             <div className="max-w-2xl rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-8">
               <div className="mb-6">
                 <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">

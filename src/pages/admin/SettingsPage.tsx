@@ -6,6 +6,7 @@ import {
   EyeOff,
   KeyRound,
   LockKeyhole,
+  Mail,
   Save,
   ShieldCheck,
 } from 'lucide-react'
@@ -23,12 +24,21 @@ import { useToast } from '@/hooks/use-toast'
 
 export default function SettingsPage() {
   const { toast } = useToast()
-  const { user, changePassword } = useAuth()
+  const { user, changePassword, changeEmail } = useAuth()
   const [settings, setSettings] = useState<StoreSettings | null>(null)
   const [accessToken, setAccessToken] = useState('')
   const [configured, setConfigured] = useState(false)
   const [showToken, setShowToken] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  // Alteração de e-mail do administrador
+  const [adminEmail, setAdminEmail] = useState({
+    newEmail: '',
+    confirmEmail: '',
+    currentPassword: '',
+  })
+  const [showEmailCurrentAdminPw, setShowEmailCurrentAdminPw] = useState(false)
+  const [savingAdminEmail, setSavingAdminEmail] = useState(false)
 
   // Alteração de senha do administrador
   const [adminPassword, setAdminPassword] = useState({
@@ -134,6 +144,70 @@ export default function SettingsPage() {
       })
     } finally {
       setSavingAdminPw(false)
+    }
+  }
+
+  const handleAdminEmailChange = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmedNew = adminEmail.newEmail.trim().toLowerCase()
+    const trimmedConfirm = adminEmail.confirmEmail.trim().toLowerCase()
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!trimmedNew || !emailRegex.test(trimmedNew)) {
+      toast({
+        variant: 'destructive',
+        title: 'E-mail inválido',
+        description: 'Por favor, informe um endereço de e-mail válido.',
+      })
+      return
+    }
+
+    if (trimmedNew !== trimmedConfirm) {
+      toast({
+        variant: 'destructive',
+        title: 'E-mails não coincidem',
+        description: 'A confirmação do e-mail não confere com o novo e-mail.',
+      })
+      return
+    }
+
+    if (user?.email && trimmedNew === user.email.toLowerCase()) {
+      toast({
+        variant: 'destructive',
+        title: 'E-mail idêntico',
+        description: 'O novo e-mail deve ser diferente do e-mail atual do administrador.',
+      })
+      return
+    }
+
+    if (!adminEmail.currentPassword) {
+      toast({
+        variant: 'destructive',
+        title: 'Informe a senha atual',
+        description: 'Digite a senha atual do painel para autorizar a troca de e-mail.',
+      })
+      return
+    }
+
+    setSavingAdminEmail(true)
+    try {
+      await changeEmail(trimmedNew, trimmedConfirm, adminEmail.currentPassword)
+      setAdminEmail({ newEmail: '', confirmEmail: '', currentPassword: '' })
+      toast({
+        title: 'E-mail do administrador atualizado!',
+        description: `O e-mail de acesso ao painel agora é ${trimmedNew}.`,
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao alterar e-mail',
+        description: errorMessage(
+          error,
+          'Verifique se a senha atual está correta e se o novo e-mail já não pertence a outro usuário.',
+        ),
+      })
+    } finally {
+      setSavingAdminEmail(false)
     }
   }
 
@@ -264,6 +338,107 @@ export default function SettingsPage() {
             <Save className="mr-2 h-4 w-4" />
             {saving ? 'Salvando...' : 'Salvar configurações'}
           </Button>
+
+          {/* Seção de Segurança: Alteração de e-mail do administrador */}
+          <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Mail className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-bold">E-mail de login do administrador</h2>
+                <p className="text-xs text-muted-foreground">
+                  E-mail atual:{' '}
+                  <strong className="text-foreground">{user?.email || 'admin'}</strong>
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleAdminEmailChange} className="mt-5 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="admin-new-email">Novo e-mail</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="admin-new-email"
+                      type="email"
+                      required
+                      placeholder="novo-email@admin.com"
+                      value={adminEmail.newEmail}
+                      onChange={(e) => setAdminEmail({ ...adminEmail, newEmail: e.target.value })}
+                      className="pl-10"
+                      autoComplete="email"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="admin-confirm-email">Confirmar novo e-mail</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="admin-confirm-email"
+                      type="email"
+                      required
+                      placeholder="Repita o novo e-mail"
+                      value={adminEmail.confirmEmail}
+                      onChange={(e) =>
+                        setAdminEmail({ ...adminEmail, confirmEmail: e.target.value })
+                      }
+                      className="pl-10"
+                      autoComplete="email"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="admin-email-current-pw">Senha atual para confirmar</Label>
+                <div className="relative">
+                  <Input
+                    id="admin-email-current-pw"
+                    type={showEmailCurrentAdminPw ? 'text' : 'password'}
+                    required
+                    placeholder="Sua senha atual de administrador"
+                    value={adminEmail.currentPassword}
+                    onChange={(e) =>
+                      setAdminEmail({ ...adminEmail, currentPassword: e.target.value })
+                    }
+                    className="pr-10"
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEmailCurrentAdminPw(!showEmailCurrentAdminPw)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    aria-label="Mostrar ou ocultar senha atual"
+                  >
+                    {showEmailCurrentAdminPw ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border/80 bg-muted/40 p-3 text-xs text-muted-foreground flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                <span>
+                  O novo e-mail passará a ser exigido no próximo login e atualiza a identificação do
+                  painel imediatamente.
+                </span>
+              </div>
+
+              <div className="pt-1">
+                <Button type="submit" disabled={savingAdminEmail} variant="secondary">
+                  <Mail className="mr-2 h-4 w-4" />
+                  {savingAdminEmail ? 'Salvando e-mail...' : 'Atualizar e-mail do administrador'}
+                </Button>
+              </div>
+            </form>
+          </section>
 
           {/* Seção de Segurança: Alteração de senha do administrador */}
           <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">
