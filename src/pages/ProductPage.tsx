@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Check,
+  Copy,
   Heart,
   MessageCircle,
   Minus,
   Plus,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -34,22 +36,116 @@ export default function ProductPage() {
   const [quantity, setQuantity] = useState(1)
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
+    if (!slug) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
     productsService
-      .list()
-      .then((items) => {
-        const match = items.find((item) => item.slug === slug) ?? null
-        setProduct(match)
-        setSelected(match?.variants?.[0] ?? null)
+      .getBySlugOrId(slug)
+      .then((item) => {
+        setProduct(item)
+        setSelected(item?.variants?.[0] ?? null)
       })
       .finally(() => setLoading(false))
   }, [slug])
+
+  // Update document title and Open Graph tags on the client (head tags)
+  useEffect(() => {
+    if (!product) return
+    const originalTitle = document.title
+    document.title = `${product.name} | Angelo Design`
+
+    const setMeta = (nameOrProp: 'name' | 'property', attr: string, value: string) => {
+      let el = document.querySelector(`meta[${nameOrProp}="${attr}"]`) as HTMLMetaElement | null
+      if (!el) {
+        el = document.createElement('meta')
+        el.setAttribute(nameOrProp, attr)
+        document.head.appendChild(el)
+      }
+      el.setAttribute('content', value)
+    }
+
+    const shareUrl = `${window.location.origin}/produto/${product.slug || product.id}`
+    setMeta('property', 'og:title', product.name)
+    setMeta('property', 'og:description', product.short_description || '')
+    setMeta('property', 'og:image', product.image_url)
+    setMeta('property', 'og:url', shareUrl)
+    setMeta('property', 'og:type', 'product')
+    setMeta('name', 'twitter:card', 'summary_large_image')
+    setMeta('name', 'twitter:title', product.name)
+    setMeta('name', 'twitter:description', product.short_description || '')
+    setMeta('name', 'twitter:image', product.image_url)
+
+    return () => {
+      document.title = originalTitle
+    }
+  }, [product])
 
   const price = useMemo(
     () => (product && selected ? product.base_price + Number(selected.price_delta || 0) : 0),
     [product, selected],
   )
+
+  const shareableUrl = useMemo(() => {
+    if (typeof window === 'undefined') return ''
+    const identifier = product?.slug || product?.id || slug || ''
+    return `${window.location.origin}/produto/${identifier}`
+  }, [product, slug])
+
+  const backendShareUrl = useMemo(() => {
+    const pbUrl = import.meta.env.VITE_POCKETBASE_URL || ''
+    const identifier = product?.slug || product?.id || slug || ''
+    return `${pbUrl}/backend/v1/angelo/share/${encodeURIComponent(identifier)}`
+  }, [product, slug])
+
+  const handleShare = async () => {
+    if (!product) return
+    const title = product.name
+    const text = `Confira ${product.name} na Angelo Design: ${product.short_description}`
+    // Share the clean frontend product URL (which works directly)
+    const url = shareableUrl
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text, url })
+        return
+      } catch (err) {
+        // user cancelled or share failed, fallback to copy
+        if ((err as Error).name === 'AbortError') return
+      }
+    }
+
+    await copyLink()
+  }
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareableUrl)
+      setCopied(true)
+      toast({
+        title: 'Link copiado!',
+        description: 'O link do produto foi copiado para a sua área de transferência.',
+      })
+      setTimeout(() => setCopied(false), 2500)
+    } catch (_) {
+      toast({
+        variant: 'destructive',
+        title: 'Não foi possível copiar',
+        description: 'Copie o endereço da barra do navegador.',
+      })
+    }
+  }
+
+  const shareViaWhatsApp = () => {
+    if (!product) return
+    const message = `Olá! Dá uma olhada nesse produto da Angelo Design: *${product.name}*\n\n${product.short_description}\n\nAcesse: ${shareableUrl}`
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`
+    window.open(waUrl, '_blank', 'noopener,noreferrer')
+  }
 
   const add = async () => {
     if (!product || !selected) return
@@ -209,6 +305,58 @@ export default function ProductPage() {
               <ShoppingBag className="mr-2 h-5 w-5" />
               {adding ? 'Adicionando...' : 'Adicionar ao carrinho'}
             </Button>
+          </div>
+
+          {/* Compartilhar produto nas redes e WhatsApp */}
+          <div className="mt-7 rounded-2xl border border-primary/20 bg-primary/[.03] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Share2 className="h-4 w-4 text-primary" />
+                <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Compartilhar este produto
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground">Link com preview</span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Envie para clientes ou amigos no WhatsApp e redes sociais com foto e informações.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={shareViaWhatsApp}
+                className="h-9 gap-1.5 rounded-full border-[#25D366]/40 bg-[#25D366]/10 text-xs font-semibold text-[#128C7E] hover:bg-[#25D366]/20 hover:text-[#075E54]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 fill-current" />
+                WhatsApp
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleShare}
+                className="h-9 gap-1.5 rounded-full text-xs font-semibold"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Compartilhar
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={copyLink}
+                className="h-9 gap-1.5 rounded-full text-xs text-muted-foreground hover:text-foreground"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-green-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copied ? 'Copiado!' : 'Copiar link'}
+              </Button>
+            </div>
           </div>
 
           <div className="mt-8 grid gap-3 border-t border-border pt-7 sm:grid-cols-3">

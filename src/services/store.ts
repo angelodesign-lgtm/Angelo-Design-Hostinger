@@ -18,6 +18,25 @@ import type {
 export const productsService = {
   list: () => pb.collection('products').getFullList<Product>({ sort: '-featured,name' }),
   getById: (id: string) => pb.collection('products').getOne<Product>(id),
+  getBySlugOrId: async (slugOrId: string): Promise<Product | null> => {
+    const trimmed = slugOrId.trim()
+    if (!trimmed) return null
+    // Try by slug first
+    try {
+      const records = await pb.collection('products').getList<Product>(1, 1, {
+        filter: pb.filter('slug = {:val}', { val: trimmed }),
+      })
+      if (records.items.length > 0) return records.items[0]
+    } catch (_) {
+      // fallback
+    }
+    // Try by id
+    try {
+      return await pb.collection('products').getOne<Product>(trimmed)
+    } catch (_) {
+      return null
+    }
+  },
   create: (data: Partial<Product>) => pb.collection('products').create<Product>(data),
   update: (id: string, data: Partial<Product>) =>
     pb.collection('products').update<Product>(id, data),

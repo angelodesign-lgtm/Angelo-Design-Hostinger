@@ -40,6 +40,7 @@ export default function App() {
                   <Route index element={<HomePage />} />
                   <Route path="loja" element={<ShopPage />} />
                   <Route path="produto/:slug" element={<ProductPage />} />
+                  <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />
                   <Route element={<ProtectedRoute />}>
                     <Route path="finalizar-pedido" element={<CheckoutPage />} />

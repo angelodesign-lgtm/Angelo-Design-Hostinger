@@ -449,3 +449,251 @@ routerAdd('POST', '/backend/v1/angelo/mercadopago/webhook', (e) => {
 
   return e.json(200, { received: true })
 })
+
+// Share preview endpoint for social media and WhatsApp crawlers
+// Intercepts /backend/v1/angelo/share/{identifier} and /produto/{identifier}
+routerAdd('GET', '/backend/v1/angelo/share/{identifier}', (e) => {
+  const identifier = String(e.request.pathValue('identifier') || '').trim()
+  const siteUrl = $os.getenv('SITE_URL') || ''
+
+  if (!identifier) {
+    return e.redirect(302, siteUrl ? siteUrl + '/loja' : '/')
+  }
+
+  let product = null
+  try {
+    const slugRows = e.app.findRecordsByFilter(
+      'products',
+      "slug = '" + identifier.replace(/'/g, "''") + "'",
+      '',
+      1,
+      0,
+    )
+    if (slugRows.length > 0) {
+      product = slugRows[0]
+    }
+  } catch (_) {}
+
+  if (!product) {
+    try {
+      product = e.app.findRecordById('products', identifier)
+    } catch (_) {}
+  }
+
+  if (!product) {
+    return e.redirect(302, siteUrl ? siteUrl + '/loja' : '/loja')
+  }
+
+  const title = (product.getString('name') || 'Produto').replace(/"/g, '&quot;')
+  const rawDesc =
+    product.getString('short_description') ||
+    'Personalize e faça seu pedido online na Angelo Design.'
+  const description = rawDesc.replace(/"/g, '&quot;')
+  const imageUrl =
+    product.getString('image_url') ||
+    'https://img.usecurling.com/p/1200/900?q=graphic-printing&color=purple'
+  const targetRedirect = siteUrl
+    ? siteUrl + '/produto/' + (product.getString('slug') || product.id)
+    : '/produto/' + (product.getString('slug') || product.id)
+  const canonicalUrl = siteUrl ? siteUrl + '/produto/' + identifier : '/produto/' + identifier
+
+  const html =
+    '<!doctype html>' +
+    '<html lang="pt-BR">' +
+    '<head>' +
+    '<meta charset="UTF-8"/>' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0"/>' +
+    '<title>' +
+    title +
+    ' | Angelo Design</title>' +
+    '<meta name="description" content="' +
+    description +
+    '"/>' +
+    '<!-- Open Graph / WhatsApp Preview -->' +
+    '<meta property="og:type" content="product"/>' +
+    '<meta property="og:site_name" content="Angelo Design"/>' +
+    '<meta property="og:title" content="' +
+    title +
+    '"/>' +
+    '<meta property="og:description" content="' +
+    description +
+    '"/>' +
+    '<meta property="og:image" content="' +
+    imageUrl +
+    '"/>' +
+    '<meta property="og:image:width" content="1200"/>' +
+    '<meta property="og:image:height" content="900"/>' +
+    '<meta property="og:url" content="' +
+    canonicalUrl +
+    '"/>' +
+    '<!-- Twitter Card -->' +
+    '<meta name="twitter:card" content="summary_large_image"/>' +
+    '<meta name="twitter:title" content="' +
+    title +
+    '"/>' +
+    '<meta name="twitter:description" content="' +
+    description +
+    '"/>' +
+    '<meta name="twitter:image" content="' +
+    imageUrl +
+    '"/>' +
+    '<meta http-equiv="refresh" content="0;url=' +
+    targetRedirect +
+    '"/>' +
+    '<script>window.location.replace("' +
+    targetRedirect +
+    '");</script>' +
+    '<style>' +
+    'body{font-family:sans-serif;margin:0;padding:40px;background:#16092f;color:#fff;text-align:center;display:flex;align-items:center;justify-content:center;min-height:100vh;box-sizing:border-box;}' +
+    '.card{max-width:440px;background:#241246;padding:24px;border-radius:24px;border:1px solid rgba(255,255,255,0.1);box-shadow:0 20px 40px rgba(0,0,0,0.4);}' +
+    '.img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;margin-bottom:16px;}' +
+    'h1{font-size:22px;margin:0 0 8px;font-weight:800;}' +
+    'p{color:rgba(255,255,255,0.7);font-size:14px;line-height:1.5;margin:0 0 20px;}' +
+    'a.btn{display:inline-block;background:#e90c8f;color:#fff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px;font-size:14px;}' +
+    '</style>' +
+    '</head>' +
+    '<body>' +
+    '<div class="card">' +
+    '<img src="' +
+    imageUrl +
+    '" alt="' +
+    title +
+    '" class="img"/>' +
+    '<h1>' +
+    title +
+    '</h1>' +
+    '<p>' +
+    description +
+    '</p>' +
+    '<a href="' +
+    targetRedirect +
+    '" class="btn">Abrir produto</a>' +
+    '</div>' +
+    '</body>' +
+    '</html>'
+
+  return e.html(200, html)
+})
+
+routerAdd('GET', '/produto/{identifier}', (e) => {
+  const identifier = String(e.request.pathValue('identifier') || '').trim()
+  const siteUrl = $os.getenv('SITE_URL') || ''
+
+  if (!identifier) {
+    return e.redirect(302, siteUrl ? siteUrl + '/loja' : '/')
+  }
+
+  let product = null
+  try {
+    const slugRows = e.app.findRecordsByFilter(
+      'products',
+      "slug = '" + identifier.replace(/'/g, "''") + "'",
+      '',
+      1,
+      0,
+    )
+    if (slugRows.length > 0) {
+      product = slugRows[0]
+    }
+  } catch (_) {}
+
+  if (!product) {
+    try {
+      product = e.app.findRecordById('products', identifier)
+    } catch (_) {}
+  }
+
+  if (!product) {
+    return e.redirect(302, siteUrl ? siteUrl + '/loja' : '/loja')
+  }
+
+  const title = (product.getString('name') || 'Produto').replace(/"/g, '&quot;')
+  const rawDesc =
+    product.getString('short_description') ||
+    'Personalize e faça seu pedido online na Angelo Design.'
+  const description = rawDesc.replace(/"/g, '&quot;')
+  const imageUrl =
+    product.getString('image_url') ||
+    'https://img.usecurling.com/p/1200/900?q=graphic-printing&color=purple'
+  const targetRedirect = siteUrl
+    ? siteUrl + '/produto/' + (product.getString('slug') || product.id)
+    : '/produto/' + (product.getString('slug') || product.id)
+  const canonicalUrl = siteUrl ? siteUrl + '/produto/' + identifier : '/produto/' + identifier
+
+  const html =
+    '<!doctype html>' +
+    '<html lang="pt-BR">' +
+    '<head>' +
+    '<meta charset="UTF-8"/>' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0"/>' +
+    '<title>' +
+    title +
+    ' | Angelo Design</title>' +
+    '<meta name="description" content="' +
+    description +
+    '"/>' +
+    '<!-- Open Graph / WhatsApp Preview -->' +
+    '<meta property="og:type" content="product"/>' +
+    '<meta property="og:site_name" content="Angelo Design"/>' +
+    '<meta property="og:title" content="' +
+    title +
+    '"/>' +
+    '<meta property="og:description" content="' +
+    description +
+    '"/>' +
+    '<meta property="og:image" content="' +
+    imageUrl +
+    '"/>' +
+    '<meta property="og:image:width" content="1200"/>' +
+    '<meta property="og:image:height" content="900"/>' +
+    '<meta property="og:url" content="' +
+    canonicalUrl +
+    '"/>' +
+    '<!-- Twitter Card -->' +
+    '<meta name="twitter:card" content="summary_large_image"/>' +
+    '<meta name="twitter:title" content="' +
+    title +
+    '"/>' +
+    '<meta name="twitter:description" content="' +
+    description +
+    '"/>' +
+    '<meta name="twitter:image" content="' +
+    imageUrl +
+    '"/>' +
+    '<meta http-equiv="refresh" content="0;url=' +
+    targetRedirect +
+    '"/>' +
+    '<script>window.location.replace("' +
+    targetRedirect +
+    '");</script>' +
+    '<style>' +
+    'body{font-family:sans-serif;margin:0;padding:40px;background:#16092f;color:#fff;text-align:center;display:flex;align-items:center;justify-content:center;min-height:100vh;box-sizing:border-box;}' +
+    '.card{max-width:440px;background:#241246;padding:24px;border-radius:24px;border:1px solid rgba(255,255,255,0.1);box-shadow:0 20px 40px rgba(0,0,0,0.4);}' +
+    '.img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:16px;margin-bottom:16px;}' +
+    'h1{font-size:22px;margin:0 0 8px;font-weight:800;}' +
+    'p{color:rgba(255,255,255,0.7);font-size:14px;line-height:1.5;margin:0 0 20px;}' +
+    'a.btn{display:inline-block;background:#e90c8f;color:#fff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px;font-size:14px;}' +
+    '</style>' +
+    '</head>' +
+    '<body>' +
+    '<div class="card">' +
+    '<img src="' +
+    imageUrl +
+    '" alt="' +
+    title +
+    '" class="img"/>' +
+    '<h1>' +
+    title +
+    '</h1>' +
+    '<p>' +
+    description +
+    '</p>' +
+    '<a href="' +
+    targetRedirect +
+    '" class="btn">Abrir produto</a>' +
+    '</div>' +
+    '</body>' +
+    '</html>'
+
+  return e.html(200, html)
+})
