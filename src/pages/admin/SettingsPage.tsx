@@ -26,9 +26,17 @@ export default function SettingsPage() {
   const { toast } = useToast()
   const { user, changePassword, changeEmail } = useAuth()
   const [settings, setSettings] = useState<StoreSettings | null>(null)
-  const [accessToken, setAccessToken] = useState('')
+  // Credenciais do Mercado Pago: os valores salvos ficam sempre mascarados
+  // (vêm das rotas server-side) e os inputs guardam apenas o que o admin
+  // digitou agora — vazio significa "manter o valor já salvo".
+  const [mpCredentials, setMpCredentials] = useState({
+    publicKey: '',
+    accessToken: '',
+    clientId: '',
+    clientSecret: '',
+  })
   const [credentials, setCredentials] = useState<MpCredentials | null>(null)
-  const [showToken, setShowToken] = useState(false)
+  const [showMpField, setShowMpField] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
 
@@ -68,12 +76,14 @@ export default function SettingsPage() {
   }, [])
   const field = <K extends keyof StoreSettings>(key: K, value: StoreSettings[K]) =>
     setSettings((item) => (item ? { ...item, [key]: value } : item))
+  const mpField = (key: keyof typeof mpCredentials, value: string) =>
+    setMpCredentials((item) => ({ ...item, [key]: value }))
   const save = async () => {
     if (!settings) return
     setSaving(true)
     try {
-      // Regras da loja vão pela API de records; a credencial (campo oculto no
-      // banco) só pode ser gravada pela rota server-side de credenciais.
+      // Regras da loja vão pela API de records; as credenciais do Mercado Pago
+      // (campos ocultos no banco) só podem ser gravadas pela rota server-side.
       const updated = await settingsService.update(settings.id, {
         company_name: settings.company_name,
         whatsapp: settings.whatsapp,
@@ -83,19 +93,27 @@ export default function SettingsPage() {
       })
       setSettings(updated)
 
-      const token = accessToken.trim()
-      const publicKey = settings.mercadopago_public_key?.trim()
-      if (token || (publicKey && publicKey !== credentials?.publicKey)) {
+      const filled = {
+        accessToken: mpCredentials.accessToken.trim(),
+        publicKey: mpCredentials.publicKey.trim(),
+        clientId: mpCredentials.clientId.trim(),
+        clientSecret: mpCredentials.clientSecret.trim(),
+      }
+      if (Object.values(filled).some(Boolean)) {
         const creds = await credentialsService.save({
-          ...(token ? { accessToken: token } : {}),
-          ...(publicKey ? { publicKey } : {}),
+          ...(filled.accessToken ? { accessToken: filled.accessToken } : {}),
+          ...(filled.publicKey ? { publicKey: filled.publicKey } : {}),
+          ...(filled.clientId ? { clientId: filled.clientId } : {}),
+          ...(filled.clientSecret ? { clientSecret: filled.clientSecret } : {}),
         })
         setCredentials(creds)
+        setMpCredentials({ publicKey: '', accessToken: '', clientId: '', clientSecret: '' })
+        setShowMpField(null)
         toast({
-          title: 'Credenciais do Mercado Pago salvas',
+          title: 'Credencial salva',
           description: creds.validated
-            ? 'A chave foi validada junto ao Mercado Pago e os pagamentos reais estão ativos.'
-            : creds.warning || 'A chave foi salva. Use "Testar conexão" para validar.',
+            ? 'A credencial foi validada junto ao Mercado Pago e os pagamentos reais estão ativos.'
+            : creds.warning || 'A credencial foi salva. Use "Testar conexão" para validar.',
         })
       } else {
         toast({
@@ -103,7 +121,6 @@ export default function SettingsPage() {
           description: 'As novas regras já estão valendo na loja.',
         })
       }
-      setAccessToken('')
     } catch (error) {
       toast({ variant: 'destructive', title: 'Erro ao salvar', description: errorMessage(error) })
     } finally {
@@ -337,64 +354,101 @@ export default function SettingsPage() {
                 {configured ? 'Conectado' : 'Demonstração'}
               </span>
             </div>
-            <div className="mt-5 space-y-4">
-              <div className="space-y-2">
-                <Label>Access Token (API key)</Label>
-                <div className="relative">
-                  <Input
-                    type={showToken ? 'text' : 'password'}
-                    value={accessToken}
-                    onChange={(event) => setAccessToken(event.target.value)}
-                    placeholder={configured ? credentials?.maskedToken : 'APP_USR-...'}
-                    className="pr-10"
-                  />
-                  <button
-                    onClick={() => setShowToken(!showToken)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    type="button"
-                  >
-                    {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {configured
-                    ? 'Credencial salva. Cole uma nova apenas se quiser substituí-la.'
-                    : 'Cole o Access Token de produção da sua aplicação do Mercado Pago.'}
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label>Public Key</Label>
-                <Input
-                  value={settings.mercadopago_public_key ?? ''}
-                  onChange={(event) => field('mercadopago_public_key', event.target.value)}
-                  placeholder="APP_USR-..."
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={testConnection}
-                  disabled={testing || !configured}
-                >
-                  <ShieldCheck className="mr-2 h-4 w-4" />
-                  {testing ? 'Testando...' : 'Testar conexão'}
-                </Button>
-                {!configured && (
-                  <span className="text-xs text-muted-foreground">
-                    Salve uma credencial para habilitar o teste.
-                  </span>
-                )}
-              </div>
-              <Alert className="bg-muted/60">
-                <ShieldCheck className="h-4 w-4" />
-                <AlertTitle>Credencial protegida</AlertTitle>
-                <AlertDescription>
-                  O token fica armazenado em campo oculto no banco, é validado junto ao Mercado Pago
-                  no momento de salvar e nunca é exibido por completo na interface.
-                </AlertDescription>
-              </Alert>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {(
+                [
+                  {
+                    key: 'publicKey',
+                    label: 'Public Key',
+                    placeholder: 'APP_USR-...',
+                    hint: 'Chave pública da sua aplicação (começa com APP_USR- ou TEST-).',
+                  },
+                  {
+                    key: 'accessToken',
+                    label: 'Access Token',
+                    placeholder: 'APP_USR-...',
+                    hint: 'Token privado de produção — usado para gerar as cobranças de Pix e cartão.',
+                  },
+                  {
+                    key: 'clientId',
+                    label: 'Client ID',
+                    placeholder: '1234567890123456',
+                    hint: 'Identificador da sua aplicação OAuth no Mercado Pago.',
+                  },
+                  {
+                    key: 'clientSecret',
+                    label: 'Client Secret',
+                    placeholder: '••••••••',
+                    hint: 'Segredo OAuth da sua aplicação — mantido apenas no servidor.',
+                  },
+                ] as const
+              ).map((item) => {
+                const visible = showMpField === item.key
+                const maskedKey =
+                  item.key === 'publicKey'
+                    ? 'maskedPublicKey'
+                    : item.key === 'accessToken'
+                      ? 'maskedToken'
+                      : item.key === 'clientId'
+                        ? 'maskedClientId'
+                        : 'maskedClientSecret'
+                const savedMask = credentials?.[maskedKey] ?? ''
+                return (
+                  <div key={item.key} className="space-y-2">
+                    <Label>{item.label}</Label>
+                    <div className="relative">
+                      <Input
+                        type={visible ? 'text' : 'password'}
+                        value={mpCredentials[item.key]}
+                        onChange={(event) => mpField(item.key, event.target.value)}
+                        placeholder={savedMask || item.placeholder}
+                        autoComplete="off"
+                        className="pr-10"
+                      />
+                      <button
+                        onClick={() => setShowMpField(visible ? null : item.key)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        type="button"
+                        aria-label={visible ? 'Ocultar valor' : 'Mostrar valor'}
+                      >
+                        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {savedMask
+                        ? `Salvo (${savedMask}). Cole um novo apenas para substituir.`
+                        : item.hint}
+                    </p>
+                  </div>
+                )
+              })}
             </div>
+            <div className="mt-5 flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={testConnection}
+                disabled={testing || !configured}
+              >
+                <ShieldCheck className="mr-2 h-4 w-4" />
+                {testing ? 'Testando...' : 'Testar conexão'}
+              </Button>
+              {!configured && (
+                <span className="text-xs text-muted-foreground">
+                  Salve uma credencial para habilitar o teste.
+                </span>
+              )}
+            </div>
+            <Alert className="mt-4 bg-muted/60">
+              <ShieldCheck className="h-4 w-4" />
+              <AlertTitle>Credencial protegida</AlertTitle>
+              <AlertDescription>
+                As quatro credenciais ficam em campos ocultos no banco, gravados apenas por rotas
+                server-side. O Access Token é validado junto ao Mercado Pago no momento de salvar e
+                nenhum valor é exibido por completo na interface — só a máscara com o final da
+                chave.
+              </AlertDescription>
+            </Alert>
           </section>
           <Button size="lg" onClick={save} disabled={saving}>
             <Save className="mr-2 h-4 w-4" />

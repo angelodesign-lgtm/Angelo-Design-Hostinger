@@ -117,12 +117,18 @@ export const settingsService = {
 }
 
 export const credentialsService = {
-  // O token do Mercado Pago é campo oculto no banco: só rotas server-side podem
-  // gravá-lo. O PocketBase descarta silenciosamente esse campo em updates
-  // vindos da API de records, então a credencial é salva por aqui.
+  // As credenciais do Mercado Pago (access token, public key, client id e
+  // client secret) são campos ocultos no banco: só rotas server-side podem
+  // gravá-las. O PocketBase descarta silenciosamente esses campos em updates
+  // vindos da API de records, então são salvos por aqui — e devolvidos sempre
+  // mascarados, nunca completos.
   get: () => pb.send<MpCredentials>('/backend/v1/angelo/credentials', { method: 'GET' }),
-  save: (data: { accessToken?: string; publicKey?: string }) =>
-    pb.send<MpCredentials>('/backend/v1/angelo/credentials', { method: 'POST', body: data }),
+  save: (data: {
+    accessToken?: string
+    publicKey?: string
+    clientId?: string
+    clientSecret?: string
+  }) => pb.send<MpCredentials>('/backend/v1/angelo/credentials', { method: 'POST', body: data }),
   test: () => pb.send<MpTestResult>('/backend/v1/angelo/credentials/test', { method: 'POST' }),
 }
 

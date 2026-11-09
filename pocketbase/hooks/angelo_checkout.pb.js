@@ -1,4 +1,7 @@
-// Status das credenciais do Mercado Pago (token mascarado — nunca devolve a chave completa)
+// Status das credenciais do Mercado Pago (valores sensíveis mascarados —
+// nenhuma credencial é devolvida completa ao frontend). A máscara e o payload
+// são montados inline em cada callback: o JSVM do PocketBase executa callbacks
+// em um pool separado, então funções de topo de arquivo não são visíveis lá.
 routerAdd(
   'GET',
   '/backend/v1/angelo/credentials',
@@ -7,25 +10,30 @@ routerAdd(
     const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
     if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
     const settings = rows[0]
-    const token = settings.getString('mercadopago_access_token')
-    let maskedToken = ''
-    if (token) {
-      maskedToken =
-        token.length > 12 ? token.slice(0, 8) + '••••••••' + token.slice(-4) : '••••••••'
+    const mask = (value) => {
+      if (!value) return ''
+      if (value.length <= 12) return '••••••••'
+      return value.slice(0, 8) + '••••••••' + value.slice(-4)
     }
     return e.json(200, {
-      paymentConfigured: token !== '',
-      maskedToken: maskedToken,
-      publicKey: settings.getString('mercadopago_public_key'),
+      paymentConfigured: settings.getString('mercadopago_access_token') !== '',
+      maskedToken: mask(settings.getString('mercadopago_access_token')),
+      maskedPublicKey: mask(settings.getString('mercadopago_public_key')),
+      maskedClientId: mask(settings.getString('mercadopago_client_id')),
+      maskedClientSecret: mask(settings.getString('mercadopago_client_secret')),
     })
   },
   $apis.requireAuth(),
 )
 
-// Salva as credenciais do Mercado Pago. O campo do token é oculto na collection,
-// então só o servidor pode gravá-lo — um request de record API do front-end seria
-// descartado silenciosamente pelo PocketBase. Valida o token na API oficial antes
-// de salvar; credencial inválida não é persistida.
+// Salva as credenciais do Mercado Pago (access token, public key, client id e
+// client secret). Todos são campos ocultos na collection, então só o servidor
+// pode gravá-los — um request de record API do front-end seria descartado
+// silenciosamente pelo PocketBase. Valida o access token na API oficial antes
+// de salvar; credencial inválida não é persistida. Public key, client id e
+// client secret são armazenados e reportados como preenchidos (a public key é
+// validada pelo teste de conexão; client id/secret são credenciais OAuth do
+// app e não têm validação direta).
 routerAdd(
   'POST',
   '/backend/v1/angelo/credentials',
@@ -34,7 +42,10 @@ routerAdd(
     const body = e.requestInfo().body || {}
     const accessToken = String(body.accessToken || '').trim()
     const publicKey = String(body.publicKey || '').trim()
-    if (!accessToken && !publicKey) throw new BadRequestError('Nada para salvar')
+    const clientId = String(body.clientId || '').trim()
+    const clientSecret = String(body.clientSecret || '').trim()
+    if (!accessToken && !publicKey && !clientId && !clientSecret)
+      throw new BadRequestError('Nada para salvar')
 
     const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
     if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
@@ -70,18 +81,21 @@ routerAdd(
       settings.set('mercadopago_access_token', accessToken)
     }
     if (publicKey) settings.set('mercadopago_public_key', publicKey)
+    if (clientId) settings.set('mercadopago_client_id', clientId)
+    if (clientSecret) settings.set('mercadopago_client_secret', clientSecret)
     e.app.save(settings)
 
-    const savedToken = settings.getString('mercadopago_access_token')
+    const mask = (value) => {
+      if (!value) return ''
+      if (value.length <= 12) return '••••••••'
+      return value.slice(0, 8) + '••••••••' + value.slice(-4)
+    }
     return e.json(200, {
-      paymentConfigured: savedToken !== '',
-      maskedToken:
-        savedToken.length > 12
-          ? savedToken.slice(0, 8) + '••••••••' + savedToken.slice(-4)
-          : savedToken
-            ? '••••••••'
-            : '',
-      publicKey: settings.getString('mercadopago_public_key'),
+      paymentConfigured: settings.getString('mercadopago_access_token') !== '',
+      maskedToken: mask(settings.getString('mercadopago_access_token')),
+      maskedPublicKey: mask(settings.getString('mercadopago_public_key')),
+      maskedClientId: mask(settings.getString('mercadopago_client_id')),
+      maskedClientSecret: mask(settings.getString('mercadopago_client_secret')),
       validated: validated,
       warning: warning,
     })
@@ -89,7 +103,10 @@ routerAdd(
   $apis.requireAuth(),
 )
 
-// Testa a conexão usando o token já salvo
+// Testa a conexão com as credenciais já salvas: o access token contra
+// GET /users/me e, se houver public key salva, contra GET /v1/payment_methods
+// (a API pública que a public key autentica). Client id/secret são credenciais
+// OAuth do app — são apenas reportados como armazenados.
 routerAdd(
   'POST',
   '/backend/v1/angelo/credentials/test',
@@ -97,12 +114,15 @@ routerAdd(
     if (!e.auth || e.auth.getString('role') !== 'admin') throw new ForbiddenError()
     const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
     if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
-    const token = rows[0].getString('mercadopago_access_token')
+    const settings = rows[0]
+    const token = settings.getString('mercadopago_access_token')
+    const publicKey = settings.getString('mercadopago_public_key')
     if (!token)
       return e.json(200, {
         ok: false,
         message: 'Nenhuma credencial salva. Cole o Access Token e salve primeiro.',
       })
+
     let response
     try {
       response = $http.send({
@@ -118,23 +138,56 @@ routerAdd(
         message: 'Falha de rede ao contatar o Mercado Pago. Tente novamente.',
       })
     }
-    if (response.statusCode >= 200 && response.statusCode < 300 && response.json) {
-      const accountName = String(response.json.nickname || response.json.first_name || '')
+    if (!(response.statusCode >= 200 && response.statusCode < 300 && response.json)) {
+      console.error('Mercado Pago credentials test error', response.statusCode, response.raw)
       return e.json(200, {
-        ok: true,
-        message: accountName
-          ? 'Conexão OK — conta Mercado Pago: ' + accountName + '.'
-          : 'Conexão com o Mercado Pago OK.',
-        accountName: accountName,
+        ok: false,
+        message:
+          'O Mercado Pago recusou a credencial salva (HTTP ' +
+          response.statusCode +
+          '). Gere um novo Access Token de produção e salve novamente.',
       })
     }
-    console.error('Mercado Pago credentials test error', response.statusCode, response.raw)
+    const accountName = String(response.json.nickname || response.json.first_name || '')
+    let message = accountName
+      ? 'Access Token OK — conta Mercado Pago: ' + accountName + '.'
+      : 'Access Token OK — conexão com o Mercado Pago estabelecida.'
+
+    if (publicKey) {
+      let pkResponse
+      try {
+        pkResponse = $http.send({
+          url:
+            'https://api.mercadopago.com/v1/payment_methods?public_key=' +
+            encodeURIComponent(publicKey),
+          method: 'GET',
+          timeout: 20,
+        })
+      } catch (error) {
+        console.error('Mercado Pago public key test failed', error)
+        pkResponse = null
+      }
+      if (pkResponse && pkResponse.statusCode === 401) {
+        return e.json(200, {
+          ok: false,
+          message:
+            'Access Token OK, mas a Public Key salva foi rejeitada pelo Mercado Pago. Confira se copiou a chave de produção.',
+        })
+      }
+      if (pkResponse && pkResponse.statusCode >= 200 && pkResponse.statusCode < 300) {
+        message += ' Public Key OK.'
+      } else {
+        message +=
+          ' Não foi possível validar a Public Key agora (HTTP ' +
+          (pkResponse ? pkResponse.statusCode : 'sem resposta') +
+          ').'
+      }
+    }
+
     return e.json(200, {
-      ok: false,
-      message:
-        'O Mercado Pago recusou a credencial salva (HTTP ' +
-        response.statusCode +
-        '). Gere um novo Access Token de produção e salve novamente.',
+      ok: true,
+      message: message,
+      accountName: accountName,
     })
   },
   $apis.requireAuth(),
