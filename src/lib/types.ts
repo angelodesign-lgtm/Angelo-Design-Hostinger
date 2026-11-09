@@ -223,6 +223,22 @@ export interface StoreSettings {
   updated: string
 }
 
+// Credenciais do Mercado Pago conforme devolvidas pelas rotas server-side
+// /backend/v1/angelo/credentials — o token vem sempre mascarado, nunca completo.
+export interface MpCredentials {
+  paymentConfigured: boolean
+  maskedToken: string
+  publicKey: string
+  validated?: boolean
+  warning?: string
+}
+
+export interface MpTestResult {
+  ok: boolean
+  message: string
+  accountName?: string
+}
+
 export interface PublicStoreConfig {
   cashbackPercent: number
   cashbackMaxUsePercent: number

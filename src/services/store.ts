@@ -2,6 +2,8 @@ import pb from '@/lib/pocketbase/client'
 import type {
   CartRecord,
   CheckoutResult,
+  MpCredentials,
+  MpTestResult,
   CostCalculation,
   Coupon,
   CouponValidation,
@@ -110,8 +112,18 @@ export const settingsService = {
     const records = await pb.collection('store_settings').getFullList<StoreSettings>()
     return records[0]
   },
-  update: (id: string, data: Partial<StoreSettings> & { mercadopago_access_token?: string }) =>
+  update: (id: string, data: Partial<StoreSettings>) =>
     pb.collection('store_settings').update<StoreSettings>(id, data),
+}
+
+export const credentialsService = {
+  // O token do Mercado Pago é campo oculto no banco: só rotas server-side podem
+  // gravá-lo. O PocketBase descarta silenciosamente esse campo em updates
+  // vindos da API de records, então a credencial é salva por aqui.
+  get: () => pb.send<MpCredentials>('/backend/v1/angelo/credentials', { method: 'GET' }),
+  save: (data: { accessToken?: string; publicKey?: string }) =>
+    pb.send<MpCredentials>('/backend/v1/angelo/credentials', { method: 'POST', body: data }),
+  test: () => pb.send<MpTestResult>('/backend/v1/angelo/credentials/test', { method: 'POST' }),
 }
 
 export const publicApi = {

@@ -10,8 +10,8 @@ import {
   Save,
   ShieldCheck,
 } from 'lucide-react'
-import type { StoreSettings } from '@/lib/types'
-import { publicApi, settingsService } from '@/services/store'
+import type { MpCredentials, StoreSettings } from '@/lib/types'
+import { credentialsService, settingsService } from '@/services/store'
 import { errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -27,9 +27,10 @@ export default function SettingsPage() {
   const { user, changePassword, changeEmail } = useAuth()
   const [settings, setSettings] = useState<StoreSettings | null>(null)
   const [accessToken, setAccessToken] = useState('')
-  const [configured, setConfigured] = useState(false)
+  const [credentials, setCredentials] = useState<MpCredentials | null>(null)
   const [showToken, setShowToken] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
 
   // Alteração de e-mail do administrador
   const [adminEmail, setAdminEmail] = useState({
@@ -50,11 +51,20 @@ export default function SettingsPage() {
   const [showNewAdminPw, setShowNewAdminPw] = useState(false)
   const [savingAdminPw, setSavingAdminPw] = useState(false)
 
+  const configured = credentials?.paymentConfigured ?? false
   useEffect(() => {
-    Promise.all([settingsService.get(), publicApi.config()]).then(([store, publicConfig]) => {
-      setSettings(store)
-      setConfigured(publicConfig.paymentConfigured)
-    })
+    Promise.all([settingsService.get(), credentialsService.get()])
+      .then(([store, creds]) => {
+        setSettings(store)
+        setCredentials(creds)
+      })
+      .catch((error) =>
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao carregar',
+          description: errorMessage(error),
+        }),
+      )
   }, [])
   const field = <K extends keyof StoreSettings>(key: K, value: StoreSettings[K]) =>
     setSettings((item) => (item ? { ...item, [key]: value } : item))
@@ -62,27 +72,58 @@ export default function SettingsPage() {
     if (!settings) return
     setSaving(true)
     try {
-      const data: Partial<StoreSettings> & { mercadopago_access_token?: string } = {
+      // Regras da loja vão pela API de records; a credencial (campo oculto no
+      // banco) só pode ser gravada pela rota server-side de credenciais.
+      const updated = await settingsService.update(settings.id, {
         company_name: settings.company_name,
         whatsapp: settings.whatsapp,
         cashback_percent: settings.cashback_percent,
         cashback_max_use_percent: settings.cashback_max_use_percent,
         minimum_order: settings.minimum_order,
-        mercadopago_public_key: settings.mercadopago_public_key,
-      }
-      if (accessToken.trim()) data.mercadopago_access_token = accessToken.trim()
-      const updated = await settingsService.update(settings.id, data)
-      setSettings(updated)
-      if (accessToken.trim()) setConfigured(true)
-      setAccessToken('')
-      toast({
-        title: 'Configurações salvas',
-        description: 'As novas regras já estão valendo na loja.',
       })
+      setSettings(updated)
+
+      const token = accessToken.trim()
+      const publicKey = settings.mercadopago_public_key?.trim()
+      if (token || (publicKey && publicKey !== credentials?.publicKey)) {
+        const creds = await credentialsService.save({
+          ...(token ? { accessToken: token } : {}),
+          ...(publicKey ? { publicKey } : {}),
+        })
+        setCredentials(creds)
+        toast({
+          title: 'Credenciais do Mercado Pago salvas',
+          description: creds.validated
+            ? 'A chave foi validada junto ao Mercado Pago e os pagamentos reais estão ativos.'
+            : creds.warning || 'A chave foi salva. Use "Testar conexão" para validar.',
+        })
+      } else {
+        toast({
+          title: 'Configurações salvas',
+          description: 'As novas regras já estão valendo na loja.',
+        })
+      }
+      setAccessToken('')
     } catch (error) {
       toast({ variant: 'destructive', title: 'Erro ao salvar', description: errorMessage(error) })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const testConnection = async () => {
+    setTesting(true)
+    try {
+      const result = await credentialsService.test()
+      toast({
+        variant: result.ok ? 'default' : 'destructive',
+        title: result.ok ? 'Conexão OK' : 'Falha na conexão',
+        description: result.message,
+      })
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Erro no teste', description: errorMessage(error) })
+    } finally {
+      setTesting(false)
     }
   }
 
@@ -298,21 +339,13 @@ export default function SettingsPage() {
             </div>
             <div className="mt-5 space-y-4">
               <div className="space-y-2">
-                <Label>Public Key</Label>
-                <Input
-                  value={settings.mercadopago_public_key ?? ''}
-                  onChange={(event) => field('mercadopago_public_key', event.target.value)}
-                  placeholder="APP_USR-..."
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Access Token {configured && '(deixe vazio para manter o atual)'}</Label>
+                <Label>Access Token (API key)</Label>
                 <div className="relative">
                   <Input
                     type={showToken ? 'text' : 'password'}
                     value={accessToken}
                     onChange={(event) => setAccessToken(event.target.value)}
-                    placeholder={configured ? '••••••••••••••••' : 'APP_USR-...'}
+                    placeholder={configured ? credentials?.maskedToken : 'APP_USR-...'}
                     className="pr-10"
                   />
                   <button
@@ -323,13 +356,42 @@ export default function SettingsPage() {
                     {showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  {configured
+                    ? 'Credencial salva. Cole uma nova apenas se quiser substituí-la.'
+                    : 'Cole o Access Token de produção da sua aplicação do Mercado Pago.'}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label>Public Key</Label>
+                <Input
+                  value={settings.mercadopago_public_key ?? ''}
+                  onChange={(event) => field('mercadopago_public_key', event.target.value)}
+                  placeholder="APP_USR-..."
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={testConnection}
+                  disabled={testing || !configured}
+                >
+                  <ShieldCheck className="mr-2 h-4 w-4" />
+                  {testing ? 'Testando...' : 'Testar conexão'}
+                </Button>
+                {!configured && (
+                  <span className="text-xs text-muted-foreground">
+                    Salve uma credencial para habilitar o teste.
+                  </span>
+                )}
               </div>
               <Alert className="bg-muted/60">
                 <ShieldCheck className="h-4 w-4" />
                 <AlertTitle>Credencial protegida</AlertTitle>
                 <AlertDescription>
-                  O token fica armazenado em campo oculto no banco e nunca é exibido para clientes.
-                  A integração cria preferências diretamente na API oficial do Mercado Pago.
+                  O token fica armazenado em campo oculto no banco, é validado junto ao Mercado Pago
+                  no momento de salvar e nunca é exibido por completo na interface.
                 </AlertDescription>
               </Alert>
             </div>
