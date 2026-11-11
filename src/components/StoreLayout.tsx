@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 const nav = [
   { to: '/', label: 'Início', end: true },
   { to: '/loja', label: 'Loja' },
+  { to: '/ferramentas', label: 'Ferramentas Grátis' },
   { to: '/minha-conta', label: 'Minha conta' },
 ]
 
@@ -177,6 +178,9 @@ export function StoreLayout() {
               </Link>
               <Link to="/minha-conta" className="hover:text-white">
                 Acompanhar pedidos
+              </Link>
+              <Link to="/ferramentas" className="hover:text-white">
+                Ferramentas grátis
               </Link>
               <Link to="/carrinho" className="hover:text-white">
                 Meu carrinho

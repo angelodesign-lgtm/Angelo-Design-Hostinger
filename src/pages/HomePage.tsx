@@ -16,7 +16,6 @@ import type { Product } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
 import { LoadingState } from '@/components/LoadingState'
-import { QrCodeGenerator } from '@/components/QrCodeGenerator'
 import { Button } from '@/components/ui/button'
 
 const categories = [
@@ -206,8 +205,6 @@ export default function HomePage() {
           ))}
         </div>
       </section>
-
-      <QrCodeGenerator />
 
       <section className="bg-muted/45 py-20">
         <div className="container-page">
