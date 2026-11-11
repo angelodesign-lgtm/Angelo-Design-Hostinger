@@ -10,7 +10,7 @@ export default function ToolsPage() {
       <PageIntro
         eyebrow="Serviço gratuito da Angelo Design"
         title="Ferramentas Grátis"
-        description="Gere QR Codes personalizados para o seu negócio — site, WhatsApp, Wi-Fi, contato e muito mais. Escolha o formato, personalize as cores e baixe em alta resolução, sem pagar nada."
+        description="Ferramentas práticas e gratuitas para o seu dia a dia — use direto no navegador, sem cadastro e sem pagar nada. Escolha uma ferramenta, personalize como quiser e baixe o resultado na hora."
       />
       <QrCodeGenerator />
       <section className="container-page py-16">
