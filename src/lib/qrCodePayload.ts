@@ -1,4 +1,14 @@
-export type QrFormat = 'link' | 'texto' | 'whatsapp' | 'wifi' | 'email' | 'telefone' | 'vcard'
+import { buildPixPayload } from './pixPayload'
+
+export type QrFormat =
+  | 'link'
+  | 'texto'
+  | 'whatsapp'
+  | 'pix'
+  | 'wifi'
+  | 'email'
+  | 'telefone'
+  | 'vcard'
 
 export const QR_FORMATS: {
   id: QrFormat
@@ -23,6 +33,12 @@ export const QR_FORMATS: {
     label: 'WhatsApp',
     icon: 'whatsapp',
     hint: 'Abre uma conversa com sua mensagem pronta.',
+  },
+  {
+    id: 'pix',
+    label: 'Pix',
+    icon: 'pix',
+    hint: 'Cole a chave Pix para receber pagamentos.',
   },
   {
     id: 'wifi',
@@ -96,6 +112,14 @@ export function buildQrPayload(values: Record<string, string>, format: QrFormat)
         ? `https://wa.me/${phone}${message ? `?text=${encodeURIComponent(message)}` : ''}`
         : ''
     }
+    case 'pix':
+      return buildPixPayload({
+        key: values.pixKey ?? '',
+        name: values.pixName ?? '',
+        city: values.pixCity ?? '',
+        amount: values.pixAmount,
+        txid: values.pixTxid,
+      })
     case 'wifi': {
       const ssid = values.ssid.trim()
       if (!ssid) return ''
@@ -134,6 +158,7 @@ export const QR_INITIAL_VALUES: Record<QrFormat, Record<string, string>> = {
   link: { url: 'https://' },
   texto: { texto: '' },
   whatsapp: { phone: COMPANY_WHATSAPP, message: 'Olá! Vim pelo site da Angelo Design.' },
+  pix: { pixKey: '', pixName: '', pixCity: '', pixAmount: '', pixTxid: '' },
   wifi: { ssid: '', password: '', security: 'WPA' },
   email: { email: '', subject: '', body: '' },
   telefone: { phone: '' },

@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
 import {
+  Banknote,
   Building2,
+  Check,
+  Copy,
   FileType2,
   Link2,
   Mail,
@@ -11,6 +14,7 @@ import {
   Smartphone,
   Wifi,
 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -23,6 +27,9 @@ import {
 } from '@/components/ui/select'
 import { ColorPicker } from '@/components/qr/ColorPicker'
 import { DownloadButtons } from '@/components/qr/DownloadButtons'
+import { PixFormFields } from '@/components/qr/PixFormFields'
+import { buildPixPayload } from '@/lib/pixPayload'
+import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
 function triggerDownload(href: string, filename: string) {
@@ -37,7 +44,7 @@ function triggerDownload(href: string, filename: string) {
   }
 }
 
-type QrFormat = 'link' | 'texto' | 'whatsapp' | 'wifi' | 'email' | 'telefone' | 'vcard'
+type QrFormat = 'link' | 'texto' | 'whatsapp' | 'wifi' | 'email' | 'telefone' | 'vcard' | 'pix'
 
 const FORMATS: { id: QrFormat; label: string; icon: typeof Link2; hint: string }[] = [
   {
@@ -57,6 +64,12 @@ const FORMATS: { id: QrFormat; label: string; icon: typeof Link2; hint: string }
     label: 'WhatsApp',
     icon: MessageCircle,
     hint: 'Abre uma conversa com sua mensagem pronta.',
+  },
+  {
+    id: 'pix',
+    label: 'Pix',
+    icon: Banknote,
+    hint: 'Cole a chave Pix para receber pagamentos.',
   },
   {
     id: 'wifi',
@@ -126,6 +139,14 @@ function buildPayload(values: Record<string, string>, format: QrFormat): string 
     }
     case 'telefone':
       return values.phone ? `tel:+${toE164(values.phone)}` : ''
+    case 'pix':
+      return buildPixPayload({
+        key: values.pixKey ?? '',
+        name: values.pixName ?? '',
+        city: values.pixCity ?? '',
+        amount: values.pixAmount,
+        txid: values.pixTxid,
+      })
     case 'vcard': {
       const name = values.vname.trim()
       if (!name) return ''
@@ -147,6 +168,7 @@ const INITIAL_VALUES: Record<QrFormat, Record<string, string>> = {
   wifi: { ssid: '', password: '', security: 'WPA' },
   email: { email: '', subject: '', body: '' },
   telefone: { phone: '' },
+  pix: { pixKey: '', pixName: '', pixCity: '', pixAmount: '', pixTxid: '' },
   vcard: { vname: '', vorg: '', vtitle: '', vphone: '', vemail: '', vurl: '' },
 }
 
@@ -159,6 +181,8 @@ export function QrCodeGenerator() {
   const [downloadSize, setDownloadSize] = useState(512)
   const [error, setError] = useState('')
   const [svgMarkup, setSvgMarkup] = useState('')
+  const [copied, setCopied] = useState(false)
+  const { toast } = useToast()
 
   const setField = (key: string, value: string) => setValues((prev) => ({ ...prev, [key]: value }))
 
@@ -223,6 +247,25 @@ export function QrCodeGenerator() {
     }
   }
 
+  const copyPix = async () => {
+    if (!payload) return
+    try {
+      await navigator.clipboard.writeText(payload)
+      setCopied(true)
+      toast({
+        title: 'Pix copiado!',
+        description: 'Cole no app do banco para receber o pagamento.',
+      })
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      toast({
+        title: 'Não foi possível copiar',
+        description: 'Selecione e copie o código mostrado no preview.',
+        variant: 'destructive',
+      })
+    }
+  }
+
   return (
     <section
       id="gerador-qr-code"
@@ -248,7 +291,7 @@ export function QrCodeGenerator() {
           {/* Formato + campos + personalização */}
           <div className="rounded-[1.75rem] border border-white/12 bg-white/95 p-6 text-foreground shadow-2xl shadow-black/30 sm:p-8">
             <p className="text-sm font-semibold text-muted-foreground">1. Escolha o formato</p>
-            <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-7">
+            <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-8">
               {FORMATS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -408,6 +451,8 @@ export function QrCodeGenerator() {
                 </div>
               )}
 
+              {format === 'pix' && <PixFormFields values={values} setField={setField} />}
+
               {format === 'vcard' && (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
@@ -544,6 +589,35 @@ export function QrCodeGenerator() {
                     ? `${currentFormat.label} • ${payload.length} caracteres`
                     : payload}
                 </p>
+              )}
+              {format === 'pix' && payload && (
+                <div className="mt-4 w-full max-w-full space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    <span>
+                      {values.pixAmount?.trim()
+                        ? `Valor fixo: R$ ${Number(values.pixAmount.replace(',', '.')).toFixed(2).replace('.', ',')}`
+                        : 'Sem valor fixo — o banco pergunta quanto pagar'}
+                    </span>
+                    <span className="hidden sm:inline">{payload.length} caracteres</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={copyPix}
+                  >
+                    {copied ? (
+                      <>
+                        <Check className="h-4 w-4 text-green-600" /> Código copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" /> Copiar Pix copia e cola
+                      </>
+                    )}
+                  </Button>
+                </div>
               )}
             </div>
 
