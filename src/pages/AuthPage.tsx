@@ -153,6 +153,11 @@ export default function AuthPage() {
 
   return (
     <div className="min-h-screen bg-[#150b2e] lg:grid lg:grid-cols-[.85fr_1.15fr]">
+      <header className="col-span-full flex items-center border-b border-white/10 bg-[#150b2e] px-6 py-4">
+        <span className="inline-flex rounded-2xl bg-white p-2">
+          <Logo compact />
+        </span>
+      </header>
       <aside className="relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute inset-0 opacity-90 [background:radial-gradient(circle_at_18%_18%,rgba(240,14,157,.45),transparent_32%),radial-gradient(circle_at_80%_68%,rgba(52,72,209,.45),transparent_38%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.04)_1px,transparent_1px)] bg-[size:40px_40px]" />

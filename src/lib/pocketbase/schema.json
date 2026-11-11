@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-11T22:51:42.359Z",
+  "generatedAt": "2026-11-11T23:27:54.646Z",
   "collections": [
     {
       "name": "users",
@@ -896,6 +896,90 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "carta_submissions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin'",
+        "view": "@request.auth.role = 'admin' || (@request.auth.id != '' && customer = @request.auth.id)",
+        "create": "(@request.body.customer = '' || @request.body.customer = @request.auth.id) && @request.body.status = 'novo'",
+        "update": "@request.auth.role = 'admin'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "customer",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "customer_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "template",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "size",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "paper_color",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "faces_data",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "front_image",
+          "type": "file",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "back_image",
+          "type": "file",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["novo", "impresso"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_carta_submissions_created ON carta_submissions (created)"]
     }
   ]
 }
