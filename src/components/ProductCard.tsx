@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ShoppingBag } from 'lucide-react'
+import { ArrowUpRight, ShoppingBag, Sparkles } from 'lucide-react'
 import type { Product } from '@/lib/types'
 import { money } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
@@ -21,11 +21,17 @@ export function ProductCard({ product }: { product: Product }) {
           loading="lazy"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#120826]/45 via-transparent to-transparent" />
-        {product.featured && (
-          <Badge className="absolute left-4 top-4 border-0 bg-white text-primary shadow-md">
-            Destaque
-          </Badge>
-        )}
+        <div className="absolute left-4 top-4 flex flex-col items-start gap-1.5">
+          {product.featured && (
+            <Badge className="border-0 bg-white text-primary shadow-md">Destaque</Badge>
+          )}
+          {product.novelty && (
+            <Badge className="border-0 bg-[#16092f] text-white shadow-md">
+              <Sparkles className="mr-1 h-3 w-3 text-[#ff8a3d]" />
+              Novidade
+            </Badge>
+          )}
+        </div>
         <span className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-full bg-white text-primary shadow-lg transition group-hover:bg-primary group-hover:text-white">
           <ArrowUpRight className="h-5 w-5" />
         </span>

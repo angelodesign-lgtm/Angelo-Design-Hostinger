@@ -47,6 +47,7 @@ export interface Product {
   base_price: number
   cost_price: number
   featured: boolean
+  novelty: boolean
   active: boolean
   variants: ProductVariant[]
   stock_quantity: number

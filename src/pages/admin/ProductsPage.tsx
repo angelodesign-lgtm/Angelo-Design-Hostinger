@@ -79,6 +79,7 @@ const blankProduct = (): Partial<Product> => ({
   base_price: 0,
   cost_price: 0,
   featured: false,
+  novelty: false,
   active: true,
   stock_quantity: 0,
   min_stock: 0,
@@ -533,13 +534,31 @@ export default function ProductsPage() {
                   />
                   Ativo na loja
                 </label>
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <Checkbox
-                    checked={editing.featured}
-                    onCheckedChange={(value) => updateField('featured', Boolean(value))}
-                  />
-                  Produto em destaque
-                </label>
+                <div className="space-y-2 sm:col-span-2 rounded-2xl border border-primary/20 bg-primary/[.04] p-4">
+                  <p className="text-xs font-bold uppercase tracking-[.14em] text-primary">
+                    Marcações da página inicial
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="flex items-center gap-2 text-sm font-semibold">
+                      <Checkbox
+                        checked={editing.featured}
+                        onCheckedChange={(value) => updateField('featured', Boolean(value))}
+                      />
+                      Produto em destaque
+                    </label>
+                    <label className="flex items-center gap-2 text-sm font-semibold">
+                      <Checkbox
+                        checked={editing.novelty}
+                        onCheckedChange={(value) => updateField('novelty', Boolean(value))}
+                      />
+                      Novidade
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Destaque aparece na seção "Produtos em destaque" da home; Novidade exibe um selo
+                    "Novidade" no cartão do produto.
+                  </p>
+                </div>
               </div>
               <div>
                 <div className="mb-3 flex items-center justify-between">
