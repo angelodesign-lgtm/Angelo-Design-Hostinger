@@ -26,6 +26,23 @@ function templateLabel(id: string) {
   return LETTER_TEMPLATES.find((t) => t.id === id)?.label ?? id
 }
 
+/** Cor da pauta escolhida pelo cliente, salva dentro de faces_data. */
+function lineColorOf(item: CartaSubmission): string | null {
+  const data = item.faces_data as { lineColor?: unknown } | string | null | undefined
+  if (!data) return null
+  const raw = typeof data === 'string' ? safeParse(data) : data
+  const color = raw?.lineColor
+  return typeof color === 'string' && color ? color : null
+}
+
+function safeParse(json: string): { lineColor?: unknown } | null {
+  try {
+    return JSON.parse(json) as { lineColor?: unknown }
+  } catch {
+    return null
+  }
+}
+
 function SubmissionCard({
   item,
   onStatus,
@@ -38,6 +55,7 @@ function SubmissionCard({
   busy: boolean
 }) {
   const next: LetterSubmissionStatus = item.status === 'novo' ? 'impresso' : 'novo'
+  const lineColor = lineColorOf(item)
   const faces = [
     { key: 'front', label: 'Frente', file: item.front_image, name: 'frente.png' },
     { key: 'back', label: 'Verso', file: item.back_image, name: 'verso.png' },
@@ -67,6 +85,17 @@ function SubmissionCard({
 
       <p className="text-sm text-muted-foreground">
         {templateLabel(item.template)} · {sizeLabel(item.size)} · papel {item.paper_color}
+        {lineColor && (
+          <>
+            {' · linhas '}
+            <span
+              className="inline-block h-3 w-3 translate-y-[1px] rounded-full border border-black/10 align-baseline"
+              style={{ backgroundColor: lineColor }}
+              aria-hidden
+            />
+            <span className="ml-1 font-mono text-xs">{lineColor}</span>
+          </>
+        )}
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">

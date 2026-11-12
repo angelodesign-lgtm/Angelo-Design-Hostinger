@@ -9,6 +9,7 @@ import {
   createLetterElement,
   getLetterSize,
   LETTER_FACES,
+  LETTER_LINE_COLORS,
   LETTER_PAPER_COLORS,
   LETTER_SIZES,
   LETTER_TEMPLATES,
@@ -172,6 +173,43 @@ export function LetterDesigner() {
                   style={{ backgroundColor: c.id }}
                 />
               ))}
+            </div>
+          </Section>
+
+          <Section title="Cor das linhas">
+            <div className="flex flex-wrap items-center gap-2">
+              {LETTER_LINE_COLORS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={`Linhas ${c.label}`}
+                  title={c.label}
+                  onClick={() => setDesign((d) => ({ ...d, lineColor: c.id }))}
+                  className={cn(
+                    'h-8 w-8 rounded-full border border-black/10 transition',
+                    design.lineColor === c.id && 'ring-2 ring-primary ring-offset-2',
+                  )}
+                  style={{ backgroundColor: c.id }}
+                />
+              ))}
+              <label
+                className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-black/10"
+                title="Cor personalizada"
+                aria-label="Cor personalizada para as linhas"
+              >
+                <span
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)',
+                  }}
+                />
+                <input
+                  type="color"
+                  value={design.lineColor}
+                  onChange={(e) => setDesign((d) => ({ ...d, lineColor: e.target.value }))}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                />
+              </label>
             </div>
           </Section>
 

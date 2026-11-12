@@ -19,6 +19,8 @@ export interface LetterDesign {
   template: string
   size: string
   paper: string
+  /** Cor da pauta (linhas, pontos ou grade de escrita). */
+  lineColor: string
   faces: Record<LetterFace, LetterElement[]>
 }
 
@@ -53,6 +55,18 @@ export const LETTER_PAPER_COLORS: { id: string; label: string }[] = [
   { id: '#eff6ff', label: 'Azul claro' },
 ]
 
+export const LETTER_LINE_COLORS: { id: string; label: string }[] = [
+  { id: '#93c5fd', label: 'Azul claro' },
+  { id: '#1e40af', label: 'Azul' },
+  { id: '#000000', label: 'Preto' },
+  { id: '#94a3b8', label: 'Cinza' },
+  { id: '#ee0d98', label: 'Magenta' },
+  { id: '#ec4899', label: 'Rosa' },
+  { id: '#16a34a', label: 'Verde' },
+  { id: '#7c3aed', label: 'Roxo' },
+  { id: '#ff6f3c', label: 'Laranja' },
+]
+
 export const LETTER_ART_COLORS = [
   '#000000',
   '#ee0d98',
@@ -83,6 +97,7 @@ export function createLetterDesign(): LetterDesign {
     template: 'liso',
     size: 'a4',
     paper: '#ffffff',
+    lineColor: '#93c5fd',
     faces: { front: [], back: [] },
   }
 }
@@ -104,27 +119,28 @@ export function elementTransform(el: LetterElement): string {
   return `translate(${el.x} ${el.y}) rotate(${el.rotation}) scale(${el.size / LETTER_ELEMENT_BOX})`
 }
 
-/** Linhas, pontos e moldura do modelo escolhido. */
-export function templateMarkup(template: string, w: number, h: number): string {
+/** Linhas, pontos e moldura do modelo escolhido — lineColor pinta a pauta de escrita. */
+export function templateMarkup(template: string, w: number, h: number, lineColor: string): string {
   let out = ''
   if (template === 'pautado') {
     for (let y = 14; y < h - 6; y += 8) {
-      out += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#93c5fd" stroke-width="0.3"/>`
+      out += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="${lineColor}" stroke-width="0.3"/>`
     }
   } else if (template === 'pontilhado') {
     for (let y = 6; y < h; y += 6) {
       for (let x = 6; x < w; x += 6) {
-        out += `<circle cx="${x}" cy="${y}" r="0.4" fill="#94a3b8"/>`
+        out += `<circle cx="${x}" cy="${y}" r="0.4" fill="${lineColor}"/>`
       }
     }
   } else if (template === 'quadriculado') {
     for (let x = 6; x < w; x += 6) {
-      out += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="#cbd5e1" stroke-width="0.2"/>`
+      out += `<line x1="${x}" y1="0" x2="${x}" y2="${h}" stroke="${lineColor}" stroke-width="0.2"/>`
     }
     for (let y = 6; y < h; y += 6) {
-      out += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="#cbd5e1" stroke-width="0.2"/>`
+      out += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="${lineColor}" stroke-width="0.2"/>`
     }
   } else if (template === 'moldura') {
+    // A moldura decorativa mantém as cores da marca; lineColor vale para a pauta de escrita.
     const corner = getLetterArt('canto')?.render(BRAND_MAGENTA) ?? ''
     out +=
       `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="none" stroke="${BRAND_MAGENTA}" stroke-width="0.8"/>` +
@@ -138,7 +154,7 @@ export function templateMarkup(template: string, w: number, h: number): string {
 }
 
 export function sheetBackground(design: LetterDesign, w: number, h: number): string {
-  return `<rect width="${w}" height="${h}" fill="${design.paper}"/>${templateMarkup(design.template, w, h)}`
+  return `<rect width="${w}" height="${h}" fill="${design.paper}"/>${templateMarkup(design.template, w, h, design.lineColor)}`
 }
 
 export function elementMarkup(el: LetterElement): string {
