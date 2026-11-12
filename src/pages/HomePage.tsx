@@ -12,10 +12,12 @@ import {
   Truck,
   WalletCards,
 } from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
 import type { Product } from '@/lib/types'
-import { productsService } from '@/services/store'
+import { heroSlidesService, productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
 import { LoadingState } from '@/components/LoadingState'
+import { HeroCarousel, type HeroCarouselSlide } from '@/components/home/HeroCarousel'
 import { Button } from '@/components/ui/button'
 
 const categories = [
@@ -44,17 +46,31 @@ const categories = [
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [slides, setSlides] = useState<HeroCarouselSlide[]>([])
 
   useEffect(() => {
     productsService
       .list()
       .then(setProducts)
       .finally(() => setLoading(false))
+    // Slides ativos do carrossel; sem nenhum, o hero mantém o visual atual.
+    heroSlidesService
+      .listActive()
+      .then((records) =>
+        setSlides(
+          records.map((slide) => ({
+            ...slide,
+            imageUrl: pb.files.getURL(slide, slide.image),
+          })),
+        ),
+      )
+      .catch(() => setSlides([]))
   }, [])
 
   return (
     <>
       <section className="relative overflow-hidden bg-[#16092f] text-white">
+        <HeroCarousel slides={slides} />
         <div className="absolute inset-0 opacity-70 [background:radial-gradient(circle_at_20%_20%,rgba(238,13,152,.35),transparent_32%),radial-gradient(circle_at_76%_35%,rgba(73,67,225,.35),transparent_35%),radial-gradient(circle_at_50%_100%,rgba(255,111,60,.18),transparent_35%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:42px_42px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
         <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24">

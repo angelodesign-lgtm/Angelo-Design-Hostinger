@@ -1,5 +1,16 @@
 export type UserRole = 'cliente' | 'admin'
 
+export interface HeroSlide {
+  id: string
+  image: string
+  title?: string
+  subtitle?: string
+  sort: number
+  active: boolean
+  created: string
+  updated: string
+}
+
 export interface Address {
   street?: string
   number?: string

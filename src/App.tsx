@@ -25,6 +25,7 @@ import FinancePage from '@/pages/admin/FinancePage'
 import PayablesPage from '@/pages/admin/PayablesPage'
 import CustomersPage from '@/pages/admin/CustomersPage'
 import CouponsPage from '@/pages/admin/CouponsPage'
+import HeroSlidesPage from '@/pages/admin/HeroSlidesPage'
 import LetterSubmissionsPage from '@/pages/admin/LetterSubmissionsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
 import NotFound from '@/pages/NotFound'
@@ -65,6 +66,7 @@ export default function App() {
                     <Route path="contas" element={<PayablesPage />} />
                     <Route path="clientes" element={<CustomersPage />} />
                     <Route path="cupons" element={<CouponsPage />} />
+                    <Route path="hero" element={<HeroSlidesPage />} />
                     <Route path="cartas" element={<LetterSubmissionsPage />} />
                     <Route path="configuracoes" element={<SettingsPage />} />
                   </Route>

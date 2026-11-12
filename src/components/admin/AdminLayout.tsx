@@ -7,6 +7,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   CreditCard,
+  Images,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -33,6 +34,7 @@ const links = [
   { to: '/painel/contas', label: 'Contas a pagar', icon: ReceiptText },
   { to: '/painel/clientes', label: 'Clientes', icon: UsersRound },
   { to: '/painel/cupons', label: 'Cupons', icon: CreditCard },
+  { to: '/painel/hero', label: 'Slides do Hero', icon: Images },
   { to: '/painel/cartas', label: 'Papel de Carta', icon: Mail },
   { to: '/painel/configuracoes', label: 'Configurações', icon: Settings },
 ]
@@ -47,6 +49,7 @@ const titles: Record<string, string> = {
   '/painel/contas': 'Contas a pagar',
   '/painel/clientes': 'Clientes',
   '/painel/cupons': 'Cupons de desconto',
+  '/painel/hero': 'Slides do Hero',
   '/painel/cartas': 'Papel de Carta enviados',
   '/painel/configuracoes': 'Configurações da loja',
 }

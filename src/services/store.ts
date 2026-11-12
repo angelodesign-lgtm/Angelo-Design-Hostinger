@@ -2,6 +2,7 @@ import pb from '@/lib/pocketbase/client'
 import type {
   CartRecord,
   CheckoutResult,
+  HeroSlide,
   MpCredentials,
   MpTestResult,
   CostCalculation,
@@ -105,6 +106,49 @@ export const customersService = {
   list: () => pb.collection('users').getFullList<UserProfile>({ sort: 'name' }),
   update: (id: string, data: Partial<UserProfile>) =>
     pb.collection('users').update<UserProfile>(id, data),
+}
+
+export const heroSlidesService = {
+  // Slides do carrossel do hero da home. `activeOnly` é usado pela página
+  // pública; o painel lista todos. Imagens são arquivos do PocketBase: a URL
+  // pública do arquivo vem de pb.files.getURL.
+  list: () => pb.collection('hero_slides').getFullList<HeroSlide>({ sort: 'sort,created' }),
+  listActive: () =>
+    pb.collection('hero_slides').getFullList<HeroSlide>({
+      sort: 'sort,created',
+      filter: pb.filter('active = {:active}', { active: true }),
+    }),
+  create: (data: Partial<HeroSlide>, image?: File | null) => {
+    const form = new FormData()
+    Object.entries(data).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) form.append(key, String(value))
+    })
+    if (image) form.append('image', image)
+    return pb.collection('hero_slides').create<HeroSlide>(form)
+  },
+  update: (id: string, data: Partial<HeroSlide>, image?: File | null) => {
+    const form = new FormData()
+    Object.entries(data).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) form.append(key, String(value))
+    })
+    if (image) form.append('image', image)
+    return pb.collection('hero_slides').update<HeroSlide>(id, form)
+  },
+  move: async (id: string, direction: 'up' | 'down') => {
+    const records = await pb.collection('hero_slides').getFullList<HeroSlide>({
+      sort: 'sort,created',
+    })
+    const index = records.findIndex((slide) => slide.id === id)
+    const swapWith = direction === 'up' ? index - 1 : index + 1
+    if (index === -1 || swapWith < 0 || swapWith >= records.length) return
+    const batch = pb.createBatch()
+    batch.collection('hero_slides').update(id, { sort: records[swapWith].sort || swapWith + 1 })
+    batch
+      .collection('hero_slides')
+      .update(records[swapWith].id, { sort: records[index].sort || index + 1 })
+    await batch.send()
+  },
+  remove: (id: string) => pb.collection('hero_slides').delete(id),
 }
 
 export const settingsService = {

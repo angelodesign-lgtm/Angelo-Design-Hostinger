@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-12T10:22:57.610Z",
+  "generatedAt": "2026-11-12T11:04:34.180Z",
   "collections": [
     {
       "name": "users",
@@ -986,6 +986,64 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_carta_submissions_created ON carta_submissions (created)"]
+    },
+    {
+      "name": "hero_slides",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.role = 'admin'",
+        "update": "@request.auth.role = 'admin'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "image",
+          "type": "file",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subtitle",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_hero_slides_sort ON hero_slides (sort)"]
     }
   ]
 }
