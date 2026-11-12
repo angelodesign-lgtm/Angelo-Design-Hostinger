@@ -141,11 +141,14 @@ export const heroSlidesService = {
     const index = records.findIndex((slide) => slide.id === id)
     const swapWith = direction === 'up' ? index - 1 : index + 1
     if (index === -1 || swapWith < 0 || swapWith >= records.length) return
+    // Troca os dois e regrava sort = posição + 1 para TODOS: dois slides com
+    // sort igual (ou 0) não trocariam de lugar se só trocássemos os valores.
+    const reordered = [...records]
+    ;[reordered[index], reordered[swapWith]] = [reordered[swapWith], reordered[index]]
     const batch = pb.createBatch()
-    batch.collection('hero_slides').update(id, { sort: records[swapWith].sort || swapWith + 1 })
-    batch
-      .collection('hero_slides')
-      .update(records[swapWith].id, { sort: records[index].sort || index + 1 })
+    reordered.forEach((slide, position) => {
+      batch.collection('hero_slides').update(slide.id, { sort: position + 1 })
+    })
     await batch.send()
   },
   remove: (id: string) => pb.collection('hero_slides').delete(id),

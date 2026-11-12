@@ -53,6 +53,13 @@ export default function HeroSlidesPage() {
     heroSlidesService
       .list()
       .then(setSlides)
+      .catch((error) =>
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao carregar os slides',
+          description: errorMessage(error),
+        }),
+      )
       .finally(() => setLoading(false))
   useEffect(() => {
     void load()
