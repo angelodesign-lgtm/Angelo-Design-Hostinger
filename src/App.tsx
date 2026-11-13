@@ -10,6 +10,7 @@ import { AdminLayout } from '@/components/admin/AdminLayout'
 import HomePage from '@/pages/HomePage'
 import ToolsPage from '@/pages/ToolsPage'
 import { SheetYieldCalculator } from '@/components/tools/SheetYieldCalculator'
+import { QrCodeGenerator } from '@/components/QrCodeGenerator'
 import ShopPage from '@/pages/ShopPage'
 import ProductPage from '@/pages/ProductPage'
 import CartPage from '@/pages/CartPage'
@@ -27,7 +28,6 @@ import PayablesPage from '@/pages/admin/PayablesPage'
 import CustomersPage from '@/pages/admin/CustomersPage'
 import CouponsPage from '@/pages/admin/CouponsPage'
 import HeroSlidesPage from '@/pages/admin/HeroSlidesPage'
-import LetterSubmissionsPage from '@/pages/admin/LetterSubmissionsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
 import NotFound from '@/pages/NotFound'
 
@@ -49,6 +49,7 @@ export default function App() {
                     path="ferramentas/aproveitamento-folhas"
                     element={<SheetYieldCalculator />}
                   />
+                  <Route path="ferramentas/gerador-qr-code" element={<QrCodeGenerator />} />
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />
@@ -72,7 +73,6 @@ export default function App() {
                     <Route path="clientes" element={<CustomersPage />} />
                     <Route path="cupons" element={<CouponsPage />} />
                     <Route path="hero" element={<HeroSlidesPage />} />
-                    <Route path="cartas" element={<LetterSubmissionsPage />} />
                     <Route path="configuracoes" element={<SettingsPage />} />
                   </Route>
                 </Route>
