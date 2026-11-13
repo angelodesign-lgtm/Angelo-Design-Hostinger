@@ -146,7 +146,6 @@ export const ORIENTATION_LABEL: Record<Orientation, string> = {
 /** Estado inicial dos campos da calculadora (usado também pelo botão Limpar). */
 export const INITIAL_SHEET_FORM = {
   sheetPreset: 'a4' as SheetPresetId,
-  sheetUnit: 'mm' as LengthUnit,
   sheetW: '210',
   sheetH: '297',
   pieceUnit: 'mm' as LengthUnit,

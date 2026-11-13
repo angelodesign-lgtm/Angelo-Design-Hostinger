@@ -132,10 +132,10 @@ function SheetYieldCalculatorBody() {
     patch({ sheetPreset: id, sheetW: String(preset.width), sheetH: String(preset.height) })
   }
 
-  /** Converte o formulário em mm; null quando há campo em branco/inválido. */
+  /** Converte o formulário em mm (folha sempre em mm); null quando há campo em branco/inválido. */
   const parsedInput = useMemo((): YieldInput | null => {
-    const sheetW = parsePositiveLength(form.sheetW, form.sheetUnit)
-    const sheetH = parsePositiveLength(form.sheetH, form.sheetUnit)
+    const sheetW = parsePositiveLength(form.sheetW, 'mm')
+    const sheetH = parsePositiveLength(form.sheetH, 'mm')
     const pieceW = parsePositiveLength(form.pieceW, form.pieceUnit)
     const pieceH = parsePositiveLength(form.pieceH, form.pieceUnit)
     const gap = parseNonNegativeLength(form.gap, form.pieceUnit)
@@ -238,14 +238,14 @@ function SheetYieldCalculatorBody() {
               <div className="grid grid-cols-2 gap-3">
                 <NumberField
                   id="sheet-w"
-                  label="Largura da folha"
+                  label="Largura da folha (mm)"
                   value={form.sheetW}
                   onChange={(v) => patch({ sheetW: v })}
                   placeholder="Ex.: 250"
                 />
                 <NumberField
                   id="sheet-h"
-                  label="Altura da folha"
+                  label="Altura da folha (mm)"
                   value={form.sheetH}
                   onChange={(v) => patch({ sheetH: v })}
                   placeholder="Ex.: 350"
@@ -253,13 +253,9 @@ function SheetYieldCalculatorBody() {
               </div>
             )}
 
-            <UnitSelect
-              id="sheet-unit"
-              label="Unidade de medida da folha"
-              value={form.sheetUnit}
-              onChange={(unit) => patch({ sheetUnit: unit })}
-            />
-            <p className="text-xs text-muted-foreground">Aceita decimais (ex.: 21,5).</p>
+            <p className="text-xs text-muted-foreground">
+              As medidas da folha são em milímetros e aceitam decimais (ex.: 21,5).
+            </p>
           </div>
         </div>
 
