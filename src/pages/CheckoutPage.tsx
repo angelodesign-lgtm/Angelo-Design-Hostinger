@@ -14,13 +14,15 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { useCart } from '@/contexts/CartContext'
 import { money, errorMessage } from '@/lib/format'
-import { infinitePayService, publicApi } from '@/services/store'
+import { infinitePayService, paymentMethodsService, publicApi } from '@/services/store'
 import type {
   CheckoutResult,
   CouponValidation,
-  PaymentMethod,
+  CheckoutMethod,
+  PaymentMethodsConfig,
   PublicStoreConfig,
 } from '@/lib/types'
+import { PixPaymentPanel } from '@/components/checkout/PixPaymentPanel'
 import { PageIntro } from '@/components/PageIntro'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
@@ -48,7 +50,11 @@ export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart()
   const coupon = (location.state as { coupon?: CouponValidation } | null)?.coupon ?? null
   const [config, setConfig] = useState<PublicStoreConfig | null>(null)
-  const [method, setMethod] = useState<PaymentMethod>('pix')
+  // Meios de pagamento ativos: cada card do passo de pagamento só aparece se
+  // estiver habilitado no painel; se nenhum estiver, mostramos aviso e o
+  // contato pelo WhatsApp da loja.
+  const [methods, setMethods] = useState<PaymentMethodsConfig | null>(null)
+  const [method, setMethod] = useState<CheckoutMethod>('pix')
   const [useCashback, setUseCashback] = useState(false)
   const [name, setName] = useState(user?.name ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
@@ -67,7 +73,46 @@ export default function CheckoutPage() {
           description: errorMessage(error),
         }),
       )
+    paymentMethodsService
+      .get()
+      .then(setMethods)
+      .catch((error) =>
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao carregar meios de pagamento',
+          description: errorMessage(error),
+        }),
+      )
   }, [toast])
+
+  // Cards visíveis no passo de pagamento: apenas os meios ativos no painel.
+  const availableMethods = useMemo(() => {
+    if (!methods) return []
+    const list: { value: CheckoutMethod; icon: typeof QrCode; title: string; text: string }[] = []
+    if (methods.pix.enabled)
+      list.push({ value: 'pix', icon: QrCode, title: 'Pix', text: 'QR Code e copia e cola' })
+    if (methods.mercadopago.enabled)
+      list.push({ value: 'pix_mp', icon: CreditCard, title: 'Mercado Pago', text: 'Pix ou cartão' })
+    if (methods.infinitepay.enabled)
+      list.push({
+        value: 'infinitepay',
+        icon: Wallet,
+        title: 'InfinitePay',
+        text: 'Pix ou cartão pela InfinitePay',
+      })
+    return list
+  }, [methods])
+
+  // Quando os meios carregam, se o selecionado não está mais disponível,
+  // volta para o primeiro ativo (ou fica em branco se nenhum estiver).
+  useEffect(() => {
+    if (availableMethods.length === 0) return
+    if (!availableMethods.some((item) => item.value === method)) {
+      setMethod(availableMethods[0].value)
+    }
+  }, [availableMethods, method])
+
+  const noMethodsAvailable = Boolean(methods) && availableMethods.length === 0
 
   // Retorno do Mercado Pago: /finalizar-pedido?pagamento=aprovado. Se o cliente
   // aprovou o pagamento, o carrinho é esvaziado AQUI (e não mais na criação do
@@ -146,16 +191,25 @@ export default function CheckoutPage() {
         customerPhone: phone,
         notes,
       }
-      // InfinitePay tem rota própria (cria o pedido e o link de pagamento na
-      // InfinitePay); Pix e Cartão seguem pelo checkout do Mercado Pago.
+      // Roteamento por meio escolhido: InfinitePay tem rota própria (cria o
+      // pedido e o link de pagamento na InfinitePay); 'pix' é o Pix DIRETO do
+      // sistema (chave particular, sem gateway — o pedido fica pendente até a
+      // confirmação manual); 'pix_mp' e 'card' seguem pelo checkout do
+      // Mercado Pago.
       const checkout =
         method === 'infinitepay'
           ? await infinitePayService.checkout({
               ...payload,
               paymentMethod: 'infinitepay' as const,
             })
-          : await publicApi.checkout({ ...payload, paymentMethod: method })
+          : await publicApi.checkout({
+              ...payload,
+              paymentMethod: method === 'pix_mp' ? 'pix' : method,
+            })
       setResult(checkout)
+      // Pix direto: não há cobrança externa a confirmar — o pedido fica
+      // aguardando a conferência manual do recebimento. Mantemos o carrinho
+      // para o caso de o cliente não pagar (mesma regra do pendente).
       // O pedido já foi criado: nada abaixo pode mascarar o sucesso. Se falhar
       // ao atualizar o cashback, apenas registramos.
       try {
@@ -228,7 +282,7 @@ export default function CheckoutPage() {
           <ArrowLeft className="h-4 w-4" />
           Voltar ao carrinho
         </Link>
-        {!config.paymentConfigured && (
+        {!config.paymentConfigured && (method === 'pix_mp' || method === 'card') && (
           <Alert className="mb-7 border-amber-300 bg-amber-50 text-amber-950">
             <AlertTriangle className="h-4 w-4 text-amber-600" />
             <AlertTitle>Checkout em modo de demonstração</AlertTitle>
@@ -310,22 +364,27 @@ export default function CheckoutPage() {
                 </span>
                 <h2 className="font-display text-xl font-bold">Pagamento</h2>
               </div>
+              {noMethodsAvailable && (
+                <Alert className="border-amber-300 bg-amber-50 text-amber-950">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertTitle>Nenhum meio de pagamento disponível no momento</AlertTitle>
+                  <AlertDescription>
+                    Fale com a gente pelo WhatsApp e concluímos seu pedido manualmente.{' '}
+                    {methods?.whatsapp && (
+                      <a
+                        className="font-semibold underline"
+                        href={`https://wa.me/${methods.whatsapp.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Abrir WhatsApp
+                      </a>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
-                {[
-                  { value: 'pix' as const, icon: QrCode, title: 'Pix', text: 'Rápido e prático' },
-                  {
-                    value: 'infinitepay' as const,
-                    icon: Wallet,
-                    title: 'InfinitePay',
-                    text: 'Pix ou cartão pela InfinitePay',
-                  },
-                  {
-                    value: 'card' as const,
-                    icon: CreditCard,
-                    title: 'Cartão',
-                    text: 'Crédito pelo Mercado Pago',
-                  },
-                ].map(({ value, icon: Icon, title, text }) => (
+                {availableMethods.map(({ value, icon: Icon, title, text }) => (
                   <button
                     key={value}
                     onClick={() => setMethod(value)}
@@ -354,13 +413,14 @@ export default function CheckoutPage() {
                   </button>
                 ))}
               </div>
+              {method === 'pix' && <PixPaymentPanel total={total} />}
               <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
                 <LockKeyhole className="h-4 w-4 text-emerald-600" />
-                {config.paymentConfigured
-                  ? method === 'infinitepay'
+                {method === 'pix'
+                  ? 'Você paga direto pela chave Pix da loja, no app do seu banco.'
+                  : method === 'infinitepay'
                     ? 'Pagamento processado com segurança pela InfinitePay (Pix ou cartão).'
-                    : 'Pagamento processado com segurança pelo Mercado Pago.'
-                  : 'Simulação: nenhuma informação de cartão será solicitada ou cobrada.'}
+                    : 'Pagamento processado com segurança pelo Mercado Pago.'}
               </div>
             </div>
           </div>
@@ -427,9 +487,11 @@ export default function CheckoutPage() {
             >
               {submitting
                 ? 'Registrando pedido...'
-                : config.paymentConfigured
-                  ? `Pagar ${money(total)}`
-                  : 'Registrar pedido demonstrativo'}
+                : method === 'pix'
+                  ? `Gerar Pix de ${money(total)}`
+                  : config.paymentConfigured
+                    ? `Pagar ${money(total)}`
+                    : 'Registrar pedido demonstrativo'}
             </Button>
           </aside>
         </div>

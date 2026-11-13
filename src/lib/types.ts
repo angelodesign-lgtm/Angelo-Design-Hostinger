@@ -239,6 +239,12 @@ export interface StoreSettings {
   cashback_percent: number
   cashback_max_use_percent: number
   minimum_order: number
+  payment_pix_enabled: boolean
+  payment_pix_key: string
+  payment_pix_receiver_name: string
+  payment_pix_city: string
+  payment_mercadopago_enabled: boolean
+  payment_infinitepay_enabled: boolean
   created: string
   updated: string
 }
@@ -278,6 +284,30 @@ export interface PublicStoreConfig {
   paymentConfigured: boolean
   whatsapp: string
 }
+
+// Meios de pagamento da loja conforme devolvidos pelas rotas server-side
+// /backend/v1/angelo/payment-methods (GET público / POST admin). A chave Pix é
+// pública por natureza (o cliente precisa vê-la para pagar); credenciais do
+// Mercado Pago e da InfinitePay nunca vêm completas — só `configured`.
+export interface PixMethodConfig {
+  enabled: boolean
+  hasKey: boolean
+  key: string
+  receiverName: string
+  city: string
+}
+
+export interface PaymentMethodsConfig {
+  pix: PixMethodConfig
+  mercadopago: { enabled: boolean; configured: boolean }
+  infinitepay: { enabled: boolean; configured: boolean }
+  whatsapp: string
+}
+
+// Meio de pagamento escolhido no checkout: 'pix' é o Pix direto do sistema
+// (chave particular, sem gateway); 'card'/'pix_mp' vão pelo Mercado Pago;
+// 'infinitepay' pelo checkout integrado da InfinitePay.
+export type CheckoutMethod = 'pix' | 'pix_mp' | 'card' | 'infinitepay'
 
 export interface CouponValidation {
   code: string

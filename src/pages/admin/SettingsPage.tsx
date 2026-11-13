@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/hooks/use-toast'
 
 export default function SettingsPage() {
@@ -81,6 +82,22 @@ export default function SettingsPage() {
         }),
       )
   }, [])
+  // Avisos de coerência (não bloqueiam o toggle): meio ativo sem credencial
+  // salva, ou Pix ativo sem chave cadastrada.
+  const warnings: string[] = []
+  if (settings?.payment_pix_enabled && !settings.payment_pix_key.trim()) {
+    warnings.push(
+      'Pix está ativo, mas nenhuma chave Pix foi cadastrada — o cliente não conseguirá pagar.',
+    )
+  }
+  if (settings?.payment_mercadopago_enabled && !configured) {
+    warnings.push(
+      'Mercado Pago está ativo, mas sem credencial salva — o checkout cairá em modo demonstração.',
+    )
+  }
+  if (settings?.payment_infinitepay_enabled && ipInfo && !ipInfo.configured) {
+    warnings.push('InfinitePay está ativa, mas a API Key não está configurada.')
+  }
   const field = <K extends keyof StoreSettings>(key: K, value: StoreSettings[K]) =>
     setSettings((item) => (item ? { ...item, [key]: value } : item))
   const mpField = (key: keyof typeof mpCredentials, value: string) =>
@@ -89,14 +106,21 @@ export default function SettingsPage() {
     if (!settings) return
     setSaving(true)
     try {
-      // Regras da loja vão pela API de records; as credenciais do Mercado Pago
-      // (campos ocultos no banco) só podem ser gravadas pela rota server-side.
+      // Regras da loja (incluindo meios de pagamento e a chave Pix) vão pela API
+      // de records; as credenciais do Mercado Pago (campos ocultos no banco) só
+      // podem ser gravadas pela rota server-side.
       const updated = await settingsService.update(settings.id, {
         company_name: settings.company_name,
         whatsapp: settings.whatsapp,
         cashback_percent: settings.cashback_percent,
         cashback_max_use_percent: settings.cashback_max_use_percent,
         minimum_order: settings.minimum_order,
+        payment_pix_enabled: settings.payment_pix_enabled,
+        payment_pix_key: settings.payment_pix_key.trim(),
+        payment_pix_receiver_name: settings.payment_pix_receiver_name.trim(),
+        payment_pix_city: settings.payment_pix_city.trim(),
+        payment_mercadopago_enabled: settings.payment_mercadopago_enabled,
+        payment_infinitepay_enabled: settings.payment_infinitepay_enabled,
       })
       setSettings(updated)
 
@@ -381,6 +405,89 @@ export default function SettingsPage() {
               >
                 {configured ? 'Conectado' : 'Demonstração'}
               </span>
+            </div>
+            {/* Meios de pagamento: liga/desliga cada um */}
+            <div className="mt-6 space-y-3 rounded-2xl border border-border/70 bg-muted/30 p-4">
+              <p className="text-sm font-bold">Meios de pagamento ativos no checkout</p>
+              {[
+                {
+                  field: 'payment_pix_enabled' as const,
+                  label: 'Pix (chave particular da loja)',
+                  hint: 'QR Code e copia e cola, pago no app do banco. Confirmação manual.',
+                },
+                {
+                  field: 'payment_mercadopago_enabled' as const,
+                  label: 'Mercado Pago',
+                  hint: 'Pix e cartão via Checkout Pro do Mercado Pago.',
+                },
+                {
+                  field: 'payment_infinitepay_enabled' as const,
+                  label: 'InfinitePay',
+                  hint: 'Pix e cartão via checkout integrado da InfinitePay.',
+                },
+              ].map((item) => (
+                <label
+                  key={item.field}
+                  className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-white p-4"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold">{item.label}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{item.hint}</span>
+                  </span>
+                  <Switch
+                    checked={settings[item.field]}
+                    onCheckedChange={(checked) => field(item.field, checked)}
+                  />
+                </label>
+              ))}
+              {/* Avisos de coerência: meio ativo sem credencial/chave */}
+              {warnings.length > 0 && (
+                <Alert className="border-amber-300 bg-amber-50 text-amber-950">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertTitle>Atenção</AlertTitle>
+                  <AlertDescription>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+            {/* Pix direto: chave particular */}
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="pix-key">Chave Pix particular</Label>
+                <Input
+                  id="pix-key"
+                  value={settings.payment_pix_key}
+                  onChange={(event) => field('payment_pix_key', event.target.value)}
+                  placeholder="Telefone, e-mail, CPF/CNPJ ou chave aleatória"
+                  autoComplete="off"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Usada para gerar o QR Code e o código "Pix copia e cola" no checkout.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pix-name">Nome do recebedor (opcional)</Label>
+                <Input
+                  id="pix-name"
+                  value={settings.payment_pix_receiver_name}
+                  onChange={(event) => field('payment_pix_receiver_name', event.target.value)}
+                  placeholder="Ex.: Angelo Design LTDA"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pix-city">Cidade do recebedor (opcional)</Label>
+                <Input
+                  id="pix-city"
+                  value={settings.payment_pix_city}
+                  onChange={(event) => field('payment_pix_city', event.target.value)}
+                  placeholder="Ex.: JATAI"
+                />
+              </div>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {(

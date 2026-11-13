@@ -15,6 +15,7 @@ import type {
   Payable,
   Product,
   ProductCategory,
+  PaymentMethodsConfig,
   PublicStoreConfig,
   StoreSettings,
   UserProfile,
@@ -239,6 +240,26 @@ export const infinitePayService = {
   // cashback, carrinho, estoque, financeiro).
   checkPayment: (data: { orderId: string; slug?: string; transactionNsu?: string }) =>
     pb.send<{ ok: boolean; message: string }>('/backend/v1/angelo/infinitepay/payment_check', {
+      method: 'POST',
+      body: data,
+    }),
+}
+
+export const paymentMethodsService = {
+  // Meios de pagamento e seus estados. GET é público (o checkout usa para
+  // exibir só os meios ativos); POST é admin (painel salva toggles e o Pix
+  // particular). Nada sensível volta por aqui — credenciais de gateway só
+  // `configured`.
+  get: () => pb.send<PaymentMethodsConfig>('/backend/v1/angelo/payment-methods', { method: 'GET' }),
+  save: (data: {
+    pixEnabled?: boolean
+    mercadopagoEnabled?: boolean
+    infinitepayEnabled?: boolean
+    pixKey?: string
+    pixReceiverName?: string
+    pixCity?: string
+  }) =>
+    pb.send<PaymentMethodsConfig>('/backend/v1/angelo/payment-methods', {
       method: 'POST',
       body: data,
     }),
