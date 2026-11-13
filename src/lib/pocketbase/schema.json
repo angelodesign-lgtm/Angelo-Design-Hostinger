@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T22:45:34.969Z",
+  "generatedAt": "2026-11-13T22:59:48.472Z",
   "collections": [
     {
       "name": "users",
@@ -353,7 +353,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["pix", "card"]
+          "selectValues": ["pix", "card", "infinitepay"]
         },
         {
           "name": "payment_status",
@@ -413,6 +413,30 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "infinitepay_slug",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "infinitepay_transaction_nsu",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "infinitepay_receipt_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "infinitepay_capture_method",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

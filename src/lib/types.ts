@@ -106,7 +106,7 @@ export interface CartRecord {
   items: CartItem[]
 }
 
-export type PaymentMethod = 'pix' | 'card'
+export type PaymentMethod = 'pix' | 'card' | 'infinitepay'
 export type PaymentStatus =
   | 'demonstracao'
   | 'pendente'
@@ -260,6 +260,15 @@ export interface MpTestResult {
   ok: boolean
   message: string
   accountName?: string
+}
+
+// Credenciais da InfinitePay conforme devolvidas pela rota server-side
+// /backend/v1/angelo/infinitepay/credentials — a API Key vem sempre mascarada.
+export interface InfinitePayCredentials {
+  configured: boolean
+  maskedApiKey: string
+  handle: string
+  source: 'env' | 'painel' | 'nenhuma'
 }
 
 export interface PublicStoreConfig {

@@ -3,6 +3,7 @@ import type {
   CartRecord,
   CheckoutResult,
   HeroSlide,
+  InfinitePayCredentials,
   MpCredentials,
   MpTestResult,
   CostCalculation,
@@ -198,6 +199,28 @@ export const credentialsService = {
   test: () => pb.send<MpTestResult>('/backend/v1/angelo/credentials/test', { method: 'POST' }),
 }
 
+export const infinitePayService = {
+  // A API Key da InfinitePay é um campo oculto no banco (ou env no servidor):
+  // só rotas server-side a leem e ela volta sempre mascarada.
+  get: () =>
+    pb.send<InfinitePayCredentials>('/backend/v1/angelo/infinitepay/credentials', {
+      method: 'GET',
+    }),
+  save: (data: { apiKey?: string; handle?: string }) =>
+    pb.send<InfinitePayCredentials>('/backend/v1/angelo/infinitepay/credentials', {
+      method: 'POST',
+      body: data,
+    }),
+  // Fallback manual: consulta o status do pagamento na InfinitePay e, se já
+  // estiver pago, aplica no pedido os mesmos efeitos do webhook (aprovar,
+  // cashback, carrinho, estoque, financeiro).
+  checkPayment: (data: { orderId: string; slug?: string; transactionNsu?: string }) =>
+    pb.send<{ ok: boolean; message: string }>('/backend/v1/angelo/infinitepay/payment_check', {
+      method: 'POST',
+      body: data,
+    }),
+}
+
 export const publicApi = {
   config: () => pb.send<PublicStoreConfig>('/backend/v1/angelo/config', { method: 'GET' }),
   validateCoupon: (code: string, subtotal: number) =>
@@ -217,7 +240,7 @@ export const publicApi = {
     couponCode?: string
     useCashback: boolean
     cashbackAmount?: number
-    paymentMethod: 'pix' | 'card'
+    paymentMethod: 'pix' | 'card' | 'infinitepay'
     customerName: string
     customerPhone: string
     notes?: string
