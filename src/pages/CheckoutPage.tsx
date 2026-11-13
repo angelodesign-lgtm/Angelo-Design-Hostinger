@@ -68,6 +68,36 @@ export default function CheckoutPage() {
       )
   }, [toast])
 
+  // Retorno do Mercado Pago: /finalizar-pedido?pagamento=aprovado. Se o cliente
+  // aprovou o pagamento, o carrinho é esvaziado AQUI (e não mais na criação do
+  // pedido). Qualquer outro retorno (pendente, falhou, sem parâmetro) mantém
+  // os itens, para o cliente tentar pagar de novo mais tarde.
+  const searchParams = new URLSearchParams(location.search)
+  const paymentReturn = searchParams.get('pagamento')
+  useEffect(() => {
+    if (paymentReturn === 'aprovado') {
+      clearCart()
+        .then(() =>
+          toast({
+            title: 'Pagamento aprovado',
+            description: 'Seu carrinho foi esvaziado. Acompanhe o pedido em Minha conta.',
+          }),
+        )
+        .catch((error) =>
+          console.error('Falha ao limpar o carrinho após a confirmação do pagamento', error),
+        )
+    } else if (paymentReturn === 'pendente' || paymentReturn === 'falhou') {
+      // Pagamento não concluído: o carrinho continua com os itens para o
+      // cliente tentar pagar de novo mais tarde — apenas avisamos.
+      toast({
+        variant: paymentReturn === 'falhou' ? 'destructive' : 'default',
+        title: paymentReturn === 'falhou' ? 'Pagamento não concluído' : 'Pagamento pendente',
+        description:
+          'Os itens continuam no seu carrinho. Você pode tentar pagar novamente quando quiser.',
+      })
+    }
+  }, [paymentReturn, clearCart, toast])
+
   const afterCoupon = Math.max(0, subtotal - (coupon?.discount ?? 0))
   const cashback = useMemo(
     () =>
@@ -110,18 +140,29 @@ export default function CheckoutPage() {
       })
       setResult(checkout)
       // O pedido já foi criado: nada abaixo pode mascarar o sucesso. Se falhar
-      // ao limpar o carrinho ou atualizar o cashback, apenas registramos.
-      try {
-        await clearCart()
-      } catch (clearError) {
-        console.error('Falha ao limpar o carrinho após o pedido', clearError)
-      }
+      // ao atualizar o cashback, apenas registramos.
       try {
         await refreshUser()
       } catch (refreshError) {
         console.error('Falha ao atualizar o perfil após o pedido', refreshError)
       }
-      if (!checkout.demo && checkout.paymentUrl) window.location.assign(checkout.paymentUrl)
+      // O carrinho NÃO é esvaziado aqui: ele permanece com os itens até a
+      // CONFIRMAÇÃO do pagamento — o webhook do Mercado Pago remove o carrinho
+      // no servidor ao aprovar o pagamento, e o retorno para /minha-conta
+      // (?pagamento=aprovado) sincroniza o estado local. Se o cliente não
+      // pagar, os itens continuam no carrinho para pagar depois.
+      if (checkout.demo) {
+        // Modo demonstração: não há cobrança nem confirmação posterior — o
+        // carrinho é esvaziado aqui para o cliente não pagar duas vezes o
+        // mesmo pedido.
+        try {
+          await clearCart()
+        } catch (clearError) {
+          console.error('Falha ao limpar o carrinho após o pedido', clearError)
+        }
+      } else if (checkout.paymentUrl) {
+        window.location.assign(checkout.paymentUrl)
+      }
     } catch (error) {
       toast({
         variant: 'destructive',

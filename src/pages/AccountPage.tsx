@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   Box,
   CheckCircle2,
@@ -18,6 +18,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { useCart } from '@/contexts/CartContext'
 import { ordersService } from '@/services/store'
 import type { Address, Order } from '@/lib/types'
 import {
@@ -45,8 +46,10 @@ import {
 import { useToast } from '@/hooks/use-toast'
 
 export default function AccountPage() {
+  const location = useLocation()
   const { user, logout, updateProfile, changePassword, changeEmail } = useAuth()
   const { toast } = useToast()
+  const { clearCart } = useCart()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -89,6 +92,33 @@ export default function AccountPage() {
       )
       .finally(() => setLoading(false))
   }, [toast])
+
+  // Retorno do Mercado Pago (/minha-conta?pagamento=aprovado ou =pendente):
+  // no aprovado o carrinho é esvaziado aqui — a confirmação real do pagamento
+  // acontece no webhook do servidor, que remove o carrinho no banco; esta
+  // chamada só sincroniza o estado local. Pendente mantém os itens.
+  const searchParams = new URLSearchParams(location.search)
+  const paymentReturn = searchParams.get('pagamento')
+  useEffect(() => {
+    if (paymentReturn === 'aprovado') {
+      clearCart()
+        .then(() =>
+          toast({
+            title: 'Pagamento aprovado',
+            description: 'Seu carrinho foi esvaziado. Acompanhe o pedido aqui em Minha conta.',
+          }),
+        )
+        .catch((error) =>
+          console.error('Falha ao limpar o carrinho após a confirmação do pagamento', error),
+        )
+    } else if (paymentReturn === 'pendente') {
+      toast({
+        title: 'Pagamento pendente',
+        description:
+          'O pagamento ainda não foi confirmado. Os itens continuam no seu carrinho para você tentar pagar novamente.',
+      })
+    }
+  }, [paymentReturn, clearCart, toast])
 
   const saveProfile = async () => {
     setSaving(true)

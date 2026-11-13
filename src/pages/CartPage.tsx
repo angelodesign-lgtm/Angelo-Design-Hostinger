@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Gift, Minus, Plus, ShoppingBag, Tag, Trash2 } from 'lucide-react'
 import { useCart } from '@/contexts/CartContext'
 import { money, errorMessage } from '@/lib/format'
@@ -13,11 +13,33 @@ import { useToast } from '@/hooks/use-toast'
 
 export default function CartPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { toast } = useToast()
   const { items, subtotal, setQuantity, removeItem, loading } = useCart()
   const [code, setCode] = useState('')
   const [coupon, setCoupon] = useState<CouponValidation | null>(null)
   const [applying, setApplying] = useState(false)
+
+  // Retorno do Mercado Pago (/carrinho?pagamento=falhou): o pagamento não foi
+  // concluído — os itens PERMANECEM no carrinho para o cliente tentar pagar
+  // de novo quando quiser.
+  const paymentReturn = new URLSearchParams(location.search).get('pagamento')
+  useEffect(() => {
+    if (paymentReturn === 'falhou') {
+      toast({
+        variant: 'destructive',
+        title: 'Pagamento não concluído',
+        description:
+          'Os itens continuam no seu carrinho. Você pode tentar pagar novamente quando quiser.',
+      })
+    } else if (paymentReturn === 'pendente') {
+      toast({
+        title: 'Pagamento pendente',
+        description:
+          'O pagamento ainda não foi confirmado. Os itens continuam no seu carrinho para você tentar pagar novamente.',
+      })
+    }
+  }, [paymentReturn, toast])
 
   const applyCoupon = async () => {
     if (!code.trim()) return

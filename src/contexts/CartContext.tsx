@@ -50,9 +50,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true)
     try {
-      const cart = await cartService.getCurrent()
-      setItems(Array.isArray(cart?.items) ? cart.items : [])
-      setRecordId(cart?.id ?? null)
+      try {
+        const cart = await cartService.getCurrent()
+        setItems(Array.isArray(cart?.items) ? cart.items : [])
+        setRecordId(cart?.id ?? null)
+      } catch (error) {
+        // 404: o carrinho foi removido no servidor — por exemplo, o webhook do
+        // Mercado Pago apaga o carrinho ao aprovar o pagamento. Estado local
+        // volta a vazio, sem erro para o cliente.
+        const status = (error as { status?: number })?.status
+        if (status !== 404) throw error
+        setItems([])
+        setRecordId(null)
+      }
     } finally {
       setLoading(false)
     }
@@ -74,6 +84,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
           if (recordId) {
             try {
               await cartService.remove(recordId)
+            } catch (error) {
+              // 404: o carrinho já foi removido no servidor (por exemplo, o
+              // webhook do Mercado Pago apagou o carrinho ao aprovar o
+              // pagamento). Não é erro para o cliente.
+              const status = (error as { status?: number })?.status
+              if (status !== 404) throw error
             } finally {
               setRecordId(null)
             }
@@ -81,7 +97,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
           return
         }
         if (recordId) {
-          await cartService.update(recordId, nextItems)
+          try {
+            await cartService.update(recordId, nextItems)
+          } catch (error) {
+            // 404: o registro sumiu do servidor (o webhook do Mercado Pago
+            // remove o carrinho ao aprovar o pagamento). Recria o carrinho com
+            // os itens atuais em vez de quebrar a adição do produto.
+            const status = (error as { status?: number })?.status
+            if (status !== 404) throw error
+            const cart = await cartService.create(user.id, nextItems)
+            setRecordId(cart.id)
+          }
         } else {
           const cart = await cartService.create(user.id, nextItems)
           setRecordId(cart.id)

@@ -612,6 +612,30 @@ routerAdd('POST', '/backend/v1/angelo/mercadopago/webhook', (e) => {
   e.app.save(order)
 
   if (status === 'aprovado' && previous !== 'aprovado') {
+    // Pagamento CONFIRMADO: esvazia o carrinho do cliente AQUI (e não mais na
+    // criação do pedido no checkout). Enquanto o pagamento não é aprovado, o
+    // carrinho permanece com os itens para o cliente tentar pagar depois.
+    // O PocketBase rejeita gravar `items: []` (campo obrigatório), então a
+    // forma correta de esvaziar é remover o registro do carrinho.
+    try {
+      const cartRows = e.app.findRecordsByFilter(
+        'carts',
+        "customer = '" + order.getString('customer') + "'",
+        '',
+        1,
+        0,
+      )
+      for (let c = 0; c < cartRows.length; c++) {
+        try {
+          e.app.delete(cartRows[c])
+        } catch (deleteError) {
+          console.error('Cart delete after payment failed', deleteError)
+        }
+      }
+    } catch (error) {
+      console.error('Cart cleanup after payment failed', error)
+    }
+
     try {
       const customer = e.app.findRecordById('_pb_users_auth_', order.getString('customer'))
       const newBalance = Math.max(
