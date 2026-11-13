@@ -73,6 +73,7 @@ export const cartService = {
     pb.collection('carts').create<CartRecord>({ customer, items }),
   update: (id: string, items: CartRecord['items']) =>
     pb.collection('carts').update<CartRecord>(id, { items }),
+  remove: (id: string) => pb.collection('carts').delete(id),
 }
 
 export const ordersService = {

@@ -67,6 +67,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!user) return Promise.reject(new Error('Entre na sua conta para adicionar produtos.'))
       setItems(nextItems)
       operation.current = operation.current.then(async () => {
+        // Lista vazia: remove o registro em vez de gravar `items: []` — o campo
+        // `items` é obrigatório e o PocketBase rejeita array vazio nele (400),
+        // o que quebrava a finalização do pedido logo após o checkout.
+        if (nextItems.length === 0) {
+          if (recordId) {
+            try {
+              await cartService.remove(recordId)
+            } finally {
+              setRecordId(null)
+            }
+          }
+          return
+        }
         if (recordId) {
           await cartService.update(recordId, nextItems)
         } else {

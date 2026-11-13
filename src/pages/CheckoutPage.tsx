@@ -109,8 +109,18 @@ export default function CheckoutPage() {
         notes,
       })
       setResult(checkout)
-      await clearCart()
-      await refreshUser()
+      // O pedido já foi criado: nada abaixo pode mascarar o sucesso. Se falhar
+      // ao limpar o carrinho ou atualizar o cashback, apenas registramos.
+      try {
+        await clearCart()
+      } catch (clearError) {
+        console.error('Falha ao limpar o carrinho após o pedido', clearError)
+      }
+      try {
+        await refreshUser()
+      } catch (refreshError) {
+        console.error('Falha ao atualizar o perfil após o pedido', refreshError)
+      }
       if (!checkout.demo && checkout.paymentUrl) window.location.assign(checkout.paymentUrl)
     } catch (error) {
       toast({
