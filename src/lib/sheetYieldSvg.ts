@@ -1,8 +1,13 @@
 import { formatDimension, type YieldInput, type YieldOption } from './sheetYield'
+import angeloLogoHref from '@/assets/image-83618.png?inline'
 
 /** Desenho da folha em SVG (coordenadas em mm) + exportação PNG, tudo no navegador. */
 
 const MM_TO_PX = 8
+/** Caixa de referência da logomarca no SVG (proporção ~2:1; a imagem é ajustada com preserveAspectRatio). */
+const LOGO_BOX_W = 200
+const LOGO_BOX_H = 100
+const LOGO_ID = 'angelo-logo'
 /** Respiro ao redor da folha para cotas e rótulos (mm). */
 const PAD = 18
 const COLOR_SHEET = '#e9e5f2'
@@ -41,6 +46,21 @@ function text(x: number, y: number, size: number, content: string, fill = COLOR_
 }
 
 /**
+ * Mockup da logomarca dentro de uma peça: placa branca discreta com a logo centralizada
+ * na parte superior da peça, escalada pela proporção para caber com folga nos limites.
+ */
+function logoMockup(x: number, y: number, pieceW: number, pieceH: number): string {
+  const scale = Math.min((pieceW * 0.8) / LOGO_BOX_W, (pieceH * 0.46) / LOGO_BOX_H)
+  const w = LOGO_BOX_W * scale
+  const h = LOGO_BOX_H * scale
+  const left = x + pieceW / 2 - w / 2
+  const top = y + pieceH * 0.4 - h / 2
+  const plate = `<rect x="${num(left)}" y="${num(top)}" width="${num(w)}" height="${num(h)}" rx="${num(h * 0.12)}" fill="#ffffff" fill-opacity="0.88"/>`
+  const logo = `<use href="#${LOGO_ID}" transform="translate(${num(left)} ${num(top)}) scale(${num(scale)})"/>`
+  return plate + logo
+}
+
+/**
  * SVG da folha com as peças distribuídas na grade, margens tracejadas e cotas.
  * Quando a grade é enorme, desenha no máximo `maxPieces` peças (a página avisa).
  */
@@ -51,6 +71,8 @@ export function buildYieldSvg(input: YieldInput, opt: YieldOption, maxPieces = 4
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(width)} ${num(height)}" role="img" aria-label="Simulação da folha com peças distribuídas">`,
     rect(0, 0, width, height, '#ffffff'),
+    // Logomarca definida uma vez e reutilizada por <use> em cada peça
+    `<defs><image id="${LOGO_ID}" x="0" y="0" width="${LOGO_BOX_W}" height="${LOGO_BOX_H}" preserveAspectRatio="xMidYMid meet" href="${angeloLogoHref}"/></defs>`,
     // Folha: cinza = área não aproveitada
     rect(PAD, PAD, sheetW, sheetH, COLOR_SHEET, COLOR_INK, 0.7),
   ]
@@ -79,16 +101,17 @@ export function buildYieldSvg(input: YieldInput, opt: YieldOption, maxPieces = 4
       const x = PAD + margin + col * (opt.pieceW + gap)
       const y = PAD + margin + row * (opt.pieceH + gap)
       parts.push(rect(x, y, opt.pieceW, opt.pieceH, COLOR_PIECE, '#ffffff', 0.25))
+      parts.push(logoMockup(x, y, opt.pieceW, opt.pieceH))
     }
   }
 
-  // Dimensões da peça dentro da primeira peça (quando há espaço legível)
+  // Dimensões da peça dentro da primeira peça (quando há espaço legível), abaixo da logo
   if (opt.pieceW >= 34 && opt.pieceH >= 16) {
     const size = Math.min(6.5, opt.pieceH / 3, opt.pieceW / 9)
     parts.push(
       text(
         PAD + margin + opt.pieceW / 2,
-        PAD + margin + opt.pieceH / 2 + size * 0.35,
+        PAD + margin + opt.pieceH * 0.92 + size * 0.35,
         size,
         `${formatDimension(opt.pieceW)} × ${formatDimension(opt.pieceH)} mm`,
         '#ffffff',
