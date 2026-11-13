@@ -9,6 +9,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AdminLayout } from '@/components/admin/AdminLayout'
 import HomePage from '@/pages/HomePage'
 import ToolsPage from '@/pages/ToolsPage'
+import { SheetYieldCalculator } from '@/components/tools/SheetYieldCalculator'
 import ShopPage from '@/pages/ShopPage'
 import ProductPage from '@/pages/ProductPage'
 import CartPage from '@/pages/CartPage'
@@ -44,6 +45,10 @@ export default function App() {
                   <Route index element={<HomePage />} />
                   <Route path="loja" element={<ShopPage />} />
                   <Route path="ferramentas" element={<ToolsPage />} />
+                  <Route
+                    path="ferramentas/aproveitamento-folhas"
+                    element={<SheetYieldCalculator />}
+                  />
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />
