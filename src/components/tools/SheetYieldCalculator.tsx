@@ -121,7 +121,6 @@ function NumberField({
 
 function SheetYieldCalculatorBody() {
   const [form, setForm] = useState(INITIAL_SHEET_FORM)
-  const [viewOrientation, setViewOrientation] = useState<Orientation | null>(null)
 
   const patch = (p: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...p }))
 
@@ -165,47 +164,11 @@ function SheetYieldCalculatorBody() {
     [parsedInput],
   )
 
-  /**
-   * Orientação em exibição: acompanha a melhor automaticamente, mas o
-   * botão ALTERNAR ORIENTAÇÃO pode fixar a outra temporariamente.
-   */
-  const displayedOrientation: Orientation | null = useMemo(() => {
-    if (!result?.best) return null
-    if (viewOrientation && result[viewOrientation].fits) {
-      return viewOrientation
-    }
-    return result.best.orientation
-  }, [result, viewOrientation])
-
-  const displayedOption: YieldOption | null =
-    result && displayedOrientation
-      ? displayedOrientation === 'original'
-        ? result.original
-        : result.rotated
-      : null
-
-  /** Orientação retrato = peça em pé (altura >= largura); paisagem = peça deitada. */
-  const portraitOrientation: Orientation | null = result
-    ? result.original.pieceH >= result.original.pieceW
-      ? 'original'
-      : 'rotacionada'
-    : null
-
-  const setPortraitOrLandscape = (mode: 'retrato' | 'paisagem') => {
-    if (!portraitOrientation) return
-    const landscape: Orientation = portraitOrientation === 'original' ? 'rotacionada' : 'original'
-    setViewOrientation(mode === 'retrato' ? portraitOrientation : landscape)
-  }
-
-  const activeMode: 'retrato' | 'paisagem' | null = displayedOption
-    ? displayedOption.pieceH >= displayedOption.pieceW
-      ? 'retrato'
-      : 'paisagem'
-    : null
+  /** Orientação em exibição: sempre a de melhor aproveitamento. */
+  const displayedOption: YieldOption | null = result?.best ?? null
 
   const clearFields = () => {
     setForm(INITIAL_SHEET_FORM)
-    setViewOrientation(null)
   }
 
   const handleDownload = async () => {
@@ -366,28 +329,10 @@ function SheetYieldCalculatorBody() {
 
         {/* Botões */}
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="outline" className="rounded-full" onClick={clearFields}>
-              <Trash2 className="mr-2 h-4 w-4" />
-              LIMPAR CAMPOS
-            </Button>
-            <Button
-              variant={activeMode === 'retrato' ? 'default' : 'outline'}
-              className="rounded-full"
-              onClick={() => setPortraitOrLandscape('retrato')}
-              disabled={!hasResult}
-            >
-              Retrato
-            </Button>
-            <Button
-              variant={activeMode === 'paisagem' ? 'default' : 'outline'}
-              className="rounded-full"
-              onClick={() => setPortraitOrLandscape('paisagem')}
-              disabled={!hasResult}
-            >
-              Paisagem
-            </Button>
-          </div>
+          <Button variant="outline" className="w-full rounded-full" onClick={clearFields}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            LIMPAR CAMPOS
+          </Button>
         </div>
       </div>
 
@@ -440,10 +385,7 @@ function SheetYieldCalculatorBody() {
                 <strong className="text-foreground">
                   {ORIENTATION_LABEL[result.best?.orientation ?? 'original']}
                 </strong>{' '}
-                com {result.best?.total} peças por folha
-                {displayedOrientation !== result.best?.orientation
-                  ? ' — você está vendo a outra orientação.'
-                  : '.'}
+                com {result.best?.total} peças por folha.
               </p>
             )}
 
