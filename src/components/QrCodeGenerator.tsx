@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ColorPicker } from '@/components/qr/ColorPicker'
+import { BackToToolsButton } from '@/components/tools/BackToToolsButton'
 import { DownloadButtons } from '@/components/qr/DownloadButtons'
 import { PixFormFields } from '@/components/qr/PixFormFields'
 import { buildPixPayload } from '@/lib/pixPayload'
@@ -273,6 +274,9 @@ export function QrCodeGenerator() {
     >
       <div className="absolute inset-0 opacity-60 [background:radial-gradient(circle_at_15%_25%,rgba(238,13,152,.3),transparent_30%),radial-gradient(circle_at_85%_70%,rgba(73,67,225,.3),transparent_35%)]" />
       <div className="container-page relative">
+        <div className="mb-6">
+          <BackToToolsButton className="text-white/70 hover:bg-white/10 hover:text-white" />
+        </div>
         <div className="mx-auto mb-12 max-w-2xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[.16em] text-white/90">
             <QrCodeIcon className="h-4 w-4 text-[#ff8a3d]" />

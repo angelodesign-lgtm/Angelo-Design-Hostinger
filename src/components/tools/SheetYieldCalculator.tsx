@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Calculator, Download, FileSpreadsheet, Printer, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { BackToToolsButton } from '@/components/tools/BackToToolsButton'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -38,6 +39,9 @@ import { SheetYieldFooter } from '@/components/tools/SheetYieldFooter'
 export function SheetYieldCalculator() {
   return (
     <section className="container-page py-10">
+      <div className="mb-6">
+        <BackToToolsButton />
+      </div>
       <div className="mx-auto mb-10 max-w-2xl text-center">
         <span className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/60 px-4 py-2 text-xs font-bold uppercase tracking-[.16em] text-primary">
           <Printer className="h-4 w-4" />
