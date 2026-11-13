@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 import {
   computeYield,
+  effectiveSheetDims,
   formatArea,
   formatDimension,
   formatNumber,
@@ -20,9 +21,11 @@ import {
   ORIENTATION_LABEL,
   parseNonNegativeLength,
   parsePositiveLength,
+  SHEET_ORIENTATION_OPTIONS,
   SHEET_PRESETS,
   type LengthUnit,
   type Orientation,
+  type SheetOrientation,
   type SheetPresetId,
   type YieldInput,
   type YieldOption,
@@ -132,16 +135,27 @@ function SheetYieldCalculatorBody() {
     patch({ sheetPreset: id, sheetW: String(preset.width), sheetH: String(preset.height) })
   }
 
-  /** Converte o formulário em mm (folha sempre em mm); null quando há campo em branco/inválido. */
+  /**
+   * Converte o formulário em mm (folha sempre em mm); null quando há campo em branco/inválido.
+   * As dims da folha passam por effectiveSheetDims: em Paisagem troca largura/altura do
+   * preset (ignorado em Personalizado, onde o usuário digita as medidas). Assim o cálculo,
+   * o SVG e o download PNG usam sempre as dimensões efetivas da folha.
+   */
   const parsedInput = useMemo((): YieldInput | null => {
-    const sheetW = parsePositiveLength(form.sheetW, 'mm')
-    const sheetH = parsePositiveLength(form.sheetH, 'mm')
+    const parsedW = parsePositiveLength(form.sheetW, 'mm')
+    const parsedH = parsePositiveLength(form.sheetH, 'mm')
     const pieceW = parsePositiveLength(form.pieceW, form.pieceUnit)
     const pieceH = parsePositiveLength(form.pieceH, form.pieceUnit)
     const gap = parseNonNegativeLength(form.gap, form.pieceUnit)
     const margin = parseNonNegativeLength(form.margin, form.pieceUnit)
-    if (sheetW === null || sheetH === null || pieceW === null || pieceH === null) return null
+    if (parsedW === null || parsedH === null || pieceW === null || pieceH === null) return null
     if (gap === null || margin === null) return null
+    const { sheetW, sheetH } = effectiveSheetDims(
+      parsedW,
+      parsedH,
+      form.sheetPreset,
+      form.sheetOrientation,
+    )
     return { sheetW, sheetH, pieceW, pieceH, gap, margin }
   }, [form])
 
@@ -244,6 +258,36 @@ function SheetYieldCalculatorBody() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="sheet-orientation">Orientação da folha</Label>
+              <Select
+                value={form.sheetOrientation}
+                onValueChange={(v) => patch({ sheetOrientation: v as SheetOrientation })}
+                disabled={form.sheetPreset === 'personalizado'}
+              >
+                <SelectTrigger id="sheet-orientation">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SHEET_ORIENTATION_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {form.sheetPreset === 'personalizado' ? (
+                <p className="text-xs text-muted-foreground">
+                  No tipo Personalizado a orientação não se aplica — as medidas digitadas definem a
+                  folha.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Retrato mantém a folha em pé; Paisagem deita a folha (troca largura × altura).
+                </p>
+              )}
             </div>
 
             {form.sheetPreset === 'personalizado' && (
