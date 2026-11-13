@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Calculator, Download, FileSpreadsheet, Printer, RotateCw, Trash2 } from 'lucide-react'
+import { Calculator, Download, FileSpreadsheet, Printer, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -170,12 +170,24 @@ function SheetYieldCalculatorBody() {
         : result.rotated
       : null
 
-  const toggleOrientation = () => {
-    if (!result?.best) return
-    setViewOrientation((prev) =>
-      (prev ?? result.best!.orientation) === 'original' ? 'rotacionada' : 'original',
-    )
+  /** Orientação retrato = peça em pé (altura >= largura); paisagem = peça deitada. */
+  const portraitOrientation: Orientation | null = result
+    ? result.original.pieceH >= result.original.pieceW
+      ? 'original'
+      : 'rotacionada'
+    : null
+
+  const setPortraitOrLandscape = (mode: 'retrato' | 'paisagem') => {
+    if (!portraitOrientation) return
+    const landscape: Orientation = portraitOrientation === 'original' ? 'rotacionada' : 'original'
+    setViewOrientation(mode === 'retrato' ? portraitOrientation : landscape)
   }
+
+  const activeMode: 'retrato' | 'paisagem' | null = displayedOption
+    ? displayedOption.pieceH >= displayedOption.pieceW
+      ? 'retrato'
+      : 'paisagem'
+    : null
 
   const clearFields = () => {
     setForm(INITIAL_SHEET_FORM)
@@ -316,13 +328,20 @@ function SheetYieldCalculatorBody() {
               LIMPAR CAMPOS
             </Button>
             <Button
-              variant="outline"
+              variant={activeMode === 'retrato' ? 'default' : 'outline'}
               className="rounded-full"
-              onClick={toggleOrientation}
+              onClick={() => setPortraitOrLandscape('retrato')}
               disabled={!hasResult}
             >
-              <RotateCw className="mr-2 h-4 w-4" />
-              ALTERNAR ORIENTAÇÃO
+              Retrato
+            </Button>
+            <Button
+              variant={activeMode === 'paisagem' ? 'default' : 'outline'}
+              className="rounded-full"
+              onClick={() => setPortraitOrLandscape('paisagem')}
+              disabled={!hasResult}
+            >
+              Paisagem
             </Button>
           </div>
         </div>
