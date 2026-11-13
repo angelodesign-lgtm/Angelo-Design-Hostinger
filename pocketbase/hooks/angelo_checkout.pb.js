@@ -498,6 +498,14 @@ routerAdd(
         ? [{ id: 'credit_card' }, { id: 'debit_card' }, { id: 'ticket' }, { id: 'atm' }]
         : [{ id: 'ticket' }, { id: 'atm' }, { id: 'bank_transfer' }]
     const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0)
+    // O Checkout Pro valida o formato do telefone do pagador: sem o
+    // area_code separado o campo é descartado e, dependendo do fluxo, isso
+    // deixa o checkout hospedado do Mercado Pago em estado inválido (os
+    // botões "Pagar" e "Gerar código Pix" ficam desabilitados). Envia o
+    // número com o DDD separado.
+    const payerDigits = customerPhone.replace(/\D/g, '')
+    const payerAreaCode = payerDigits.length >= 10 ? payerDigits.slice(0, 2) : ''
+    const payerLocalNumber = payerDigits.length >= 10 ? payerDigits.slice(2) : payerDigits
     const preference = {
       items: [
         {
@@ -515,7 +523,7 @@ routerAdd(
       payer: {
         name: customerName,
         email: customerEmail,
-        phone: { number: customerPhone.replace(/\D/g, '') },
+        phone: { area_code: payerAreaCode, number: payerLocalNumber },
       },
       payment_methods: { excluded_payment_types: excludedTypes, installments: 12 },
       external_reference: order.id,

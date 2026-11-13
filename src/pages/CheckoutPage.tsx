@@ -161,7 +161,18 @@ export default function CheckoutPage() {
           console.error('Falha ao limpar o carrinho após o pedido', clearError)
         }
       } else if (checkout.paymentUrl) {
-        window.location.assign(checkout.paymentUrl)
+        // O Checkout Pro do Mercado Pago depende dos cookies do próprio
+        // mercadopago.com: quando é aberto DENTRO de um iframe (ex.
+        // pré-visualização do painel), a sessão não se estabelece e os botões
+        // "Pagar" e "Gerar código Pix" ficam desabilitados. Nesse caso abrimos
+        // o checkout em uma aba própria; no site publicado a navegação segue
+        // na mesma aba, como antes.
+        if (window.top !== window.self) {
+          const popup = window.open(checkout.paymentUrl, '_blank')
+          if (!popup) window.location.assign(checkout.paymentUrl)
+        } else {
+          window.location.assign(checkout.paymentUrl)
+        }
       }
     } catch (error) {
       toast({
