@@ -10,8 +10,8 @@ import {
   Save,
   ShieldCheck,
 } from 'lucide-react'
-import type { MpCredentials, StoreSettings } from '@/lib/types'
-import { credentialsService, settingsService } from '@/services/store'
+import type { InfinitePayCredentials, MpCredentials, StoreSettings } from '@/lib/types'
+import { credentialsService, infinitePayService, settingsService } from '@/services/store'
 import { errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -39,6 +39,12 @@ export default function SettingsPage() {
   const [showMpField, setShowMpField] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
+  // Credenciais da InfinitePay (API Key + InfiniteTag): mesmo padrão do Mercado
+  // Pago — o que o admin digitou fica no estado (vazio = manter o salvo) e o
+  // valor salvo volta sempre mascarado pela rota server-side.
+  const [ipCredentials, setIpCredentials] = useState({ apiKey: '', handle: '' })
+  const [ipInfo, setIpInfo] = useState<InfinitePayCredentials | null>(null)
+  const [showIpField, setShowIpField] = useState<string | null>(null)
 
   // Alteração de e-mail do administrador
   const [adminEmail, setAdminEmail] = useState({
@@ -61,10 +67,11 @@ export default function SettingsPage() {
 
   const configured = credentials?.paymentConfigured ?? false
   useEffect(() => {
-    Promise.all([settingsService.get(), credentialsService.get()])
-      .then(([store, creds]) => {
+    Promise.all([settingsService.get(), credentialsService.get(), infinitePayService.get()])
+      .then(([store, creds, ipCreds]) => {
         setSettings(store)
         setCredentials(creds)
+        setIpInfo(ipCreds)
       })
       .catch((error) =>
         toast({
@@ -99,6 +106,10 @@ export default function SettingsPage() {
         clientId: mpCredentials.clientId.trim(),
         clientSecret: mpCredentials.clientSecret.trim(),
       }
+      const ipFilled = {
+        apiKey: ipCredentials.apiKey.trim(),
+        handle: ipCredentials.handle.trim(),
+      }
       if (Object.values(filled).some(Boolean)) {
         const creds = await credentialsService.save({
           ...(filled.accessToken ? { accessToken: filled.accessToken } : {}),
@@ -119,6 +130,23 @@ export default function SettingsPage() {
         toast({
           title: 'Configurações salvas',
           description: 'As novas regras já estão valendo na loja.',
+        })
+      }
+      // Credenciais da InfinitePay: só chama a rota server-side quando o admin
+      // digitou algo — vazio significa "manter o valor já salvo".
+      if (ipFilled.apiKey || ipFilled.handle) {
+        const ipCreds = await infinitePayService.save({
+          ...(ipFilled.apiKey ? { apiKey: ipFilled.apiKey } : {}),
+          ...(ipFilled.handle ? { handle: ipFilled.handle } : {}),
+        })
+        setIpInfo(ipCreds)
+        setIpCredentials({ apiKey: '', handle: '' })
+        setShowIpField(null)
+        toast({
+          title: 'Credencial da InfinitePay salva',
+          description: ipCreds.configured
+            ? 'A opção InfinitePay já está disponível no checkout da loja.'
+            : 'Salva, mas a API Key ainda não está configurada no servidor.',
         })
       }
     } catch (error) {
@@ -343,9 +371,9 @@ export default function SettingsPage() {
           <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="font-display text-lg font-bold">Mercado Pago</h2>
+                <h2 className="font-display text-lg font-bold">Mercado Pago e InfinitePay</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Credenciais da sua aplicação para receber por Pix e cartão.
+                  Credenciais para receber por Pix e cartão (Mercado Pago) e pela InfinitePay.
                 </p>
               </div>
               <span
@@ -422,6 +450,56 @@ export default function SettingsPage() {
                   </div>
                 )
               })}
+              {(
+                [
+                  {
+                    key: 'apiKey',
+                    label: 'API Key (InfinitePay)',
+                    placeholder: 'sk_...',
+                    hint: 'Chave secreta da sua conta InfinitePay (Dashboard → API).',
+                  },
+                  {
+                    key: 'handle',
+                    label: 'InfiniteTag (handle)',
+                    placeholder: 'sualoja',
+                    hint: 'Sua InfiniteTag — o identificador da loja na InfinitePay.',
+                  },
+                ] as const
+              ).map((item) => {
+                const visible = showIpField === item.key
+                const savedMask =
+                  item.key === 'apiKey' ? ipInfo?.maskedApiKey || '' : ipInfo?.handle || ''
+                return (
+                  <div key={item.key} className="space-y-2">
+                    <Label>{item.label}</Label>
+                    <div className="relative">
+                      <Input
+                        type={visible ? 'text' : 'password'}
+                        value={ipCredentials[item.key]}
+                        onChange={(event) =>
+                          setIpCredentials((prev) => ({ ...prev, [item.key]: event.target.value }))
+                        }
+                        placeholder={savedMask || item.placeholder}
+                        autoComplete="off"
+                        className="pr-10"
+                      />
+                      <button
+                        onClick={() => setShowIpField(visible ? null : item.key)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        type="button"
+                        aria-label={visible ? 'Ocultar valor' : 'Mostrar valor'}
+                      >
+                        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {savedMask
+                        ? `Salvo (${savedMask}). Cole um novo apenas para substituir.`
+                        : item.hint}
+                    </p>
+                  </div>
+                )
+              })}
             </div>
             <div className="mt-5 flex items-center gap-3">
               <Button
@@ -443,10 +521,10 @@ export default function SettingsPage() {
               <ShieldCheck className="h-4 w-4" />
               <AlertTitle>Credencial protegida</AlertTitle>
               <AlertDescription>
-                As quatro credenciais ficam em campos ocultos no banco, gravados apenas por rotas
-                server-side. O Access Token é validado junto ao Mercado Pago no momento de salvar e
-                nenhum valor é exibido por completo na interface — só a máscara com o final da
-                chave.
+                Todas as credenciais (Mercado Pago e InfinitePay) ficam em campos ocultos no banco,
+                gravados apenas por rotas server-side. O Access Token é validado junto ao Mercado
+                Pago no momento de salvar e nenhum valor é exibido por completo na interface — só a
+                máscara com o final da chave.
               </AlertDescription>
             </Alert>
           </section>
@@ -664,6 +742,23 @@ export default function SettingsPage() {
           </section>
         </div>
         <aside className="space-y-4">
+          <div
+            className={`rounded-2xl border p-6 ${ipInfo?.configured ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}
+          >
+            {ipInfo?.configured ? (
+              <CheckCircle2 className="h-7 w-7 text-emerald-700" />
+            ) : (
+              <AlertTriangle className="h-7 w-7 text-amber-700" />
+            )}
+            <h3 className="mt-4 font-display text-lg font-bold">
+              InfinitePay: {ipInfo?.configured ? 'pagamento real ativado' : 'aguardando API Key'}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {ipInfo?.configured
+                ? `Clientes podem pagar por Pix ou cartão pela InfinitePay${ipInfo?.handle ? ` (handle: ${ipInfo.handle})` : ''}. O webhook aprova o pedido, credita o cashback e esvazia o carrinho automaticamente.`
+                : 'Sem a API Key, a opção InfinitePay não aparece no checkout da loja. Salve a chave (ou configure o env INFINITEPAY_API_KEY) para ativar.'}
+            </p>
+          </div>
           <div
             className={`rounded-2xl border p-6 ${configured ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}
           >

@@ -211,6 +211,29 @@ export const infinitePayService = {
       method: 'POST',
       body: data,
     }),
+  // Checkout pela InfinitePay: cria o pedido e o link de pagamento; o retorno
+  // traz paymentUrl para o cliente concluir o pagamento no site da InfinitePay.
+  checkout: (data: {
+    items: Array<{
+      productId: string
+      variantId: string
+      quantity: number
+      measurement?: number
+      width?: number
+      height?: number
+    }>
+    couponCode?: string
+    useCashback: boolean
+    cashbackAmount?: number
+    paymentMethod: 'infinitepay'
+    customerName: string
+    customerPhone: string
+    notes?: string
+  }) =>
+    pb.send<CheckoutResult>('/backend/v1/angelo/infinitepay/checkout', {
+      method: 'POST',
+      body: data,
+    }),
   // Fallback manual: consulta o status do pagamento na InfinitePay e, se já
   // estiver pago, aplica no pedido os mesmos efeitos do webhook (aprovar,
   // cashback, carrinho, estoque, financeiro).

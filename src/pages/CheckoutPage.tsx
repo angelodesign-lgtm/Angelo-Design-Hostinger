@@ -9,11 +9,12 @@ import {
   LockKeyhole,
   MessageCircle,
   QrCode,
+  Wallet,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useCart } from '@/contexts/CartContext'
 import { money, errorMessage } from '@/lib/format'
-import { publicApi } from '@/services/store'
+import { infinitePayService, publicApi } from '@/services/store'
 import type {
   CheckoutResult,
   CouponValidation,
@@ -86,6 +87,14 @@ export default function CheckoutPage() {
         .catch((error) =>
           console.error('Falha ao limpar o carrinho após a confirmação do pagamento', error),
         )
+    } else if (paymentReturn === 'infinitepay') {
+      // Retorno da InfinitePay: o webhook confirma o pagamento em segundos e
+      // esvazia o carrinho no servidor; aqui apenas avisamos o cliente.
+      toast({
+        title: 'Pedido registrado',
+        description:
+          'Assim que a InfinitePay confirmar o pagamento, seu carrinho é esvaziado e o pedido aparece em Minha conta.',
+      })
     } else if (paymentReturn === 'pendente' || paymentReturn === 'falhou') {
       // Pagamento não concluído: o carrinho continua com os itens para o
       // cliente tentar pagar de novo mais tarde — apenas avisamos.
@@ -121,7 +130,7 @@ export default function CheckoutPage() {
     }
     setSubmitting(true)
     try {
-      const checkout = await publicApi.checkout({
+      const payload = {
         items: items.map((item) => ({
           productId: item.productId,
           variantId: item.variantId,
@@ -133,11 +142,19 @@ export default function CheckoutPage() {
         couponCode: coupon?.code,
         useCashback,
         cashbackAmount: cashback,
-        paymentMethod: method,
         customerName: name,
         customerPhone: phone,
         notes,
-      })
+      }
+      // InfinitePay tem rota própria (cria o pedido e o link de pagamento na
+      // InfinitePay); Pix e Cartão seguem pelo checkout do Mercado Pago.
+      const checkout =
+        method === 'infinitepay'
+          ? await infinitePayService.checkout({
+              ...payload,
+              paymentMethod: 'infinitepay' as const,
+            })
+          : await publicApi.checkout({ ...payload, paymentMethod: method })
       setResult(checkout)
       // O pedido já foi criado: nada abaixo pode mascarar o sucesso. Se falhar
       // ao atualizar o cashback, apenas registramos.
@@ -297,6 +314,12 @@ export default function CheckoutPage() {
                 {[
                   { value: 'pix' as const, icon: QrCode, title: 'Pix', text: 'Rápido e prático' },
                   {
+                    value: 'infinitepay' as const,
+                    icon: Wallet,
+                    title: 'InfinitePay',
+                    text: 'Pix ou cartão pela InfinitePay',
+                  },
+                  {
                     value: 'card' as const,
                     icon: CreditCard,
                     title: 'Cartão',
@@ -334,7 +357,9 @@ export default function CheckoutPage() {
               <div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground">
                 <LockKeyhole className="h-4 w-4 text-emerald-600" />
                 {config.paymentConfigured
-                  ? 'Pagamento processado com segurança pelo Mercado Pago.'
+                  ? method === 'infinitepay'
+                    ? 'Pagamento processado com segurança pela InfinitePay (Pix ou cartão).'
+                    : 'Pagamento processado com segurança pelo Mercado Pago.'
                   : 'Simulação: nenhuma informação de cartão será solicitada ou cobrada.'}
               </div>
             </div>

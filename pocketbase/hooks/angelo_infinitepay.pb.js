@@ -21,6 +21,81 @@
 // via $os.getenv); se ausentes, usa os campos ocultos salvos no painel
 // (store_settings.infinitepay_api_key / infinitepay_handle).
 
+// Credenciais da InfinitePay (rota admin): valores sensíveis mascarados —
+// nenhuma credencial é devolvida completa ao frontend. A máscara e o payload
+// são montados inline em cada callback: o JSVM do PocketBase executa callbacks
+// em um pool separado, então funções de topo de arquivo não são visíveis lá.
+routerAdd(
+  'GET',
+  '/backend/v1/angelo/infinitepay/credentials',
+  (e) => {
+    if (!e.auth || e.auth.getString('role') !== 'admin') throw new ForbiddenError()
+    const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
+    if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
+    const settings = rows[0]
+    const envKey = String($os.getenv('INFINITEPAY_API_KEY') || '').trim()
+    const envHandle = String($os.getenv('INFINITEPAY_HANDLE') || '').trim()
+    const panelKey = String(settings.getString('infinitepay_api_key') || '').trim()
+    const panelHandle = String(settings.getString('infinitepay_handle') || '').trim()
+    const apiKey = envKey || panelKey
+    const handle = envHandle || panelHandle
+    const mask = (value) => {
+      if (!value) return ''
+      if (value.length <= 12) return '••••••••'
+      return value.slice(0, 8) + '••••••••' + value.slice(-4)
+    }
+    return e.json(200, {
+      configured: apiKey !== '',
+      maskedApiKey: mask(apiKey),
+      handle: handle,
+      source: envKey || envHandle ? 'env' : apiKey || handle ? 'painel' : 'nenhuma',
+    })
+  },
+  $apis.requireAuth(),
+)
+
+// Salva as credenciais da InfinitePay (API Key e InfiniteTag/handle). Ambos são
+// campos ocultos na collection, então só o servidor pode gravá-los — um update
+// pela API de records do front-end seria descartado silenciosamente. A API Key
+// salva volta sempre mascarada; quando o valor vem do env, o painel é apenas o
+// fallback e a rota GET indica isso em `source`.
+routerAdd(
+  'POST',
+  '/backend/v1/angelo/infinitepay/credentials',
+  (e) => {
+    if (!e.auth || e.auth.getString('role') !== 'admin') throw new ForbiddenError()
+    const body = e.requestInfo().body || {}
+    const apiKey = String(body.apiKey || '').trim()
+    const handle = String(body.handle || '').trim()
+    if (!apiKey && !handle) throw new BadRequestError('Nada para salvar')
+
+    const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
+    if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
+    const settings = rows[0]
+    if (apiKey) settings.set('infinitepay_api_key', apiKey)
+    if (handle) settings.set('infinitepay_handle', handle)
+    e.app.save(settings)
+
+    const envKey = String($os.getenv('INFINITEPAY_API_KEY') || '').trim()
+    const envHandle = String($os.getenv('INFINITEPAY_HANDLE') || '').trim()
+    const effectiveKey = envKey || String(settings.getString('infinitepay_api_key') || '').trim()
+    const effectiveHandle =
+      envHandle || String(settings.getString('infinitepay_handle') || '').trim()
+    const mask = (value) => {
+      if (!value) return ''
+      if (value.length <= 12) return '••••••••'
+      return value.slice(0, 8) + '••••••••' + value.slice(-4)
+    }
+    return e.json(200, {
+      configured: effectiveKey !== '',
+      maskedApiKey: mask(effectiveKey),
+      handle: effectiveHandle,
+      source: envKey || envHandle ? 'env' : 'painel',
+    })
+  },
+  $apis.requireAuth(),
+)
+
 routerAdd(
   'POST',
   '/backend/v1/angelo/infinitepay/checkout',
@@ -356,7 +431,6 @@ routerAdd(
     // A resposta traz o slug da fatura — necessário para o payment_check.
     order.set('payment_url', String(checkoutUrl))
     if (data.slug) order.set('infinitepay_slug', String(data.slug))
-    if (data.order_nsu) order.set('infinitepay_slug', String(data.order_nsu))
     e.app.save(order)
 
     return e.json(200, {
@@ -543,9 +617,6 @@ routerAdd(
     if (e.auth.getString('role') !== 'admin' && order.getString('customer') !== e.auth.id) {
       throw new ForbiddenError()
     }
-    if (e.auth.getString('role') !== 'admin' && order.getString('customer') !== e.auth.id) {
-      throw new ForbiddenError()
-    }
 
     const settingsRows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
     if (settingsRows.length === 0) throw new Error('Configurações da loja não encontradas')
@@ -661,7 +732,7 @@ routerAdd(
         try {
           const product = e.app.findRecordById('products', items[i].product_id)
           const rawVariants = product.getString('variants')
-          const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawItems) : []
+          const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []
           for (let j = 0; j < variants.length; j++) {
             if (String(variants[j].id) === String(items[i].variant_id))
               variants[j].stock = Math.max(
