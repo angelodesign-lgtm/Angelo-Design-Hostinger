@@ -11,6 +11,15 @@ export interface HeroSlide {
   updated: string
 }
 
+export interface ProductCategory {
+  id: string
+  name: string
+  active: boolean
+  sort: number
+  created: string
+  updated: string
+}
+
 export interface Address {
   street?: string
   number?: string

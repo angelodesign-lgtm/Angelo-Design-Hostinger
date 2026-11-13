@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
-import type { Product } from '@/lib/types'
-import { productsService } from '@/services/store'
+import type { Product, ProductCategory } from '@/lib/types'
+import { productCategoriesService, productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
 import { LoadingState } from '@/components/LoadingState'
 import { EmptyState } from '@/components/EmptyState'
@@ -23,6 +23,7 @@ export default function ShopPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState('featured')
+  const [dbCategories, setDbCategories] = useState<ProductCategory[]>([])
   const search = searchParams.get('busca') ?? ''
   const category = searchParams.get('categoria') ?? 'Todos'
 
@@ -31,11 +32,22 @@ export default function ShopPage() {
       .list()
       .then(setProducts)
       .finally(() => setLoading(false))
+    // Filtros: categorias ativas cadastradas no painel. Se não houver nenhuma
+    // (ou a consulta falhar), usa as categorias presentes nos produtos.
+    productCategoriesService
+      .listActive()
+      .then(setDbCategories)
+      .catch(() => setDbCategories([]))
   }, [])
 
   const categories = useMemo(
-    () => ['Todos', ...Array.from(new Set(products.map((product) => product.category)))],
-    [products],
+    () => [
+      'Todos',
+      ...(dbCategories.length > 0
+        ? dbCategories.map((item) => item.name)
+        : Array.from(new Set(products.map((product) => product.category)))),
+    ],
+    [products, dbCategories],
   )
   const filtered = useMemo(() => {
     const term = search.toLocaleLowerCase('pt-BR')

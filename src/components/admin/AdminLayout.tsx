@@ -15,6 +15,7 @@ import {
   ReceiptText,
   Settings,
   ShoppingBag,
+  Tags,
   UsersRound,
   X,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ const links = [
   { to: '/painel', end: true, label: 'Visão geral', icon: LayoutDashboard },
   { to: '/painel/pedidos', label: 'Pedidos', icon: ClipboardList },
   { to: '/painel/produtos', label: 'Produtos', icon: PackageSearch },
+  { to: '/painel/categorias', label: 'Categorias', icon: Tags },
   { to: '/painel/custos', label: 'Custo de produção', icon: Calculator },
   { to: '/painel/estoque', label: 'Estoque', icon: Boxes },
   { to: '/painel/financeiro', label: 'Financeiro', icon: CircleDollarSign },
@@ -41,6 +43,7 @@ const titles: Record<string, string> = {
   '/painel': 'Visão geral',
   '/painel/pedidos': 'Pedidos',
   '/painel/produtos': 'Produtos e serviços',
+  '/painel/categorias': 'Categorias de produtos',
   '/painel/custos': 'Custo de produção',
   '/painel/estoque': 'Controle de estoque',
   '/painel/financeiro': 'Financeiro',

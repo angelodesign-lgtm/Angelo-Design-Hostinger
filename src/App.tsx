@@ -21,6 +21,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage'
 import DashboardPage from '@/pages/admin/DashboardPage'
 import OrdersPage from '@/pages/admin/OrdersPage'
 import ProductsPage from '@/pages/admin/ProductsPage'
+import ProductCategoriesPage from '@/pages/admin/ProductCategoriesPage'
 import CostCalculatorPage from '@/pages/admin/CostCalculatorPage'
 import InventoryPage from '@/pages/admin/InventoryPage'
 import FinancePage from '@/pages/admin/FinancePage'
@@ -66,6 +67,7 @@ export default function App() {
                     <Route index element={<DashboardPage />} />
                     <Route path="pedidos" element={<OrdersPage />} />
                     <Route path="produtos" element={<ProductsPage />} />
+                    <Route path="categorias" element={<ProductCategoriesPage />} />
                     <Route path="custos" element={<CostCalculatorPage />} />
                     <Route path="estoque" element={<InventoryPage />} />
                     <Route path="financeiro" element={<FinancePage />} />

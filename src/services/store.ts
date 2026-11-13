@@ -13,6 +13,7 @@ import type {
   Order,
   Payable,
   Product,
+  ProductCategory,
   PublicStoreConfig,
   StoreSettings,
   UserProfile,
@@ -44,6 +45,23 @@ export const productsService = {
   update: (id: string, data: Partial<Product>) =>
     pb.collection('products').update<Product>(id, data),
   remove: (id: string) => pb.collection('products').delete(id),
+}
+
+export const productCategoriesService = {
+  // Categorias de produto cadastradas no painel. `listActive` é usado pela
+  // loja pública (filtros); o painel lista todas.
+  list: () =>
+    pb.collection('product_categories').getFullList<ProductCategory>({ sort: 'sort,name' }),
+  listActive: () =>
+    pb.collection('product_categories').getFullList<ProductCategory>({
+      sort: 'sort,name',
+      filter: pb.filter('active = {:active}', { active: true }),
+    }),
+  create: (data: Partial<ProductCategory>) =>
+    pb.collection('product_categories').create<ProductCategory>(data),
+  update: (id: string, data: Partial<ProductCategory>) =>
+    pb.collection('product_categories').update<ProductCategory>(id, data),
+  remove: (id: string) => pb.collection('product_categories').delete(id),
 }
 
 export const cartService = {

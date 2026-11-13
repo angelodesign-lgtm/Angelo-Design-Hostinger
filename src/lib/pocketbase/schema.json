@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T19:34:42.398Z",
+  "generatedAt": "2026-11-13T20:11:41.944Z",
   "collections": [
     {
       "name": "users",
@@ -960,6 +960,55 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_hero_slides_sort ON hero_slides (sort)"]
+    },
+    {
+      "name": "product_categories",
+      "type": "base",
+      "apiRules": {
+        "list": "active = true || @request.auth.role = 'admin'",
+        "view": "active = true || @request.auth.role = 'admin'",
+        "create": "@request.auth.role = 'admin'",
+        "update": "@request.auth.role = 'admin'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_product_categories_name ON product_categories (name)",
+        "CREATE INDEX idx_product_categories_sort ON product_categories (sort)"
+      ]
     }
   ]
 }

@@ -9,8 +9,14 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
-import type { Product, ProductPricingType, ProductUnitType, ProductVariant } from '@/lib/types'
-import { productsService } from '@/services/store'
+import type {
+  Product,
+  ProductCategory,
+  ProductPricingType,
+  ProductUnitType,
+  ProductVariant,
+} from '@/lib/types'
+import { productCategoriesService, productsService } from '@/services/store'
 import { errorMessage, money } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -52,14 +58,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
 
-const categories = [
-  'Cartões',
-  'Comunicação visual',
-  'Adesivos',
-  'Impressos',
-  'Papelaria',
-  'Personalizados',
-]
 const blankVariant = (): ProductVariant => ({
   id: `var-${Date.now()}`,
   size: '',
@@ -74,7 +72,7 @@ const blankProduct = (): Partial<Product> => ({
   slug: '',
   short_description: '',
   description: '',
-  category: 'Impressos',
+  category: '',
   image_url: 'https://img.usecurling.com/p/1200/900?q=printed-material&color=purple',
   base_price: 0,
   cost_price: 0,
@@ -98,6 +96,7 @@ export default function ProductsPage() {
   const [editing, setEditing] = useState<Partial<Product> | null>(null)
   const [deleting, setDeleting] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
+  const [categories, setCategories] = useState<ProductCategory[]>([])
 
   const load = () =>
     productsService
@@ -106,7 +105,22 @@ export default function ProductsPage() {
       .finally(() => setLoading(false))
   useEffect(() => {
     void load()
+    productCategoriesService
+      .list()
+      .then(setCategories)
+      .catch(() => setCategories([]))
   }, [])
+  // Opções do select de categoria: as categorias ativas cadastradas no painel.
+  // Sem nenhuma cadastrada, cai para as categorias já usadas pelos produtos; a
+  // categoria atual do produto sempre aparece, para não perdê-la ao editar.
+  const categoryOptions = useMemo(() => {
+    const names =
+      categories.length > 0
+        ? categories.filter((item) => item.active).map((item) => item.name)
+        : Array.from(new Set(products.map((product) => product.category).filter(Boolean)))
+    if (editing?.category && !names.includes(editing.category)) names.push(editing.category)
+    return names
+  }, [categories, products, editing?.category])
   const filtered = useMemo(
     () =>
       products.filter((product) =>
@@ -130,7 +144,12 @@ export default function ProductsPage() {
     )
 
   const save = async () => {
-    if (!editing?.name || !editing.short_description || !editing.variants?.length)
+    if (
+      !editing?.name ||
+      !editing.short_description ||
+      !editing.category ||
+      !editing.variants?.length
+    )
       return toast({ variant: 'destructive', title: 'Preencha os campos obrigatórios' })
     setSaving(true)
     const unitType: ProductUnitType = editing.unit_type === 'metro' ? 'metro' : 'unidade'
@@ -325,16 +344,16 @@ export default function ProductsPage() {
                 <div className="space-y-2">
                   <Label>Categoria *</Label>
                   <Select
-                    value={editing.category}
+                    value={editing.category || undefined}
                     onValueChange={(value) => updateField('category', value)}
                   >
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Escolha uma categoria" />
                     </SelectTrigger>
                     <SelectContent>
-                      {categories.map((category) => (
-                        <SelectItem key={category} value={category}>
-                          {category}
+                      {categoryOptions.map((name) => (
+                        <SelectItem key={name} value={name}>
+                          {name}
                         </SelectItem>
                       ))}
                     </SelectContent>
