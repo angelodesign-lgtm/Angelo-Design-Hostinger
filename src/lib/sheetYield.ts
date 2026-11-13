@@ -2,7 +2,16 @@
 
 export type LengthUnit = 'mm' | 'cm'
 export type Orientation = 'original' | 'rotacionada'
-export type SheetPresetId = 'a4' | 'a3' | 'a5' | 'a6' | 'carta' | 'oficio' | 'personalizado'
+export type SheetPresetId =
+  | 'a4'
+  | 'a3'
+  | 'a2'
+  | 'a1'
+  | 'a5'
+  | 'a6'
+  | 'carta'
+  | 'oficio'
+  | 'personalizado'
 
 export interface SheetPreset {
   id: SheetPresetId
@@ -14,6 +23,8 @@ export interface SheetPreset {
 export const SHEET_PRESETS: SheetPreset[] = [
   { id: 'a4', label: 'A4 – 210 × 297 mm', width: 210, height: 297 },
   { id: 'a3', label: 'A3 – 297 × 420 mm', width: 297, height: 420 },
+  { id: 'a2', label: 'A2 – 420 × 594 mm', width: 420, height: 594 },
+  { id: 'a1', label: 'A1 – 594 × 841 mm', width: 594, height: 841 },
   { id: 'a5', label: 'A5 – 148 × 210 mm', width: 148, height: 210 },
   { id: 'a6', label: 'A6 – 105 × 148 mm', width: 105, height: 148 },
   { id: 'carta', label: 'Carta – 216 × 279 mm', width: 216, height: 279 },
