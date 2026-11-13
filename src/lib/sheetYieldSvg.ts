@@ -93,13 +93,22 @@ export function buildYieldSvg(input: YieldInput, opt: YieldOption, maxPieces = 4
     )
   }
 
+  // Bloco de peças (colunas/linhas + espaçamentos) centralizado na área útil da folha:
+  // a sobra fica igual nos dois lados. Apenas visual; o cálculo não depende disto.
+  const blockW = opt.cols > 0 ? opt.cols * opt.pieceW + (opt.cols - 1) * gap : 0
+  const blockH = opt.rows > 0 ? opt.rows * opt.pieceH + (opt.rows - 1) * gap : 0
+  const usableW = sheetW - 2 * margin
+  const usableH = sheetH - 2 * margin
+  const originX = PAD + margin + Math.max(0, (usableW - blockW) / 2)
+  const originY = PAD + margin + Math.max(0, (usableH - blockH) / 2)
+
   // Peças (azul), respeitando espaçamento entre elas
   const renderRows =
     opt.cols > 0 ? Math.min(opt.rows, Math.max(1, Math.floor(maxPieces / opt.cols))) : 0
   for (let row = 0; row < renderRows; row++) {
     for (let col = 0; col < opt.cols; col++) {
-      const x = PAD + margin + col * (opt.pieceW + gap)
-      const y = PAD + margin + row * (opt.pieceH + gap)
+      const x = originX + col * (opt.pieceW + gap)
+      const y = originY + row * (opt.pieceH + gap)
       parts.push(rect(x, y, opt.pieceW, opt.pieceH, COLOR_PIECE, '#ffffff', 0.25))
       parts.push(logoMockup(x, y, opt.pieceW, opt.pieceH))
     }
@@ -110,8 +119,8 @@ export function buildYieldSvg(input: YieldInput, opt: YieldOption, maxPieces = 4
     const size = Math.min(6.5, opt.pieceH / 3, opt.pieceW / 9)
     parts.push(
       text(
-        PAD + margin + opt.pieceW / 2,
-        PAD + margin + opt.pieceH * 0.92 + size * 0.35,
+        originX + opt.pieceW / 2,
+        originY + opt.pieceH * 0.92 + size * 0.35,
         size,
         `${formatDimension(opt.pieceW)} × ${formatDimension(opt.pieceH)} mm`,
         '#ffffff',
