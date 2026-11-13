@@ -2,6 +2,7 @@
 
 export type LengthUnit = 'mm' | 'cm'
 export type Orientation = 'original' | 'rotacionada'
+export type SheetOrientation = 'retrato' | 'paisagem'
 export type SheetPresetId =
   | 'a4'
   | 'a3'
@@ -20,16 +21,22 @@ export interface SheetPreset {
   height: number
 }
 
+/** Ordem definida pelo usuário: Personalizado, Ofício, Carta, A6, A5, A4, A3, A2, A1. */
 export const SHEET_PRESETS: SheetPreset[] = [
+  { id: 'personalizado', label: 'Personalizado', width: 0, height: 0 },
+  { id: 'oficio', label: 'Ofício – 216 × 330 mm', width: 216, height: 330 },
+  { id: 'carta', label: 'Carta – 216 × 279 mm', width: 216, height: 279 },
+  { id: 'a6', label: 'A6 – 105 × 148 mm', width: 105, height: 148 },
+  { id: 'a5', label: 'A5 – 148 × 210 mm', width: 148, height: 210 },
   { id: 'a4', label: 'A4 – 210 × 297 mm', width: 210, height: 297 },
   { id: 'a3', label: 'A3 – 297 × 420 mm', width: 297, height: 420 },
   { id: 'a2', label: 'A2 – 420 × 594 mm', width: 420, height: 594 },
   { id: 'a1', label: 'A1 – 594 × 841 mm', width: 594, height: 841 },
-  { id: 'a5', label: 'A5 – 148 × 210 mm', width: 148, height: 210 },
-  { id: 'a6', label: 'A6 – 105 × 148 mm', width: 105, height: 148 },
-  { id: 'carta', label: 'Carta – 216 × 279 mm', width: 216, height: 279 },
-  { id: 'oficio', label: 'Ofício – 216 × 330 mm', width: 216, height: 330 },
-  { id: 'personalizado', label: 'Personalizado', width: 0, height: 0 },
+]
+
+export const SHEET_ORIENTATION_OPTIONS: { value: SheetOrientation; label: string }[] = [
+  { value: 'retrato', label: 'Retrato' },
+  { value: 'paisagem', label: 'Paisagem' },
 ]
 
 export interface YieldInput {
@@ -154,9 +161,24 @@ export const ORIENTATION_LABEL: Record<Orientation, string> = {
   rotacionada: 'Rotacionada',
 }
 
+/**
+ * Dimensões efetivas da folha: em Paisagem troca largura/altura.
+ * Em Personalizado o usuário digita as medidas — a orientação é ignorada.
+ */
+export function effectiveSheetDims(
+  width: number,
+  height: number,
+  presetId: SheetPresetId,
+  orientation: SheetOrientation,
+): { sheetW: number; sheetH: number } {
+  const swap = orientation === 'paisagem' && presetId !== 'personalizado'
+  return swap ? { sheetW: height, sheetH: width } : { sheetW: width, sheetH: height }
+}
+
 /** Estado inicial dos campos da calculadora (usado também pelo botão Limpar). */
 export const INITIAL_SHEET_FORM = {
   sheetPreset: 'a4' as SheetPresetId,
+  sheetOrientation: 'retrato' as SheetOrientation,
   sheetW: '210',
   sheetH: '297',
   pieceUnit: 'mm' as LengthUnit,
