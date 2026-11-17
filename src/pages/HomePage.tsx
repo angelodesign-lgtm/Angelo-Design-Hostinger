@@ -81,10 +81,6 @@ export default function HomePage() {
         )}
         <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[.16em] text-white/90 backdrop-blur">
-              <Sparkles className="h-4 w-4 text-[#ff8a3d]" />
-              Impressão que dá vida às suas ideias
-            </span>
             <h1 className="mt-7 max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl">
               Sua marca merece <span className="text-gradient-bright">ser vista.</span>
             </h1>
