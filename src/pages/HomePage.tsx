@@ -80,8 +80,8 @@ export default function HomePage() {
           </>
         )}
         <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24">
-          <div>
-            <h1 className="mt-7 max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl">
+          <div className="pt-[0px] mt-[0px]">
+            <h1 className="mt-7 max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl pt-[0px]">
               Sua marca merece <span className="text-gradient-bright">ser vista.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/68">
@@ -95,7 +95,8 @@ export default function HomePage() {
                 className="h-13 rounded-full bg-white px-7 font-bold text-primary hover:bg-white/90"
               >
                 <Link to="/loja">
-                  Explorar produtos <ArrowRight className="ml-2 h-4 w-4" />
+                  Loja Online
+                  <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
               <Button
