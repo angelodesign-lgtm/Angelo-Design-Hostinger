@@ -383,6 +383,45 @@ export default function SettingsPage() {
                   onChange={(event) => patchSettings({ whatsapp: event.target.value })}
                 />
               </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label>Endereço</Label>
+                <Input
+                  value={settings.company_address ?? ''}
+                  onChange={(event) => patchSettings({ company_address: event.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Site</Label>
+                <Input
+                  placeholder="www.seusite.com.br"
+                  value={settings.company_site ?? ''}
+                  onChange={(event) => patchSettings({ company_site: event.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>E-mail</Label>
+                <Input
+                  type="email"
+                  value={settings.company_email ?? ''}
+                  onChange={(event) => patchSettings({ company_email: event.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>CNPJ</Label>
+                <Input
+                  placeholder="00.000.000/0000-00"
+                  value={settings.company_cnpj ?? ''}
+                  onChange={(event) => patchSettings({ company_cnpj: event.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Instagram</Label>
+                <Input
+                  placeholder="@seuperfil"
+                  value={settings.company_instagram ?? ''}
+                  onChange={(event) => patchSettings({ company_instagram: event.target.value })}
+                />
+              </div>
             </div>
           </section>
           <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">

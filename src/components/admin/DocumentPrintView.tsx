@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { Copy } from 'lucide-react'
 import { buildPixPayload, normalizePixKey } from '@/lib/pixPayload'
 import { money } from '@/lib/format'
-import { paymentMethodsService } from '@/services/store'
+import { paymentMethodsService, settingsService } from '@/services/store'
 import { getSiteLogo } from '@/services/siteLogo'
 import { Logo } from '@/components/Logo'
 
@@ -15,6 +15,14 @@ import { Logo } from '@/components/Logo'
  * A logo do site também aparece como marca d'água ao fundo (classe .doc-watermark,
  * centralizada e com opacidade baixa); sem logo cadastrada o documento sai limpo.
  */
+
+interface CompanyInfo {
+  address: string
+  site: string
+  email: string
+  cnpj: string
+  instagram: string
+}
 
 export interface DocPayloadData {
   docType: 'ordem_servico' | 'recibo' | 'orcamento'
@@ -79,6 +87,39 @@ export function formatPixKey(raw: string): string {
 
 export function DocumentPrintView({ data }: { data: DocPayloadData }) {
   const [pix, setPix] = useState<{ key: string; receiverName: string; city: string } | null>(null)
+  // Dados da empresa (Configurações → Dados da empresa) para o cabeçalho.
+  const [company, setCompany] = useState<CompanyInfo | null>(null)
+  useEffect(() => {
+    let active = true
+    settingsService
+      .get()
+      .then((settings) => {
+        if (active && settings)
+          setCompany({
+            address: settings.company_address ?? '',
+            site: settings.company_site ?? '',
+            email: settings.company_email ?? '',
+            cnpj: settings.company_cnpj ?? '',
+            instagram: settings.company_instagram ?? '',
+          })
+      })
+      .catch(() => {
+        if (active) setCompany(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+  // Só as linhas preenchidas entram no cabeçalho (sem placeholders vazios).
+  const companyLines = company
+    ? [
+        company.address && { label: 'Endereço', value: company.address },
+        company.site && { label: 'Site', value: company.site },
+        company.email && { label: 'E-mail', value: company.email },
+        company.cnpj && { label: 'CNPJ', value: company.cnpj },
+        company.instagram && { label: 'Instagram', value: company.instagram },
+      ].filter((line): line is { label: string; value: string } => Boolean(line))
+    : []
 
   // Marca d'água: reutiliza a logo resolvida pelo siteLogo (com cache de
   // sessão). Se não houver logo salva ou a imagem falhar ao carregar, o
@@ -169,7 +210,19 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
       <div className="relative z-10">
         {/* Cabeçalho: logo + identificação do documento */}
         <div className="flex items-start justify-between gap-4 border-b-2 border-neutral-900 pb-4">
-          <Logo className="pointer-events-auto" />
+          <div className="space-y-1.5">
+            <Logo className="pointer-events-auto" />
+            {companyLines.length > 0 ? (
+              <div className="space-y-0.5 text-[11px] text-neutral-600">
+                {companyLines.map((line) => (
+                  <p key={line.label} className="break-all">
+                    <span className="font-semibold text-neutral-800">{line.label}:</span>{' '}
+                    {line.value}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <div className="text-right">
             <p className="font-display text-lg font-bold uppercase tracking-wide">
               {DOC_LABEL[data.docType]}

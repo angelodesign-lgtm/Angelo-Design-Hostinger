@@ -238,6 +238,11 @@ export interface StoreSettings {
   site_logo?: string
   company_name: string
   whatsapp: string
+  company_address?: string
+  company_site?: string
+  company_email?: string
+  company_cnpj?: string
+  company_instagram?: string
   cashback_percent: number
   cashback_max_use_percent: number
   minimum_order: number

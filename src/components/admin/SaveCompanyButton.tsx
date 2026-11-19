@@ -27,6 +27,11 @@ export function SaveCompanyButton({
       const updated = await settingsService.update(settings.id, {
         company_name: settings.company_name,
         whatsapp: settings.whatsapp,
+        company_address: settings.company_address ?? '',
+        company_site: settings.company_site ?? '',
+        company_email: settings.company_email ?? '',
+        company_cnpj: settings.company_cnpj ?? '',
+        company_instagram: settings.company_instagram ?? '',
         cashback_percent: settings.cashback_percent,
         cashback_max_use_percent: settings.cashback_max_use_percent,
         minimum_order: settings.minimum_order,

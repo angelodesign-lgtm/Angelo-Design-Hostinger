@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T17:32:12.987Z",
+  "generatedAt": "2026-11-19T17:41:45.430Z",
   "collections": [
     {
       "name": "users",
@@ -955,6 +955,36 @@
         {
           "name": "site_logo",
           "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_site",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_cnpj",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_instagram",
+          "type": "text",
           "required": false,
           "system": false
         }
