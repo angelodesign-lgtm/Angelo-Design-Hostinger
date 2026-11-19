@@ -197,12 +197,17 @@ routerAdd('GET', '/backend/v1/angelo/config', (e) => {
   const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
   if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
   const settings = rows[0]
+  const logoFile = settings.getString('site_logo')
   return e.json(200, {
     cashbackPercent: settings.getFloat('cashback_percent'),
     cashbackMaxUsePercent: settings.getFloat('cashback_max_use_percent'),
     minimumOrder: settings.getFloat('minimum_order'),
     paymentConfigured: settings.getString('mercadopago_access_token') !== '',
     whatsapp: settings.getString('whatsapp'),
+    siteLogo:
+      logoFile === ''
+        ? ''
+        : '/api/files/' + settings.collectionId + '/' + settings.getId() + '/' + logoFile,
   })
 })
 

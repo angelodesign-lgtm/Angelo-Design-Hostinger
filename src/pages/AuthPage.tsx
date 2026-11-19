@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,7 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [loginData, setLoginData] = useState({ email: '', password: '' })
+  const [staySignedIn, setStaySignedIn] = useState(true)
   const [forgotOpen, setForgotOpen] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotLoading, setForgotLoading] = useState(false)
@@ -57,7 +59,7 @@ export default function AuthPage() {
     event.preventDefault()
     setLoading(true)
     try {
-      const user = await login(loginData.email, loginData.password)
+      const user = await login(loginData.email, loginData.password, staySignedIn)
       toast({
         title: `Olá, ${user.name || 'bem-vindo'}!`,
         description: 'Você entrou na sua conta.',
@@ -273,6 +275,14 @@ export default function AuthPage() {
                       </button>
                     </div>
                   </div>
+                  <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm text-foreground/80">
+                    <Checkbox
+                      checked={staySignedIn}
+                      onCheckedChange={(checked) => setStaySignedIn(checked === true)}
+                      aria-label="Permanecer conectado neste dispositivo"
+                    />
+                    Permanecer conectado neste dispositivo
+                  </label>
                   <Button className="h-12 w-full rounded-full font-bold" disabled={loading}>
                     {loading ? 'Entrando...' : 'Entrar na conta'}
                   </Button>

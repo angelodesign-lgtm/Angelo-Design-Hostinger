@@ -1,7 +1,20 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, KeyRound, LockKeyhole, Mail } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ImageIcon,
+  KeyRound,
+  Loader2,
+  LockKeyhole,
+  Mail,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import type { InfinitePayCredentials, MpCredentials, StoreSettings } from '@/lib/types'
 import { credentialsService, infinitePayService, settingsService } from '@/services/store'
+import { setSiteLogoCache, storeSettingsFileUrl } from '@/services/siteLogo'
 import { errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -44,6 +57,93 @@ export default function SettingsPage() {
   const [showCurrentAdminPw, setShowCurrentAdminPw] = useState(false)
   const [showNewAdminPw, setShowNewAdminPw] = useState(false)
   const [savingAdminPw, setSavingAdminPw] = useState(false)
+
+  // Logomarca do site: arquivo selecionado (ainda não salvo), estado de salvamento
+  // e preview. Ao salvar, envia via settingsService.uploadLogo; ao remover, limpa.
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState<string>('')
+  const [savingLogo, setSavingLogo] = useState(false)
+  const logoInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const store = await settingsService.get()
+        setSettings(store)
+        setLogoPreview(settingsService.getLogoUrl(store))
+      } catch (error) {
+        toast({
+          variant: 'destructive',
+          title: 'Erro ao carregar',
+          description: errorMessage(error),
+        })
+      }
+    }
+    void load()
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+    },
+    [logoPreview],
+  )
+
+  const handleLogoSelect = (file: File | null) => {
+    if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+    setLogoFile(file)
+    setLogoPreview(
+      file ? URL.createObjectURL(file) : settings ? settingsService.getLogoUrl(settings) : '',
+    )
+  }
+
+  const handleLogoSave = async () => {
+    if (!settings || !logoFile) return
+    setSavingLogo(true)
+    try {
+      const updated = await settingsService.uploadLogo(settings.id, logoFile)
+      setSettings(updated)
+      setSiteLogoCache(
+        storeSettingsFileUrl(updated.collectionId ?? '', updated.id, updated.site_logo ?? ''),
+      )
+      setLogoFile(null)
+      if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+      setLogoPreview(settingsService.getLogoUrl(updated))
+      toast({
+        title: 'Logomarca salva!',
+        description: 'A nova logo já aparece no site e no login.',
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao salvar a logomarca',
+        description: errorMessage(error),
+      })
+    } finally {
+      setSavingLogo(false)
+    }
+  }
+
+  const handleLogoRemove = async () => {
+    if (!settings) return
+    setSavingLogo(true)
+    try {
+      const updated = await settingsService.removeLogo(settings.id)
+      setSettings(updated)
+      setLogoFile(null)
+      if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+      setLogoPreview('')
+      toast({ title: 'Logomarca removida', description: 'O site volta a usar a logo padrão.' })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao remover a logomarca',
+        description: errorMessage(error),
+      })
+    } finally {
+      setSavingLogo(false)
+    }
+  }
 
   useEffect(() => {
     Promise.all([settingsService.get(), credentialsService.get(), infinitePayService.get()])
@@ -201,6 +301,70 @@ export default function SettingsPage() {
       />
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
         <div className="space-y-6">
+          <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">
+            <h2 className="font-display text-lg font-bold">Logomarca do site</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Aparece no topo do site e na tela de login. PNG, JPG ou SVG de até 5 MB.
+            </p>
+            <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="grid h-20 w-40 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/30">
+                {logoPreview ? (
+                  <img
+                    src={logoPreview}
+                    alt="Logomarca do site"
+                    className="max-h-16 max-w-full object-contain"
+                  />
+                ) : (
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
+                    <ImageIcon className="h-5 w-5" />
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleLogoSelect(e.target.files?.[0] ?? null)
+                    e.target.value = ''
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => logoInputRef.current?.click()}
+                  disabled={savingLogo}
+                >
+                  <Upload className="mr-2 h-4 w-4" />
+                  {logoPreview ? 'Trocar imagem' : 'Enviar imagem'}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void handleLogoSave()}
+                  disabled={savingLogo || !logoFile}
+                >
+                  {savingLogo ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                  )}
+                  Salvar logomarca
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => void handleLogoRemove()}
+                  disabled={savingLogo || (!settings?.site_logo && !logoPreview)}
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Remover
+                </Button>
+              </div>
+            </div>
+          </section>
           <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">
             <h2 className="font-display text-lg font-bold">Dados da empresa</h2>
             <p className="mt-1 text-sm text-muted-foreground">

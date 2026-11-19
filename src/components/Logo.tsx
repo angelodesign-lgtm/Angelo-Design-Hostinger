@@ -1,24 +1,60 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import logoUrl from '@/assets/logo-oficial-angelo-design-2025-26094.png'
+import { getSiteLogo, setSiteLogoCache } from '@/services/siteLogo'
 
-export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
-  return (
-    <Link
-      to="/"
-      className={cn('inline-flex shrink-0 items-center', className)}
-      aria-label="Angelo Design — página inicial"
-    >
+interface LogoProps {
+  className?: string
+}
+
+// Assina o evento global disparado quando a logo é salva/removida no painel,
+// para que todas as telas abertas atualizem juntas.
+function useSiteLogoUrl() {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    let alive = true
+    getSiteLogo().then((state) => {
+      if (alive) setUrl(state.url)
+    })
+    const onChange = () => {
+      getSiteLogo().then((state) => {
+        if (alive) setUrl(state.url)
+      })
+    }
+    window.addEventListener('angelo:site-logo-changed', onChange)
+    return () => {
+      alive = false
+      window.removeEventListener('angelo:site-logo-changed', onChange)
+    }
+  }, [])
+  return url
+}
+
+/** Logo do site: usa a logomarca salva no painel quando existir; enquanto
+ * carrega (ou se não houver) mantém a logo embutida como fallback. */
+export function Logo({ className }: LogoProps) {
+  const customUrl = useSiteLogoUrl()
+
+  if (customUrl) {
+    return (
       <img
-        src={logoUrl}
-        alt="Angelo Design — Serviços Gráficos e Personalizados"
-        width={1440}
-        height={640}
-        className={cn(
-          'max-w-full object-contain',
-          compact ? 'h-10 w-auto sm:h-12' : 'h-14 w-auto sm:h-16',
-        )}
+        src={customUrl}
+        alt="Angelo Design"
+        className={cn('h-9 w-auto object-contain', className)}
+        onError={() => setSiteLogoCache('')}
       />
-    </Link>
+    )
+  }
+
+  return (
+    <span className={cn('flex items-center gap-2', className)}>
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary font-display text-lg font-black text-white shadow-sm">
+        A
+      </span>
+      <span className="font-display text-lg font-black tracking-tight text-foreground">
+        Angelo<span className="text-primary">Design</span>
+      </span>
+    </span>
   )
 }
+
+export default Logo

@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+import { setSiteLogoCache, storeSettingsFileUrl } from '@/services/siteLogo'
 import type {
   CartRecord,
   CheckoutResult,
@@ -182,6 +183,33 @@ export const settingsService = {
   },
   update: (id: string, data: Partial<StoreSettings>) =>
     pb.collection('store_settings').update<StoreSettings>(id, data),
+  // Logomarca do site: upload (FormData com o file) e remoção (campo vazio).
+  // A URL pública fica em settingsService.getLogoUrl().
+  uploadLogo: (id: string, file: File) => {
+    const form = new FormData()
+    form.append('site_logo', file)
+    return pb
+      .collection('store_settings')
+      .update<StoreSettings>(id, form)
+      .then((updated) => {
+        setSiteLogoCache(
+          storeSettingsFileUrl(updated.collectionId ?? '', updated.id, updated.site_logo),
+        )
+        return updated
+      })
+  },
+  removeLogo: async (id: string) => {
+    const form = new FormData()
+    form.append('site_logo', '')
+    const updated = await pb.collection('store_settings').update<StoreSettings>(id, form)
+    setSiteLogoCache('')
+    return updated
+  },
+  // URL pública da logo salva (padrão PocketBase files). Sem logo, ''.
+  getLogoUrl: (settings: StoreSettings | null) =>
+    settings && settings.site_logo
+      ? storeSettingsFileUrl(settings.collectionId ?? '', settings.id, settings.site_logo)
+      : '',
 }
 
 export const credentialsService = {

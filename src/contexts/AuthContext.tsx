@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import pb from '@/lib/pocketbase/client'
+import { applyLoginPersistence } from '@/lib/authStorage'
 import type { Address, UserProfile } from '@/lib/types'
 
 interface RegisterInput {
@@ -23,7 +24,7 @@ interface AuthContextValue {
   isAuthenticated: boolean
   isAdmin: boolean
   loading: boolean
-  login: (email: string, password: string) => Promise<UserProfile>
+  login: (email: string, password: string, staySignedIn?: boolean) => Promise<UserProfile>
   register: (data: RegisterInput) => Promise<UserProfile>
   logout: () => void
   updateProfile: (data: {
@@ -79,7 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe
   }, [refreshUser])
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, staySignedIn = true) => {
+    // Define ANTES do authWithPassword: o login grava no storage escolhido.
+    applyLoginPersistence(pb, staySignedIn)
     const auth = await pb.collection('users').authWithPassword(email.trim().toLowerCase(), password)
     const profile = auth.record as unknown as UserProfile
     setUser(profile)
@@ -104,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     pb.authStore.clear()
+    // Próximo login volta ao padrão: permanecer conectado.
+    applyLoginPersistence(pb, true)
     setUser(null)
   }, [])
 

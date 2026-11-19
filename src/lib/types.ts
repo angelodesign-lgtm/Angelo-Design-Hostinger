@@ -234,6 +234,8 @@ export interface CostCalculation {
 
 export interface StoreSettings {
   id: string
+  collectionId?: string
+  site_logo?: string
   company_name: string
   whatsapp: string
   cashback_percent: number
