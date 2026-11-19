@@ -14,9 +14,15 @@ import { useToast } from '@/hooks/use-toast'
 export function SaveCompanyButton({
   settings,
   onSaved,
+  label = 'Salvar configurações',
+  toastTitle = 'Configurações salvas',
+  toastDescription = 'As novas regras já estão valendo na loja.',
 }: {
   settings: StoreSettings
   onSaved: (updated: StoreSettings) => void
+  label?: string
+  toastTitle?: string
+  toastDescription?: string
 }) {
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
@@ -38,8 +44,8 @@ export function SaveCompanyButton({
       })
       onSaved(updated)
       toast({
-        title: 'Configurações salvas',
-        description: 'As novas regras já estão valendo na loja.',
+        title: toastTitle,
+        description: toastDescription,
       })
     } catch (error) {
       toast({ variant: 'destructive', title: 'Erro ao salvar', description: errorMessage(error) })
@@ -51,7 +57,7 @@ export function SaveCompanyButton({
   return (
     <Button type="button" onClick={save} disabled={saving}>
       <Save className="mr-2 h-4 w-4" />
-      {saving ? 'Salvando...' : 'Salvar configurações'}
+      {saving ? 'Salvando...' : label}
     </Button>
   )
 }

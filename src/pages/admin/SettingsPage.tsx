@@ -423,6 +423,16 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
+            {/* Botão de salvar dentro do próprio bloco "Dados da empresa" */}
+            <div className="mt-5">
+              <SaveCompanyButton
+                settings={settings}
+                onSaved={(updated) => setSettings(updated)}
+                label="Salvar dados da empresa"
+                toastTitle="Dados salvos"
+                toastDescription="Os dados da empresa foram atualizados com sucesso."
+              />
+            </div>
           </section>
           <section className="rounded-2xl border border-border/70 bg-white p-6 shadow-sm">
             <h2 className="font-display text-lg font-bold">Cashback e pedido mínimo</h2>
@@ -465,11 +475,8 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
-            {/* Os campos de empresa/cashback desta seção são salvos pelo botão
-                geral abaixo; os meios de pagamento ficam em cards separados. */}
-            <div className="mt-5">
-              <SaveCompanyButton settings={settings} onSaved={(updated) => setSettings(updated)} />
-            </div>
+            {/* Os campos desta seção também são gravados pelo botão dentro de
+                "Dados da empresa"; os meios de pagamento ficam em cards separados. */}
           </section>
           {/* Meios de pagamento: um card por meio (Pix, Mercado Pago, InfinitePay) */}
           <PaymentMethodCards
