@@ -139,6 +139,22 @@
 }
 
 @layer utilities {
+  /* Impressão de documentos (painel > Documentos): na folha sai apenas o
+     documento — header do painel, dialog e o resto da página ficam ocultos. */
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    #documento-imprimivel,
+    #documento-imprimivel * {
+      visibility: visible;
+    }
+    #documento-imprimivel {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+    }
+  }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }

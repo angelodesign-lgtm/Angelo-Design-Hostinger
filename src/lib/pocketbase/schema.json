@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-13T23:58:17.795Z",
+  "generatedAt": "2026-11-19T13:46:33.245Z",
   "collections": [
     {
       "name": "users",
@@ -105,20 +105,6 @@
           "system": false
         },
         {
-          "name": "category",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": [
-            "Cartões",
-            "Comunicação visual",
-            "Adesivos",
-            "Impressos",
-            "Papelaria",
-            "Personalizados"
-          ]
-        },
-        {
           "name": "image_url",
           "type": "url",
           "required": true,
@@ -211,13 +197,19 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_products_slug ON products (slug)",
-        "CREATE INDEX idx_products_category ON products (category)",
         "CREATE INDEX idx_products_featured ON products (featured)",
-        "CREATE INDEX idx_products_created ON products (created)"
+        "CREATE INDEX idx_products_created ON products (created)",
+        "CREATE INDEX `idx_products_category` ON `products` (category)"
       ]
     },
     {
@@ -1068,6 +1060,95 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_product_categories_name ON product_categories (name)",
         "CREATE INDEX idx_product_categories_sort ON product_categories (sort)"
+      ]
+    },
+    {
+      "name": "documents",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = \"admin\"",
+        "view": "@request.auth.role = \"admin\"",
+        "create": "@request.auth.role = \"admin\"",
+        "update": "@request.auth.role = \"admin\"",
+        "delete": "@request.auth.role = \"admin\""
+      },
+      "fields": [
+        {
+          "name": "doc_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ordem_servico", "recibo", "orcamento"]
+        },
+        {
+          "name": "doc_number",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "customer_name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "customer_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "customer_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "customer_address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "items",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "subtotal",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "discount_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX `idx_documents_type_number` ON `documents` (doc_type, doc_number)"
       ]
     }
   ]

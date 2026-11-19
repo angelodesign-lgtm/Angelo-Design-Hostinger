@@ -756,9 +756,14 @@ routerAdd('GET', '/backend/v1/angelo/share/{identifier}', (e) => {
     product.getString('short_description') ||
     'Personalize e faça seu pedido online na Angelo Design.'
   const description = rawDesc.replace(/"/g, '&quot;')
-  const imageUrl =
-    product.getString('image_url') ||
-    'https://img.usecurling.com/p/1200/900?q=graphic-printing&color=purple'
+  // WhatsApp exige og:image com URL absoluta pública: se o produto foi salvo
+  // com imagem relativa (ex. /img/foo.png), prefixa com o SITE_URL da loja.
+  let imageUrl = product.getString('image_url')
+  if (!imageUrl) {
+    imageUrl = 'https://img.usecurling.com/p/1200/900?q=graphic-printing&color=purple'
+  } else if (imageUrl.indexOf('http://') !== 0 && imageUrl.indexOf('https://') !== 0) {
+    imageUrl = (siteUrl || '') + imageUrl
+  }
   const targetRedirect = siteUrl
     ? siteUrl + '/produto/' + (product.getString('slug') || product.id)
     : '/produto/' + (product.getString('slug') || product.id)
@@ -879,9 +884,14 @@ routerAdd('GET', '/produto/{identifier}', (e) => {
     product.getString('short_description') ||
     'Personalize e faça seu pedido online na Angelo Design.'
   const description = rawDesc.replace(/"/g, '&quot;')
-  const imageUrl =
-    product.getString('image_url') ||
-    'https://img.usecurling.com/p/1200/900?q=graphic-printing&color=purple'
+  // WhatsApp exige og:image com URL absoluta pública: se o produto foi salvo
+  // com imagem relativa (ex. /img/foo.png), prefixa com o SITE_URL da loja.
+  let imageUrl = product.getString('image_url')
+  if (!imageUrl) {
+    imageUrl = 'https://img.usecurling.com/p/1200/900?q=graphic-printing&color=purple'
+  } else if (imageUrl.indexOf('http://') !== 0 && imageUrl.indexOf('https://') !== 0) {
+    imageUrl = (siteUrl || '') + imageUrl
+  }
   const targetRedirect = siteUrl
     ? siteUrl + '/produto/' + (product.getString('slug') || product.id)
     : '/produto/' + (product.getString('slug') || product.id)
