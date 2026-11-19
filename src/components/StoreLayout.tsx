@@ -45,7 +45,7 @@ export function StoreLayout() {
             <SheetContent side="left" className="w-[310px] p-0">
               <SheetHeader className="border-b p-5 text-left">
                 <SheetTitle>
-                  <Logo compact />
+                  <Logo compact to="/" />
                 </SheetTitle>
               </SheetHeader>
               <nav className="flex flex-col gap-1 p-4">
@@ -78,7 +78,7 @@ export function StoreLayout() {
             </SheetContent>
           </Sheet>
 
-          <Logo compact className="mr-1" />
+          <Logo compact className="mr-1" to="/" />
           <nav className="hidden items-center gap-1 lg:flex">
             {nav.map((item) => (
               <NavLink
@@ -161,7 +161,7 @@ export function StoreLayout() {
         <div className="container-page grid gap-10 py-14 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <div className="inline-flex rounded-2xl bg-white p-2">
-              <Logo compact />
+              <Logo compact to="/" />
             </div>
             <p className="mt-5 max-w-md text-sm leading-relaxed text-white/65">
               Impressos, comunicação visual e soluções criativas para sua marca ganhar destaque.

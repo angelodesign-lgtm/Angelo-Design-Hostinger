@@ -103,9 +103,7 @@ export default function SettingsPage() {
     try {
       const updated = await settingsService.uploadLogo(settings.id, logoFile)
       setSettings(updated)
-      setSiteLogoCache(
-        storeSettingsFileUrl(updated.collectionId ?? '', updated.id, updated.site_logo ?? ''),
-      )
+      setSiteLogoCache(storeSettingsFileUrl('', updated.id, updated.site_logo ?? ''))
       setLogoFile(null)
       if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
       setLogoPreview(settingsService.getLogoUrl(updated))

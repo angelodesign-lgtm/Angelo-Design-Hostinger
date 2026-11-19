@@ -46,7 +46,15 @@ export function setSiteLogoCache(url: string) {
   window.dispatchEvent(new CustomEvent('angelo:site-logo-changed'))
 }
 
-/** URL completa de um arquivo da coleção store_settings (padrão PocketBase). */
+/** Invalida o cache (nova sessão de página pega o valor fresco do servidor). */
+export function invalidateSiteLogoCache() {
+  cached = null
+}
+
+/** URL completa de um arquivo da coleção store_settings (padrão PocketBase).
+ * A PocketBase aceita o id OU o nome da coleção na URL do arquivo — quando o
+ * SDK não devolve collectionId (chega undefined), usamos o nome. */
 export function storeSettingsFileUrl(collectionId: string, recordId: string, filename: string) {
-  return pb.buildURL('/api/files/' + collectionId + '/' + recordId + '/' + filename)
+  const collection = collectionId || 'store_settings'
+  return pb.buildURL('/api/files/' + collection + '/' + recordId + '/' + filename)
 }

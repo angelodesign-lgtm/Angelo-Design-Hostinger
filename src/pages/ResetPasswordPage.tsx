@@ -81,7 +81,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen bg-[#150b2e] flex flex-col justify-center items-center px-4 py-12">
       <div className="mb-8">
         <span className="rounded-2xl bg-white p-2 shadow inline-block">
-          <Logo />
+          <Logo to="/" />
         </span>
       </div>
 

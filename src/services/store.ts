@@ -192,9 +192,9 @@ export const settingsService = {
       .collection('store_settings')
       .update<StoreSettings>(id, form)
       .then((updated) => {
-        setSiteLogoCache(
-          storeSettingsFileUrl(updated.collectionId ?? '', updated.id, updated.site_logo),
-        )
+        // O SDK pode não devolver collectionId — storeSettingsFileUrl faz o
+        // fallback para o nome da coleção.
+        setSiteLogoCache(storeSettingsFileUrl('', updated.id, updated.site_logo))
         return updated
       })
   },
@@ -207,9 +207,7 @@ export const settingsService = {
   },
   // URL pública da logo salva (padrão PocketBase files). Sem logo, ''.
   getLogoUrl: (settings: StoreSettings | null) =>
-    settings && settings.site_logo
-      ? storeSettingsFileUrl(settings.collectionId ?? '', settings.id, settings.site_logo)
-      : '',
+    settings && settings.site_logo ? storeSettingsFileUrl('', settings.id, settings.site_logo) : '',
 }
 
 export const credentialsService = {

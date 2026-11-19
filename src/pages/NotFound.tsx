@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <main className="grid min-h-screen place-items-center bg-soft-gradient px-4">
       <div className="text-center">
-        <Logo className="mb-8 justify-center" />
+        <Logo className="mb-8 justify-center" to="/" />
         <p className="font-display text-8xl font-black text-gradient">404</p>
         <h1 className="mt-4 font-display text-3xl font-bold">Esta página saiu do papel.</h1>
         <p className="mt-3 text-muted-foreground">
