@@ -139,9 +139,36 @@
 }
 
 @layer utilities {
+  /* Marca d'água dos documentos do painel (DocumentPrintView): logo centralizada
+     ao fundo, com opacidade baixa para não atrapalhar texto, tabela nem QR Code. */
+  .doc-watermark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 70%;
+    max-width: 560px;
+    height: auto;
+    opacity: 0.08;
+    z-index: -1;
+    pointer-events: none;
+    user-select: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   /* Impressão de documentos (painel > Documentos): na folha sai apenas o
      documento — header do painel, dialog e o resto da página ficam ocultos. */
   @media print {
+    /* A marca d'água vira fixed: repete ao fundo em cada página do PDF impresso. */
+    .doc-watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 70%;
+      max-width: 560px;
+    }
     body * {
       visibility: hidden;
     }
