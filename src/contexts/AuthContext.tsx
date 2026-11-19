@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import pb from '@/lib/pocketbase/client'
-import { applyLoginPersistence } from '@/lib/authStorage'
+import { applyLoginPersistence, createHybridAuthStore } from '@/lib/authStorage'
 import type { Address, UserProfile } from '@/lib/types'
 
 interface RegisterInput {
@@ -51,6 +51,10 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
+
+// Instala o authStore híbrido (localStorage/sessionStorage) antes de qualquer
+// leitura de sessão: restaura do sessionStorage da aba ou do localStorage.
+pb.authStore = createHybridAuthStore()
 
 const currentUser = () => pb.authStore.record as unknown as UserProfile | null
 

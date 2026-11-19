@@ -1,4 +1,4 @@
-import { BaseAuthStore, type PocketBase } from 'pocketbase'
+import PocketBase, { BaseAuthStore, type RecordModel } from 'pocketbase'
 
 // Armazenamento híbrido para "Permanecer conectado neste dispositivo":
 // - Marcado    → auth em localStorage (sobrevive a fechar o navegador).
@@ -37,7 +37,7 @@ class HybridAuthStore extends BaseAuthStore {
     if (raw) {
       try {
         // Mesma desserialização do LocalAuthStore do SDK.
-        const decoded = JSON.parse(raw) as { token?: string; record?: unknown }
+        const decoded = JSON.parse(raw) as { token?: string; record?: RecordModel | null }
         this.save(decoded.token ?? '', decoded.record ?? null)
       } catch {
         /* payload corrompido: segue sem sessão */
@@ -45,7 +45,7 @@ class HybridAuthStore extends BaseAuthStore {
     }
   }
 
-  save(token: string, record: unknown) {
+  save(token: string, record: RecordModel | null) {
     super.save(token, record)
     writeStore(
       this.useSession ? window.sessionStorage : window.localStorage,
@@ -103,9 +103,9 @@ export function createHybridAuthStore(): BaseAuthStore {
 }
 
 /** Liga a persistência ao cliente (usado pelo AuthContext ao logar). */
-export function applyLoginPersistence(pb: PocketBase, persist: boolean) {
+export function applyLoginPersistence(pbClient: PocketBase, persist: boolean) {
   setLoginPersistence(persist)
   // Re-grava o token atual no storage correto (troca localStorage↔sessionStorage).
-  const store = pb.authStore as HybridAuthStore
-  store.save(pb.authStore.token, pb.authStore.record)
+  const store = pbClient.authStore as HybridAuthStore
+  store.save(pbClient.authStore.token, pbClient.authStore.record)
 }

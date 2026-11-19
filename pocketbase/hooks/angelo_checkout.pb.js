@@ -207,7 +207,7 @@ routerAdd('GET', '/backend/v1/angelo/config', (e) => {
     siteLogo:
       logoFile === ''
         ? ''
-        : '/api/files/' + settings.collectionId + '/' + settings.getId() + '/' + logoFile,
+        : '/api/files/' + settings.collectionId + '/' + settings.id + '/' + logoFile,
   })
 })
 

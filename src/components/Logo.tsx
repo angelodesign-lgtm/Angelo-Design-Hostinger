@@ -4,6 +4,8 @@ import { getSiteLogo, setSiteLogoCache } from '@/services/siteLogo'
 
 interface LogoProps {
   className?: string
+  /** Compacto: mostra apenas a marca "A", sem o texto (menus/barra admin). */
+  compact?: boolean
 }
 
 // Assina o evento global disparado quando a logo é salva/removida no painel,
@@ -31,7 +33,7 @@ function useSiteLogoUrl() {
 
 /** Logo do site: usa a logomarca salva no painel quando existir; enquanto
  * carrega (ou se não houver) mantém a logo embutida como fallback. */
-export function Logo({ className }: LogoProps) {
+export function Logo({ className, compact }: LogoProps) {
   const customUrl = useSiteLogoUrl()
 
   if (customUrl) {
@@ -50,9 +52,11 @@ export function Logo({ className }: LogoProps) {
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary font-display text-lg font-black text-white shadow-sm">
         A
       </span>
-      <span className="font-display text-lg font-black tracking-tight text-foreground">
-        Angelo<span className="text-primary">Design</span>
-      </span>
+      {!compact && (
+        <span className="font-display text-lg font-black tracking-tight text-foreground">
+          Angelo<span className="text-primary">Design</span>
+        </span>
+      )}
     </span>
   )
 }
