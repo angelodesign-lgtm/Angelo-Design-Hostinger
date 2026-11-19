@@ -255,6 +255,7 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
           {payload ? (
             <button
               type="button"
+              aria-label="Copiar código Pix copia e cola"
               onClick={() => navigator.clipboard?.writeText(payload)}
               className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 print:hidden"
             >
