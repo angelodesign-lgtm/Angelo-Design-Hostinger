@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Printer, QrCode, Scissors, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Printer, QrCode, Repeat, Scissors, type LucideIcon } from 'lucide-react'
 import { PageIntro } from '@/components/PageIntro'
 
 /**
@@ -34,6 +34,13 @@ const TOOLS: ToolDefinition[] = [
     title: 'Removedor de Fundo',
     subtitle:
       'Remova o fundo de fotos de produtos e logotipos direto no navegador e baixe em PNG com transparência.',
+  },
+  {
+    to: '/ferramentas/conversor-imagens',
+    icon: Repeat,
+    title: 'Conversor de Imagens',
+    subtitle:
+      'Converta suas imagens para PNG, JPEG, WebP, ICO ou PDF direto no navegador, com ajuste de qualidade e tamanho.',
   },
 ]
 

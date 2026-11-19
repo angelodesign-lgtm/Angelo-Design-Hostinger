@@ -11,6 +11,7 @@ import HomePage from '@/pages/HomePage'
 import ToolsPage from '@/pages/ToolsPage'
 import { SheetYieldCalculator } from '@/components/tools/SheetYieldCalculator'
 import { BackgroundRemover } from '@/components/tools/BackgroundRemover'
+import { ImageConverter } from '@/components/tools/ImageConverter'
 import { QrCodeGenerator } from '@/components/QrCodeGenerator'
 import ShopPage from '@/pages/ShopPage'
 import ProductPage from '@/pages/ProductPage'
@@ -54,6 +55,7 @@ export default function App() {
                   />
                   <Route path="ferramentas/gerador-qr-code" element={<QrCodeGenerator />} />
                   <Route path="ferramentas/removedor-fundo" element={<BackgroundRemover />} />
+                  <Route path="ferramentas/conversor-imagens" element={<ImageConverter />} />
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />
