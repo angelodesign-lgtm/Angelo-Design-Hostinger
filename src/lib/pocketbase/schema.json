@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-19T13:46:33.245Z",
+  "generatedAt": "2026-11-19T14:04:39.691Z",
   "collections": [
     {
       "name": "users",
@@ -1145,6 +1145,20 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
       "indexes": [

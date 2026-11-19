@@ -427,13 +427,28 @@ export default function DocumentsPage() {
             {/* Itens */}
             <div>
               <Label>Itens</Label>
-              <div className="space-y-2">
+              <div className="space-y-1">
+                {form.items.length > 0 ? (
+                  <div className="grid grid-cols-[1fr_72px_104px_32px] gap-2 px-0.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Descrição
+                    </span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Quantidade
+                    </span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Valor (R$)
+                    </span>
+                    <span />
+                  </div>
+                ) : null}
                 {form.items.map((line, index) => (
                   <div key={index} className="grid grid-cols-[1fr_72px_104px_32px] gap-2">
                     <Input
                       value={line.description}
                       onChange={(event) => setItem(index, { description: event.target.value })}
-                      placeholder={`Item ${index + 1} (descrição)`}
+                      placeholder={`Item ${index + 1} — descrição`}
+                      aria-label={`Descrição do item ${index + 1}`}
                       className="bg-white"
                     />
                     <Input
@@ -442,6 +457,7 @@ export default function DocumentsPage() {
                       step="any"
                       value={line.quantity}
                       onChange={(event) => setItem(index, { quantity: Number(event.target.value) })}
+                      aria-label={`Quantidade do item ${index + 1}`}
                       className="bg-white"
                     />
                     <Input
@@ -452,6 +468,7 @@ export default function DocumentsPage() {
                       onChange={(event) =>
                         setItem(index, { unit_price: Number(event.target.value) })
                       }
+                      aria-label={`Valor unitário do item ${index + 1}`}
                       className="bg-white"
                     />
                     <Button

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { buildPixPayload } from '@/lib/pixPayload'
+import { Copy } from 'lucide-react'
+import { buildPixPayload, normalizePixKey } from '@/lib/pixPayload'
 import { money } from '@/lib/format'
 import { paymentMethodsService } from '@/services/store'
 import { Logo } from '@/components/Logo'
@@ -41,6 +42,36 @@ const DOC_PREFIX: Record<DocPayloadData['docType'], string> = {
 
 function padNumber(value: number) {
   return String(value).padStart(4, '0')
+}
+
+/** Detecta o tipo de uma chave Pix a partir do seu formato (CPF, CNPJ, e-mail,
+ * telefone, aleatória). Espelha as regras de normalizePixKey (pixPayload.ts). */
+export function pixKeyType(raw: string): string {
+  const value = raw.trim()
+  if (/^[\d.\-\s]+$/.test(value)) {
+    const digits = value.replace(/\D/g, '')
+    if (digits.length === 11) return 'CPF'
+    if (digits.length === 14) return 'CNPJ'
+  }
+  if (value.includes('@')) return 'E-mail'
+  if (/\+?\d[\d\s().-]{7,}$/.test(value)) return 'Telefone'
+  if (/^[0-9a-fA-F-]{36}$/.test(value)) return 'Chave aleatória'
+  return 'Outro'
+}
+
+/** Formata uma chave Pix para leitura humana (CPF/CNPJ/telefone pontuados). */
+export function formatPixKey(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (/^[\d.\-\s]+$/.test(raw.trim())) {
+    if (digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+    if (digits.length === 14)
+      return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+    return raw.trim()
+  }
+  if (digits.length === 13 && digits.startsWith('55')) {
+    return `+55 (${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`
+  }
+  return raw.trim()
 }
 
 export function DocumentPrintView({ data }: { data: DocPayloadData }) {
@@ -196,7 +227,7 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
             </p>
           ) : null}
         </div>
-        <div className="shrink-0 text-center">
+        <div className="shrink-0 space-y-2 text-center">
           {qrUrl ? (
             <img src={qrUrl} alt="QR Code Pix do documento" className="mx-auto h-32 w-32" />
           ) : (
@@ -204,9 +235,33 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
               Pix não configurado
             </div>
           )}
-          <p className="mt-1 text-[10px] text-neutral-500">
+          <p className="text-[10px] text-neutral-500">
             Escaneie para pagar {money(data.total)} via Pix
           </p>
+          {pix?.key ? (
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-left text-[11px]">
+              <p>
+                <span className="font-bold uppercase tracking-wide text-neutral-500">
+                  Tipo de Chave Pix:
+                </span>{' '}
+                <span className="font-semibold">{pixKeyType(pix.key)}</span>
+              </p>
+              <p className="mt-0.5">
+                <span className="font-bold uppercase tracking-wide text-neutral-500">Chave:</span>{' '}
+                <span className="break-all font-semibold">{formatPixKey(pix.key)}</span>
+              </p>
+            </div>
+          ) : null}
+          {payload ? (
+            <button
+              type="button"
+              onClick={() => navigator.clipboard?.writeText(payload)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 print:hidden"
+            >
+              <Copy className="h-3 w-3" />
+              Copiar código Pix copia e cola
+            </button>
+          ) : null}
         </div>
       </div>
 
