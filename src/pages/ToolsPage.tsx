@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Printer, QrCode, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Printer, QrCode, Scissors, type LucideIcon } from 'lucide-react'
 import { PageIntro } from '@/components/PageIntro'
 
 /**
@@ -27,6 +27,13 @@ const TOOLS: ToolDefinition[] = [
     title: 'Gerador de QR Code',
     subtitle:
       'Crie QR Codes para site, WhatsApp, Wi-Fi, contato e muito mais, personalize as cores e baixe em alta resolução.',
+  },
+  {
+    to: '/ferramentas/removedor-fundo',
+    icon: Scissors,
+    title: 'Removedor de Fundo',
+    subtitle:
+      'Remova o fundo de fotos de produtos e logotipos direto no navegador e baixe em PNG com transparência.',
   },
 ]
 
