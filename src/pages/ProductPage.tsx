@@ -8,8 +8,6 @@ import {
   Heart,
   Info,
   MessageCircle,
-  Minus,
-  Plus,
   Ruler,
   Share2,
   ShieldCheck,
@@ -37,6 +35,21 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
+// Aceita vírgula OU ponto como separador decimal ("2,5" === "2.5").
+// Vazio/inválido vira 0 — quem valida é a interface (botão desabilitado e aviso),
+// sem quebrar o cálculo do total nem a adição ao carrinho.
+const parseQuantityText = (raw: string): number => {
+  const normalized = String(raw || '')
+    .trim()
+    .replace(',', '.')
+  const value = Number.parseFloat(normalized)
+  if (!Number.isFinite(value)) return 0
+  return Math.round(value * 1000) / 1000
+}
+
+// Exibe a quantidade no padrão brasileiro (2.5 -> "2,5", 3 -> "3").
+export const fmtQty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+
 export default function ProductPage() {
   const { slug } = useParams()
   const navigate = useNavigate()
@@ -45,7 +58,10 @@ export default function ProductPage() {
   const { addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
   const [selected, setSelected] = useState<ProductVariant | null>(null)
-  const [quantity, setQuantity] = useState(1)
+  // Quantidade digitada livremente (texto): começa vazia e aceita casas
+  // decimais com vírgula ou ponto. `quantity` é o número derivado (0 = inválido).
+  const [quantityText, setQuantityText] = useState('')
+  const quantity = parseQuantityText(quantityText)
   // Escolhas nas variações personalizadas do produto (ex.: Tamanho: G).
   const [chosenOptions, setChosenOptions] = useState<Record<string, string>>({})
   const [width, setWidth] = useState<number>(1)
@@ -67,6 +83,7 @@ export default function ProductPage() {
         setProduct(item)
         setSelected(item?.variants?.[0] ?? null)
         setChosenOptions({})
+        setQuantityText('')
         if (item?.unit_type === 'metro') {
           if (item.pricing_type === 'metragem_linear') {
             setLinearMeters(Math.max(1, Number(item.min_measurement || 1)))
@@ -152,6 +169,7 @@ export default function ProductPage() {
 
   // Preço total da seleção atual (preço da peça × quantidade de peças)
   const totalPrice = useMemo(() => {
+    if (quantity <= 0) return 0
     return Math.round((itemPrice * quantity + Number.EPSILON) * 100) / 100
   }, [itemPrice, quantity])
 
@@ -214,6 +232,14 @@ export default function ProductPage() {
 
   const add = async () => {
     if (!product || !selected) return
+    if (quantity <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Informe a quantidade',
+        description: 'Digite a quantidade desejada (aceita valores quebrados, ex.: 2,5).',
+      })
+      return
+    }
     if (!allCustomChosen) {
       toast({
         variant: 'destructive',
@@ -243,11 +269,14 @@ export default function ProductPage() {
         const unitSymbol = isSqm ? 'm²' : 'm'
         toast({
           title: 'Adicionado ao carrinho',
-          description: `${quantity}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
+          description: `${fmtQty(quantity)}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
         })
       } else {
         await addItem(product, selected, quantity, undefined, chosenList)
-        toast({ title: 'Adicionado ao carrinho', description: `${quantity}x ${product.name}` })
+        toast({
+          title: 'Adicionado ao carrinho',
+          description: `${fmtQty(quantity)}x ${product.name}`,
+        })
       }
     } catch (error) {
       toast({
@@ -280,6 +309,7 @@ export default function ProductPage() {
         <ArrowLeft className="h-4 w-4" />
         Voltar ao catálogo
       </Link>
+
       <div className="grid gap-10 lg:grid-cols-[1.03fr_.97fr] lg:gap-14">
         <div className="relative overflow-hidden rounded-[2rem] bg-muted">
           <img
@@ -534,7 +564,7 @@ export default function ProductPage() {
           {/* Resumo do total antes de adicionar */}
           <div className="mt-6 flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
             <span className="text-xs font-medium text-muted-foreground">
-              Total {quantity > 1 ? `(${quantity} unidades)` : ''}:
+              Total {quantity > 1 ? `(${fmtQty(quantity)} unidades)` : ''}:
             </span>
             <strong className="font-display text-2xl font-black text-primary">
               {money(totalPrice)}
@@ -542,23 +572,46 @@ export default function ProductPage() {
           </div>
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <div className="flex h-13 items-center justify-between rounded-full border border-border bg-white px-2 sm:w-36">
+            <div className="flex h-13 items-center justify-between rounded-full border border-border bg-white px-2 sm:w-44">
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-9 w-9 rounded-full"
-                onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                aria-label="Diminuir quantidade"
+                onClick={() =>
+                  setQuantityText(
+                    String(Math.max(0.1, quantity > 0 ? quantity - 1 : 1)).replace('.', ','),
+                  )
+                }
               >
                 <Minus className="h-4 w-4" />
               </Button>
-              <strong>{quantity}</strong>
+              <Input
+                type="text"
+                inputMode="decimal"
+                aria-label="Quantidade"
+                placeholder="0"
+                value={quantityText}
+                onChange={(event) =>
+                  // Deixa digitar livre (apagar tudo, vírgula etc.) e apenas
+                  // bloqueia caracteres que não fazem parte de um número.
+                  setQuantityText(event.target.value.replace(/[^\d.,]/g, ''))
+                }
+                className="h-9 w-12 border-0 bg-transparent p-0 text-center font-bold shadow-none focus-visible:ring-0"
+              />
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-9 w-9 rounded-full"
+                aria-label="Aumentar quantidade"
                 onClick={() =>
-                  setQuantity((value) =>
-                    unlimitedStock ? value + 1 : Math.min(selected?.stock ?? 1, value + 1),
+                  setQuantityText(
+                    String(
+                      Math.min(
+                        unlimitedStock ? Number.MAX_SAFE_INTEGER : (selected?.stock ?? 1),
+                        quantity > 0 ? quantity + 1 : 1,
+                      ),
+                    ).replace('.', ','),
                   )
                 }
               >
@@ -568,13 +621,25 @@ export default function ProductPage() {
             <Button
               size="lg"
               className="h-13 flex-1 rounded-full font-bold"
-              disabled={!selected || adding || (!unlimitedStock && selected.stock < 1)}
+              disabled={
+                !selected || adding || quantity <= 0 || (!unlimitedStock && selected.stock < 1)
+              }
               onClick={add}
             >
               <ShoppingBag className="mr-2 h-5 w-5" />
               {adding ? 'Adicionando...' : 'Adicionar ao carrinho'}
             </Button>
           </div>
+          {quantityText.trim() !== '' && quantity <= 0 && (
+            <p className="mt-2 text-xs font-medium text-destructive">
+              Digite uma quantidade válida — você pode usar valores quebrados (ex.: 2,5).
+            </p>
+          )}
+          {!unlimitedStock && quantity > 0 && selected && quantity > selected.stock && (
+            <p className="mt-2 text-xs font-medium text-amber-600">
+              Temos apenas {fmtQty(selected.stock)} em estoque — o carrinho ajustará a quantidade.
+            </p>
+          )}
 
           {/* Compartilhar produto nas redes e WhatsApp */}
           <div className="mt-7 rounded-2xl border border-primary/20 bg-primary/[.03] p-4">
@@ -648,6 +713,7 @@ export default function ProductPage() {
         </div>
       </div>
 
+      {/* Detalhes do produto + medidas personalizadas */}
       <div className="mt-14 grid gap-6 border-t border-border pt-12 lg:grid-cols-[1fr_360px]">
         <div>
           <p className="eyebrow">Detalhes</p>

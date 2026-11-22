@@ -9,6 +9,7 @@ import {
   normalizeWhatsApp,
   orderStatusLabel,
   paymentStatusLabel,
+  qty,
 } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -88,7 +89,7 @@ export default function OrdersPage() {
           item.unit_type === 'metro' && item.measurement
             ? ` (${item.measurement} ${item.unit_label || 'm'})`
             : ''
-        return `• ${item.quantity}x ${item.name}${meterInfo} — ${item.size}, ${item.material}, ${item.finish}`
+        return `• ${qty(item.quantity)}x ${item.name}${meterInfo} — ${item.size}, ${item.material}, ${item.finish}`
       }),
       '',
       `Total: ${money(order.total)}`,
@@ -270,7 +271,7 @@ export default function OrdersPage() {
                       />
                       <div className="flex-1">
                         <p className="text-sm font-semibold">
-                          {item.quantity}x {item.name}
+                          {qty(item.quantity)}x {item.name}
                           {item.unit_type === 'metro' && item.measurement && (
                             <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
                               {item.measurement} {item.unit_label || 'm'}

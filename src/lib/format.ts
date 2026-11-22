@@ -3,6 +3,11 @@ import type { OrderStatus, PaymentStatus } from './types'
 export const money = (value: number | string | null | undefined) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0))
 
+// Quantidade em formato brasileiro: "2,5" em vez de "2.5". Sem casas decimais
+// quando o valor é inteiro (3 -> "3").
+export const qty = (value: number | string | null | undefined) =>
+  new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 }).format(Number(value || 0))
+
 export const date = (value: string | null | undefined, withTime = false) => {
   if (!value) return '—'
   const parsed = new Date(value)

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Gift, Minus, Plus, ShoppingBag, Tag, Trash2 } from 'lucide-react'
 import { useCart } from '@/contexts/CartContext'
-import { money, errorMessage } from '@/lib/format'
+import { money, qty, errorMessage } from '@/lib/format'
 import { publicApi } from '@/services/store'
 import type { CouponValidation } from '@/lib/types'
 import { PageIntro } from '@/components/PageIntro'
@@ -162,7 +162,9 @@ export default function CartPage() {
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </Button>
-                      <span className="w-7 text-center text-sm font-bold">{item.quantity}</span>
+                      <span className="w-10 text-center text-sm font-bold">
+                        {qty(item.quantity)}
+                      </span>
                       <Button
                         variant="ghost"
                         size="icon"

@@ -129,8 +129,10 @@ routerAdd(
 
     for (let i = 0; i < requestedItems.length; i++) {
       const requested = requestedItems[i]
-      const quantity = Math.floor(Number(requested.quantity || 0))
-      if (!requested.productId || !requested.variantId || quantity < 1 || quantity > 1000)
+      // Quantidade decimal (ex.: 2,5 m de impressão): arredonda a 3 casas em
+      // vez de truncar para inteiro.
+      const quantity = Math.round((Number(requested.quantity || 0) + Number.EPSILON) * 1000) / 1000
+      if (!requested.productId || !requested.variantId || quantity <= 0 || quantity > 1000)
         throw new BadRequestError('Um item do carrinho é inválido')
 
       let product

@@ -28,6 +28,7 @@ import {
   orderStatusLabel,
   paymentStatusLabel,
   normalizeWhatsApp,
+  qty,
 } from '@/lib/format'
 import { StatusBadge } from '@/components/StatusBadge'
 import { LoadingState } from '@/components/LoadingState'
@@ -381,7 +382,7 @@ export default function AccountPage() {
                               />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-semibold">
-                                  {item.quantity}x {item.name}
+                                  {qty(item.quantity)}x {item.name}
                                   {item.unit_type === 'metro' && item.measurement && (
                                     <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
                                       {item.measurement} {item.unit_label || 'm'}

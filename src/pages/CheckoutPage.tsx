@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useCart } from '@/contexts/CartContext'
-import { money, errorMessage } from '@/lib/format'
+import { money, qty, errorMessage } from '@/lib/format'
 import { infinitePayService, paymentMethodsService, publicApi } from '@/services/store'
 import type {
   CheckoutResult,
@@ -436,7 +436,7 @@ export default function CheckoutPage() {
                   <img src={item.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">
-                      {item.quantity}x {item.name}
+                      {qty(item.quantity)}x {item.name}
                     </p>
                     {item.unitType === 'metro' && item.measurement ? (
                       <p className="truncate text-xs font-medium text-primary">
