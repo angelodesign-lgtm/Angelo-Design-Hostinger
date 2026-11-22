@@ -621,17 +621,6 @@ export default function ProductsPage() {
                     Adicionar variação
                   </Button>
                 </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      updateField('variants', [...(editing.variants ?? []), blankVariant()])
-                    }
-                  >
-                    <PackagePlus className="mr-2 h-4 w-4" />
-                    Adicionar
-                  </Button>
-                </div>
                 <div className="space-y-3">
                   {editing.variants?.map((variant, index) => (
                     <div
