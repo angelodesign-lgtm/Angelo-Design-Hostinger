@@ -8,6 +8,8 @@ import {
   Heart,
   Info,
   MessageCircle,
+  Minus,
+  Plus,
   Ruler,
   Share2,
   ShieldCheck,
