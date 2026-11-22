@@ -298,7 +298,9 @@ routerAdd(
       }
       if (!variant)
         throw new BadRequestError('Escolha uma variação válida para ' + product.getString('name'))
-      if (Number(variant.stock || 0) < quantity)
+      // Produtos com estoque ilimitado (serviços, impressão sob demanda) não
+      // passam pelo controle de estoque.
+      if (!product.getBool('unlimited_stock') && Number(variant.stock || 0) < quantity)
         throw new BadRequestError('Estoque insuficiente para ' + product.getString('name'))
 
       const unitType = product.getString('unit_type') || 'unidade'
@@ -330,6 +332,22 @@ routerAdd(
       const lineTotal = Math.round((effectiveUnitTotal * quantity + Number.EPSILON) * 100) / 100
       subtotal = Math.round((subtotal + lineTotal + Number.EPSILON) * 100) / 100
 
+      // Opções escolhidas em tipos de variação personalizados do produto
+      // (ex.: Quantidade, Acabamento, Tamanho, Material, Cor).
+      let chosenOptions = []
+      if (requested.options && typeof requested.options === 'object') {
+        const rawOptions = Array.isArray(requested.options) ? requested.options : []
+        for (let o = 0; o < rawOptions.length && o < 12; o++) {
+          const label = String(rawOptions[o].label || '')
+            .trim()
+            .slice(0, 60)
+          const value = String(rawOptions[o].value || '')
+            .trim()
+            .slice(0, 120)
+          if (label && value) chosenOptions.push({ label: label, value: value })
+        }
+      }
+
       const unitLabel = isMeter
         ? pricingType === 'metro_quadrado'
           ? 'm²'
@@ -353,6 +371,7 @@ routerAdd(
         unit_label: unitLabel,
         width: requested.width ? Number(requested.width) : undefined,
         height: requested.height ? Number(requested.height) : undefined,
+        options: chosenOptions,
       })
     }
 
@@ -476,7 +495,15 @@ routerAdd(
           ', ' +
           it.material +
           ', ' +
-          it.finish,
+          it.finish +
+          (Array.isArray(it.options) && it.options.length > 0
+            ? ' | ' +
+              it.options
+                .map(function (opt) {
+                  return opt.label + ': ' + opt.value
+                })
+                .join(', ')
+            : ''),
       )
     }
     textLines.push('')
@@ -687,6 +714,8 @@ routerAdd('POST', '/backend/v1/angelo/mercadopago/webhook', (e) => {
     for (let i = 0; i < items.length; i++) {
       try {
         const product = e.app.findRecordById('products', items[i].product_id)
+        // Produtos ilimitados não consomem estoque.
+        if (product.getBool('unlimited_stock')) continue
         const rawVariants = product.getString('variants')
         const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []
         for (let j = 0; j < variants.length; j++) {

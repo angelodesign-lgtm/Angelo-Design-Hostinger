@@ -53,6 +53,18 @@ export interface ProductVariant {
   stock: number
 }
 
+// Tipo de variação personalizado do produto (ex.: Quantidade, Acabamento,
+// Tamanho, Material, Cor) e a opção escolhida pelo cliente na loja.
+export interface ProductVariantOptionType {
+  label: string
+  options: string[]
+}
+
+export interface ChosenVariantOption {
+  label: string
+  value: string
+}
+
 export type ProductUnitType = 'unidade' | 'metro'
 export type ProductPricingType = 'unitario' | 'metragem_linear' | 'metro_quadrado'
 
@@ -72,6 +84,8 @@ export interface Product {
   variants: ProductVariant[]
   stock_quantity: number
   min_stock: number
+  unlimited_stock: boolean
+  variant_options?: ProductVariantOptionType[]
   unit: string
   unit_type?: ProductUnitType
   pricing_type?: ProductPricingType
@@ -92,6 +106,8 @@ export interface CartItem {
   unitPrice: number
   quantity: number
   stock: number
+  unlimitedStock?: boolean
+  options?: ChosenVariantOption[]
   unitType?: ProductUnitType
   pricingType?: ProductPricingType
   measurement?: number
@@ -125,6 +141,7 @@ export interface OrderItem {
   material: string
   finish: string
   quantity: number
+  options?: ChosenVariantOption[]
   unit_price: number
   line_total: number
   unit_type?: ProductUnitType

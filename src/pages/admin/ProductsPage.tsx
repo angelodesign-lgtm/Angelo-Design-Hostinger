@@ -7,6 +7,7 @@ import {
   Plus,
   Ruler,
   Search,
+  Tags,
   Trash2,
 } from 'lucide-react'
 import type {
@@ -15,6 +16,7 @@ import type {
   ProductPricingType,
   ProductUnitType,
   ProductVariant,
+  ProductVariantOptionType,
 } from '@/lib/types'
 import { productCategoriesService, productsService } from '@/services/store'
 import { errorMessage, money } from '@/lib/format'
@@ -535,6 +537,7 @@ export default function ProductsPage() {
                   <Input
                     type="number"
                     value={editing.stock_quantity ?? 0}
+                    disabled={Boolean(editing.unlimited_stock)}
                     onChange={(event) => updateField('stock_quantity', Number(event.target.value))}
                   />
                 </div>
@@ -543,9 +546,23 @@ export default function ProductsPage() {
                   <Input
                     type="number"
                     value={editing.min_stock ?? 0}
+                    disabled={Boolean(editing.unlimited_stock)}
                     onChange={(event) => updateField('min_stock', Number(event.target.value))}
                   />
                 </div>
+                <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
+                  <Checkbox
+                    checked={Boolean(editing.unlimited_stock)}
+                    onCheckedChange={(value) => updateField('unlimited_stock', Boolean(value))}
+                  />
+                  Estoque ilimitado (serviços e impressão sob demanda)
+                </label>
+                {editing.unlimited_stock && (
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    O produto não passa pelo controle de estoque: não gera alerta de baixo estoque e
+                    pode ser vendido sem limite de quantidade.
+                  </p>
+                )}
                 <label className="flex items-center gap-2 text-sm font-semibold">
                   <Checkbox
                     checked={editing.active}
@@ -587,6 +604,23 @@ export default function ProductsPage() {
                       Tamanho, material, acabamento e adicionais.
                     </p>
                   </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      updateField('variants', [
+                        ...(editing.variants ?? []),
+                        {
+                          ...blankVariant(),
+                          id: `var-${Date.now()}`,
+                        },
+                      ])
+                    }
+                  >
+                    <PackagePlus className="mr-2 h-4 w-4" />
+                    Adicionar variação
+                  </Button>
+                </div>
                   <Button
                     size="sm"
                     variant="outline"
