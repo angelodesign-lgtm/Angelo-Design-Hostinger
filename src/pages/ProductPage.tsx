@@ -19,10 +19,17 @@ import {
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { Product, ProductVariant } from '@/lib/types'
+import type { ChosenVariantOption, Product, ProductVariant } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { money, errorMessage } from '@/lib/format'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
@@ -39,6 +46,8 @@ export default function ProductPage() {
   const [product, setProduct] = useState<Product | null>(null)
   const [selected, setSelected] = useState<ProductVariant | null>(null)
   const [quantity, setQuantity] = useState(1)
+  // Escolhas nas variações personalizadas do produto (ex.: Tamanho: G).
+  const [chosenOptions, setChosenOptions] = useState<Record<string, string>>({})
   const [width, setWidth] = useState<number>(1)
   const [height, setHeight] = useState<number>(1)
   const [linearMeters, setLinearMeters] = useState<number>(1)
@@ -57,6 +66,7 @@ export default function ProductPage() {
       .then((item) => {
         setProduct(item)
         setSelected(item?.variants?.[0] ?? null)
+        setChosenOptions({})
         if (item?.unit_type === 'metro') {
           if (item.pricing_type === 'metragem_linear') {
             setLinearMeters(Math.max(1, Number(item.min_measurement || 1)))
@@ -104,6 +114,14 @@ export default function ProductPage() {
   const isMeterProduct = product?.unit_type === 'metro'
   const isSqm =
     product?.pricing_type === 'metro_quadrado' || (!product?.pricing_type && isMeterProduct)
+
+  // Variações personalizadas cadastradas no painel + a escolha atual de cada uma.
+  const customOptions = product?.variant_options ?? []
+  const chosenList: ChosenVariantOption[] = customOptions
+    .map((type) => ({ label: type.label, value: chosenOptions[type.label] ?? '' }))
+    .filter((chosen) => chosen.value)
+  const allCustomChosen = customOptions.length === 0 || chosenList.length === customOptions.length
+  const unlimitedStock = Boolean(product?.unlimited_stock)
 
   // Metragem calculada
   const currentMeasurement = useMemo(() => {
@@ -196,6 +214,14 @@ export default function ProductPage() {
 
   const add = async () => {
     if (!product || !selected) return
+    if (!allCustomChosen) {
+      toast({
+        variant: 'destructive',
+        title: 'Escolha as variações',
+        description: 'Selecione uma opção em cada variação antes de adicionar ao carrinho.',
+      })
+      return
+    }
     if (!isAuthenticated) {
       navigate('/entrar', { state: { from: `/produto/${product.slug}` } })
       return
@@ -203,18 +229,24 @@ export default function ProductPage() {
     setAdding(true)
     try {
       if (isMeterProduct) {
-        await addItem(product, selected, quantity, {
-          measurement: currentMeasurement,
-          width: isSqm ? width : undefined,
-          height: isSqm ? height : undefined,
-        })
+        await addItem(
+          product,
+          selected,
+          quantity,
+          {
+            measurement: currentMeasurement,
+            width: isSqm ? width : undefined,
+            height: isSqm ? height : undefined,
+          },
+          chosenList,
+        )
         const unitSymbol = isSqm ? 'm²' : 'm'
         toast({
           title: 'Adicionado ao carrinho',
           description: `${quantity}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
         })
       } else {
-        await addItem(product, selected, quantity)
+        await addItem(product, selected, quantity, undefined, chosenList)
         toast({ title: 'Adicionado ao carrinho', description: `${quantity}x ${product.name}` })
       }
     } catch (error) {
@@ -292,6 +324,36 @@ export default function ProductPage() {
               ? 'O valor final do item é calculado pela metragem informada abaixo'
               : 'Preço por configuração selecionada'}
           </p>
+
+          {/* Seleção das variações personalizadas cadastradas no produto */}
+          {customOptions.length > 0 && (
+            <div className="mt-7 space-y-3 rounded-3xl border border-border/70 bg-muted/40 p-5">
+              {customOptions.map((type) => (
+                <div key={type.label} className="space-y-1.5">
+                  <Label htmlFor={`variant-option-${type.label}`} className="text-xs font-semibold">
+                    {type.label}
+                  </Label>
+                  <Select
+                    value={chosenOptions[type.label] ?? ''}
+                    onValueChange={(value) =>
+                      setChosenOptions((current) => ({ ...current, [type.label]: value }))
+                    }
+                  >
+                    <SelectTrigger id={`variant-option-${type.label}`} className="bg-white">
+                      <SelectValue placeholder={`Escolha ${type.label.toLowerCase()}`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {type.options.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Seção de cálculo de metragem quando produto for por metro */}
           {isMeterProduct && (
@@ -417,16 +479,14 @@ export default function ProductPage() {
                 return (
                   <button
                     key={variant.id}
-                    onClick={() => {
-                      setSelected(variant)
-                    }}
-                    disabled={variant.stock < 1}
+                    onClick={() => setSelected(variant)}
+                    disabled={!unlimitedStock && variant.stock < 1}
                     className={cn(
                       'flex w-full items-start justify-between gap-4 rounded-2xl border p-4 text-left transition',
                       active
                         ? 'border-primary bg-primary/[.045] ring-2 ring-primary/15'
                         : 'border-border hover:border-primary/40',
-                      variant.stock < 1 && 'cursor-not-allowed opacity-50',
+                      !unlimitedStock && variant.stock < 1 && 'cursor-not-allowed opacity-50',
                     )}
                   >
                     <div className="flex gap-3">
@@ -449,7 +509,11 @@ export default function ProductPage() {
                           {variant.material} • {variant.finish}
                         </p>
                         <p className="mt-1 text-xs font-medium text-secondary">
-                          {variant.stock > 0 ? `${variant.stock} disponíveis` : 'Indisponível'}
+                          {unlimitedStock
+                            ? 'Produção sob demanda'
+                            : variant.stock > 0
+                              ? `${variant.stock} disponíveis`
+                              : 'Indisponível'}
                         </p>
                       </div>
                     </div>
@@ -492,7 +556,11 @@ export default function ProductPage() {
                 variant="ghost"
                 size="icon"
                 className="h-9 w-9 rounded-full"
-                onClick={() => setQuantity((value) => Math.min(selected?.stock ?? 1, value + 1))}
+                onClick={() =>
+                  setQuantity((value) =>
+                    unlimitedStock ? value + 1 : Math.min(selected?.stock ?? 1, value + 1),
+                  )
+                }
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -500,7 +568,7 @@ export default function ProductPage() {
             <Button
               size="lg"
               className="h-13 flex-1 rounded-full font-bold"
-              disabled={!selected || selected.stock < 1 || adding}
+              disabled={!selected || adding || (!unlimitedStock && selected.stock < 1)}
               onClick={add}
             >
               <ShoppingBag className="mr-2 h-5 w-5" />

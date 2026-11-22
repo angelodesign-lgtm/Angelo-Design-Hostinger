@@ -121,6 +121,18 @@ export default function CartPage() {
                     <p className="text-xs text-muted-foreground">
                       {item.material} • {item.finish}
                     </p>
+                    {item.options && item.options.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {item.options.map((option) => (
+                          <span
+                            key={`${option.label}-${option.value}`}
+                            className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground"
+                          >
+                            {option.label}: {option.value}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <div className="mt-2 flex items-baseline gap-2">
                       <strong className="block text-primary">{money(item.unitPrice)}</strong>
                       {item.unitType === 'metro' && (

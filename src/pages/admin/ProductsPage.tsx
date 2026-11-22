@@ -58,6 +58,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import ProductCategoriesTab from '@/components/admin/ProductCategoriesTab'
+import { VariantOptionsManager } from '@/components/admin/VariantOptionsManager'
 import { useToast } from '@/hooks/use-toast'
 
 const blankVariant = (): ProductVariant => ({
@@ -183,6 +186,14 @@ export default function ProductsPage() {
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/(^-|-$)/g, ''),
       description: editing.description || `<p>${editing.short_description}</p>`,
+      // Variações personalizadas: grava somente tipos com rótulo e com pelo
+      // menos uma opção preenchida (array JSON no campo variant_options).
+      variant_options: (editing.variant_options ?? [])
+        .map((type) => ({
+          label: (type.label ?? '').trim(),
+          options: (type.options ?? []).map((option) => (option ?? '').trim()).filter(Boolean),
+        }))
+        .filter((type) => type.label && type.options.length > 0),
     }
     try {
       if (editing.id) await productsService.update(editing.id, payload)
@@ -226,102 +237,121 @@ export default function ProductsPage() {
           </Button>
         }
       />
-      <div className="relative mb-5 max-w-md">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Buscar produto..."
-          className="bg-white pl-9"
-        />
-      </div>
-      {loading ? (
-        <LoadingState />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((product) => (
-            <article
-              key={product.id}
-              className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm"
-            >
-              <div className="relative aspect-[2/1] overflow-hidden">
-                <img
-                  src={product.image_url}
-                  alt={product.name}
-                  className="h-full w-full object-cover"
-                />
-                <span
-                  className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${product.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}
+      <Tabs defaultValue="produtos">
+        <TabsList>
+          <TabsTrigger value="produtos">Produtos</TabsTrigger>
+          <TabsTrigger value="categorias">Categorias</TabsTrigger>
+        </TabsList>
+        <TabsContent value="produtos" className="mt-4">
+          <div className="relative mb-5 max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar produto..."
+              className="bg-white pl-9"
+            />
+          </div>
+          {loading ? (
+            <LoadingState />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((product) => (
+                <article
+                  key={product.id}
+                  className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm"
                 >
-                  {product.active ? 'Ativo' : 'Inativo'}
-                </span>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="absolute right-3 top-3 h-8 w-8 rounded-full"
+                  <div className="relative aspect-[2/1] overflow-hidden">
+                    <img
+                      src={product.image_url}
+                      alt={product.name}
+                      className="h-full w-full object-cover"
+                    />
+                    <span
+                      className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${product.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}
                     >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setEditing(product)}>
-                      <Pencil className="mr-2 h-4 w-4" />
-                      Editar
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="text-destructive"
-                      onClick={() => setDeleting(product)}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Excluir
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <div className="p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-primary">
-                  {product.category}
-                </p>
-                <h2 className="mt-1 font-display text-lg font-bold">{product.name}</h2>
-                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                  {product.short_description}
-                </p>
-                <div className="mt-4 flex items-end justify-between border-t border-border pt-4">
-                  <div>
-                    <span className="block text-xs text-muted-foreground">
-                      {product.unit_type === 'metro'
-                        ? product.pricing_type === 'metro_quadrado'
-                          ? 'Preço por m²'
-                          : 'Preço por metro'
-                        : 'Preço base'}
+                      {product.active ? 'Ativo' : 'Inativo'}
                     </span>
-                    <strong className="text-lg">
-                      {money(product.base_price)}
-                      {product.unit_type === 'metro' && (
-                        <span className="text-xs font-normal text-muted-foreground">
-                          /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="secondary"
+                          className="absolute right-3 top-3 h-8 w-8 rounded-full"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setEditing(product)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={() => setDeleting(product)}
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Excluir
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-xs font-bold uppercase tracking-wide text-primary">
+                      {product.category}
+                    </p>
+                    <h2 className="mt-1 font-display text-lg font-bold">{product.name}</h2>
+                    <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+                      {product.short_description}
+                    </p>
+                    <div className="mt-4 flex items-end justify-between border-t border-border pt-4">
+                      <div>
+                        <span className="block text-xs text-muted-foreground">
+                          {product.unit_type === 'metro'
+                            ? product.pricing_type === 'metro_quadrado'
+                              ? 'Preço por m²'
+                              : 'Preço por metro'
+                            : 'Preço base'}
                         </span>
-                      )}
-                    </strong>
+                        <strong className="text-lg">
+                          {money(product.base_price)}
+                          {product.unit_type === 'metro' && (
+                            <span className="text-xs font-normal text-muted-foreground">
+                              /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                            </span>
+                          )}
+                        </strong>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-xs text-muted-foreground">Tipo</span>
+                        <strong className="text-xs font-semibold text-primary">
+                          {product.unit_type === 'metro'
+                            ? product.pricing_type === 'metro_quadrado'
+                              ? 'Metragem (m²)'
+                              : 'Metragem (m)'
+                            : 'Unidade'}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="block text-xs text-muted-foreground">Tipo</span>
-                    <strong className="text-xs font-semibold text-primary">
-                      {product.unit_type === 'metro'
-                        ? product.pricing_type === 'metro_quadrado'
-                          ? 'Metragem (m²)'
-                          : 'Metragem (m)'
-                        : 'Unidade'}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+                </article>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+        <TabsContent value="categorias" className="mt-4">
+          <ProductCategoriesTab
+            onChanged={() => {
+              void load()
+              productCategoriesService
+                .list()
+                .then(setCategories)
+                .catch(() => setCategories([]))
+            }}
+          />
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
@@ -700,6 +730,20 @@ export default function ProductsPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+              <div>
+                <div className="mb-3">
+                  <h3 className="font-display font-bold">Opções de personalização (opcional)</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Tipos de escolha que o cliente seleciona na loja — ex.: Quantidade, Acabamento,
+                    Tamanho, Material ou Cor. Cada tipo tem suas próprias opções.
+                  </p>
+                </div>
+                <VariantOptionsManager
+                  value={editing.variant_options ?? []}
+                  onChange={(value) => updateField('variant_options', value)}
+                  product={editing}
+                />
               </div>
             </div>
           )}

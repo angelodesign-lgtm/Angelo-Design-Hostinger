@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { cartService } from '@/services/store'
-import type { CartItem, Product, ProductVariant } from '@/lib/types'
+import type { CartItem, ChosenVariantOption, Product, ProductVariant } from '@/lib/types'
 import { useAuth } from './AuthContext'
 
 interface CartContextValue {
@@ -26,6 +26,7 @@ interface CartContextValue {
       width?: number
       height?: number
     },
+    options?: ChosenVariantOption[],
   ) => Promise<void>
   setQuantity: (productId: string, variantId: string, quantity: number) => Promise<void>
   removeItem: (productId: string, variantId: string) => Promise<void>
@@ -128,6 +129,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         width?: number
         height?: number
       },
+      options?: ChosenVariantOption[],
     ) => {
       const isMeter = product.unit_type === 'metro'
       const measurement = isMeter ? Number(measurementDetails?.measurement || 1) : undefined
@@ -155,10 +157,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const effectivePricePerUnit =
         isMeter && measurement ? baseUnitRate * measurement : baseUnitRate
 
+      // Produtos com estoque ilimitado ignoram o limite do estoque da variação.
+      const stockLimit = product.unlimited_stock ? Infinity : variant.stock
       const nextItems = existing
         ? items.map((item) =>
             item === existing
-              ? { ...item, quantity: Math.min(item.quantity + quantity, variant.stock) }
+              ? { ...item, quantity: Math.min(item.quantity + quantity, stockLimit) }
               : item,
           )
         : [
@@ -173,8 +177,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
               material: variant.material,
               finish: variant.finish,
               unitPrice: effectivePricePerUnit,
-              quantity: Math.min(quantity, variant.stock),
+              quantity: Math.min(quantity, stockLimit),
               stock: variant.stock,
+              unlimitedStock: Boolean(product.unlimited_stock),
+              options,
               unitType: product.unit_type ?? 'unidade',
               pricingType: product.pricing_type ?? 'unitario',
               measurement: isMeter ? measurement : undefined,
@@ -191,11 +197,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const setQuantity = useCallback(
     async (productId: string, variantId: string, quantity: number) => {
       const nextItems = items
-        .map((item) =>
-          item.productId === productId && item.variantId === variantId
-            ? { ...item, quantity: Math.max(0, Math.min(quantity, item.stock)) }
-            : item,
-        )
+        .map((item) => {
+          if (item.productId !== productId || item.variantId !== variantId) return item
+          const limit = item.unlimitedStock ? Infinity : item.stock
+          return { ...item, quantity: Math.max(0, Math.min(quantity, limit)) }
+        })
         .filter((item) => item.quantity > 0)
       await persist(nextItems)
     },
