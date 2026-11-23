@@ -20,29 +20,6 @@ import { LoadingState } from '@/components/LoadingState'
 import { HeroCarousel, type HeroCarouselSlide } from '@/components/home/HeroCarousel'
 import { Button } from '@/components/ui/button'
 
-const categories = [
-  {
-    name: 'Cartões',
-    image: 'https://img.usecurling.com/p/900/700?q=business-card&color=pink',
-    accent: 'from-pink-600/85 to-fuchsia-950/70',
-  },
-  {
-    name: 'Comunicação visual',
-    image: 'https://img.usecurling.com/p/900/700?q=store-signage&color=purple',
-    accent: 'from-violet-600/85 to-indigo-950/70',
-  },
-  {
-    name: 'Adesivos',
-    image: 'https://img.usecurling.com/p/900/700?q=colorful-stickers&color=blue',
-    accent: 'from-blue-600/85 to-cyan-950/70',
-  },
-  {
-    name: 'Papelaria',
-    image: 'https://img.usecurling.com/p/900/700?q=brand-stationery&color=orange',
-    accent: 'from-orange-500/85 to-rose-950/70',
-  },
-]
-
 // Embaralhamento Fisher-Yates: o preview de anúncios da home muda a cada visita.
 function shuffled<T>(list: T[]): T[] {
   const arr = [...list]
@@ -61,6 +38,8 @@ export default function HomePage() {
   const [preview, setPreview] = useState<Product[]>([])
   const [slides, setSlides] = useState<HeroCarouselSlide[]>([])
   const hasSlides = slides.length > 0
+  // Destaques do cadastro (featured) que estão ativos; sem nenhum, a seção não aparece.
+  const featured = products.filter((product) => product.featured && product.active).slice(0, 4)
 
   useEffect(() => {
     productsService
@@ -206,73 +185,31 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="container-page py-20">
-        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="eyebrow">Encontre o que precisa</p>
-            <h2 className="section-title">Soluções para cada ideia</h2>
-          </div>
-          <Button variant="ghost" asChild className="self-start text-primary">
-            <Link to="/loja">
-              Ver todo o catálogo <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {categories.map((category) => (
-            <Link
-              key={category.name}
-              to={`/loja?categoria=${encodeURIComponent(category.name)}`}
-              className="group relative aspect-[1.15] overflow-hidden rounded-[1.75rem]"
-            >
-              <img
-                src={category.image}
-                alt={category.name}
-                className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-              />
-              <div className={`absolute inset-0 bg-gradient-to-t ${category.accent}`} />
-              <div className="absolute inset-x-0 bottom-0 p-6">
-                <p className="font-display text-xl font-bold text-white">{category.name}</p>
-                <span className="mt-2 inline-flex items-center text-xs font-semibold text-white/70">
-                  Ver produtos{' '}
-                  <ArrowRight className="ml-1 h-3 w-3 transition group-hover:translate-x-1" />
-                </span>
+      {!loading && featured.length > 0 && (
+        <section className="bg-muted/45 py-20">
+          <div className="container-page">
+            <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="eyebrow">Mais pedidos</p>
+                <h2 className="section-title">Produtos em destaque</h2>
+                <p className="mt-3 text-muted-foreground">
+                  Qualidade profissional, personalização e acabamento impecável.
+                </p>
               </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="bg-muted/45 py-20">
-        <div className="container-page">
-          <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="eyebrow">Mais pedidos</p>
-              <h2 className="section-title">Produtos em destaque</h2>
-              <p className="mt-3 text-muted-foreground">
-                Qualidade profissional, personalização e acabamento impecável.
-              </p>
+              <Button asChild variant="outline" className="self-start rounded-full">
+                <Link to="/loja">
+                  Ver todos <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
             </div>
-            <Button asChild variant="outline" className="self-start rounded-full">
-              <Link to="/loja">
-                Ver todos <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
-          {loading ? (
-            <LoadingState label="Preparando nossos destaques..." />
-          ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {products
-                .filter((product) => product.featured)
-                .slice(0, 4)
-                .map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
+              {featured.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {preview.length > 0 && (
         <section className="container-page py-20">
