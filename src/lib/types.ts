@@ -230,6 +230,7 @@ export interface Order {
   payment_url: string
   created: string
   updated: string
+  archived: boolean
 }
 
 export interface Coupon {

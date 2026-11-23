@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T14:55:36.365Z",
+  "generatedAt": "2026-11-23T15:13:09.408Z",
   "collections": [
     {
       "name": "users",
@@ -453,6 +453,12 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "archived",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -460,7 +466,8 @@
         "CREATE INDEX idx_orders_customer_created ON orders (customer, created)",
         "CREATE INDEX idx_orders_status ON orders (status)",
         "CREATE INDEX idx_orders_payment_status ON orders (payment_status)",
-        "CREATE INDEX idx_orders_created ON orders (created)"
+        "CREATE INDEX idx_orders_created ON orders (created)",
+        "CREATE INDEX `idx_orders_archived` ON `orders` (archived)"
       ]
     },
     {

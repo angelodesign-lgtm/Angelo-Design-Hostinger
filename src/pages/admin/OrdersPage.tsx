@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MessageCircle, Search } from 'lucide-react'
+import { Archive, ArchiveRestore, MessageCircle, Search, Trash2 } from 'lucide-react'
 import type { Order, OrderStatus, PaymentStatus } from '@/lib/types'
 import { ordersService } from '@/services/store'
 import {
@@ -16,6 +16,17 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { LoadingState } from '@/components/LoadingState'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import {
   Select,
   SelectContent,
@@ -35,13 +46,18 @@ import { useToast } from '@/hooks/use-toast'
 const orderStatuses = Object.entries(orderStatusLabel) as Array<[OrderStatus, string]>
 const paymentStatuses = Object.entries(paymentStatusLabel) as Array<[PaymentStatus, string]>
 
+type OrdersTab = 'ativos' | 'arquivados'
+
 export default function OrdersPage() {
   const { toast } = useToast()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<OrdersTab>('ativos')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [selected, setSelected] = useState<Order | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Order | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     ordersService
@@ -49,17 +65,21 @@ export default function OrdersPage() {
       .then(setOrders)
       .finally(() => setLoading(false))
   }, [])
+
+  const archivedCount = orders.filter((order) => order.archived).length
+
   const filtered = useMemo(
     () =>
       orders.filter(
         (order) =>
+          (tab === 'arquivados') === Boolean(order.archived) &&
           (status === 'all' || order.status === status) &&
           (!search ||
             `${order.order_number} ${order.customer_name} ${order.customer_phone}`
               .toLowerCase()
               .includes(search.toLowerCase())),
       ),
-    [orders, status, search],
+    [orders, tab, status, search],
   )
 
   const update = async (order: Order, data: Partial<Order>) => {
@@ -74,6 +94,46 @@ export default function OrdersPage() {
         title: 'Erro ao atualizar',
         description: errorMessage(error),
       })
+    }
+  }
+
+  const setArchived = async (order: Order, archived: boolean) => {
+    try {
+      const updated = await ordersService.setArchived(order.id, archived)
+      setOrders((items) => items.map((item) => (item.id === updated.id ? updated : item)))
+      setSelected((item) => (item?.id === updated.id ? updated : item))
+      toast({
+        title: archived ? 'Pedido arquivado' : 'Pedido desarquivado',
+        description: archived
+          ? 'Ele saiu da lista principal e está em Arquivados.'
+          : 'Ele voltou para a lista de pedidos ativos.',
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao arquivar',
+        description: errorMessage(error),
+      })
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return
+    setDeleting(true)
+    try {
+      await ordersService.remove(pendingDelete.id)
+      setOrders((items) => items.filter((item) => item.id !== pendingDelete.id))
+      setSelected((item) => (item?.id === pendingDelete.id ? null : item))
+      toast({ title: 'Pedido excluído', description: `${pendingDelete.order_number} removido.` })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao excluir',
+        description: errorMessage(error),
+      })
+    } finally {
+      setDeleting(false)
+      setPendingDelete(null)
     }
   }
 
@@ -113,103 +173,147 @@ export default function OrdersPage() {
         title="Pedidos"
         description="Acompanhe pagamentos, andamento da produção e encaminhe resumos pelo WhatsApp."
       />
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
-        <div className="relative max-w-lg flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar pedido ou cliente..."
-            className="bg-white pl-9"
-          />
-        </div>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-full bg-white sm:w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos os status</SelectItem>
-            {orderStatuses.map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {loading ? (
-        <LoadingState />
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Pedido</th>
-                  <th>Cliente</th>
-                  <th>Pagamento</th>
-                  <th>Produção</th>
-                  <th>Total</th>
-                  <th className="text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((order) => (
-                  <tr key={order.id}>
-                    <td>
-                      <button
-                        className="text-left font-bold text-primary hover:underline"
-                        onClick={() => setSelected(order)}
-                      >
-                        {order.order_number}
-                      </button>
-                      <span>{date(order.created, true)}</span>
-                    </td>
-                    <td>
-                      <strong>{order.customer_name}</strong>
-                      <span>{order.customer_phone}</span>
-                    </td>
-                    <td>
-                      <StatusBadge
-                        status={order.payment_status}
-                        label={paymentStatusLabel[order.payment_status]}
-                      />
-                    </td>
-                    <td>
-                      <StatusBadge status={order.status} label={orderStatusLabel[order.status]} />
-                    </td>
-                    <td className="font-semibold">{money(order.total)}</td>
-                    <td>
-                      <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setSelected(order)}>
-                          Detalhes
-                        </Button>
-                        <Button size="icon" variant="ghost" asChild className="text-[#20b85a]">
-                          <a
-                            href={whatsapp(order)}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label="Encaminhar para WhatsApp"
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                          </a>
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
+
+      <Tabs value={tab} onValueChange={(value) => setTab(value as OrdersTab)} className="gap-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList>
+            <TabsTrigger value="ativos">Ativos</TabsTrigger>
+            <TabsTrigger value="arquivados" className="gap-2">
+              Arquivados
+              {archivedCount > 0 && (
+                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary">
+                  {archivedCount}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative sm:w-72">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar pedido ou cliente..."
+                className="bg-white pl-9"
+              />
+            </div>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="w-full bg-white sm:w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos os status</SelectItem>
+                {orderStatuses.map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
                 ))}
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-muted-foreground">
-                      Nenhum pedido encontrado.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+              </SelectContent>
+            </Select>
           </div>
         </div>
-      )}
+
+        {loading ? (
+          <LoadingState />
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Cliente</th>
+                    <th>Pagamento</th>
+                    <th>Produção</th>
+                    <th>Total</th>
+                    <th className="text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((order) => (
+                    <tr key={order.id}>
+                      <td>
+                        <button
+                          className="text-left font-bold text-primary hover:underline"
+                          onClick={() => setSelected(order)}
+                        >
+                          {order.order_number}
+                        </button>
+                        <span>{date(order.created, true)}</span>
+                      </td>
+                      <td>
+                        <strong>{order.customer_name}</strong>
+                        <span>{order.customer_phone}</span>
+                      </td>
+                      <td>
+                        <StatusBadge
+                          status={order.payment_status}
+                          label={paymentStatusLabel[order.payment_status]}
+                        />
+                      </td>
+                      <td>
+                        <StatusBadge status={order.status} label={orderStatusLabel[order.status]} />
+                      </td>
+                      <td className="font-semibold">{money(order.total)}</td>
+                      <td>
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" variant="outline" onClick={() => setSelected(order)}>
+                            Detalhes
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="text-muted-foreground hover:text-foreground"
+                            aria-label={order.archived ? 'Desarquivar pedido' : 'Arquivar pedido'}
+                            title={order.archived ? 'Desarquivar' : 'Arquivar'}
+                            onClick={() => void setArchived(order, !order.archived)}
+                          >
+                            {order.archived ? (
+                              <ArchiveRestore className="h-4 w-4" />
+                            ) : (
+                              <Archive className="h-4 w-4" />
+                            )}
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="text-destructive hover:text-destructive"
+                            aria-label="Excluir pedido"
+                            title="Excluir"
+                            onClick={() => setPendingDelete(order)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                          <Button size="icon" variant="ghost" asChild className="text-[#20b85a]">
+                            <a
+                              href={whatsapp(order)}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label="Encaminhar para WhatsApp"
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                            </a>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {filtered.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                        {tab === 'arquivados'
+                          ? 'Nenhum pedido arquivado. Use o ícone de arquivo na lista de ativos.'
+                          : 'Nenhum pedido encontrado.'}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Tabs>
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
@@ -217,6 +321,11 @@ export default function OrdersPage() {
             <DialogTitle className="font-display text-2xl">{selected?.order_number}</DialogTitle>
             <DialogDescription>
               {selected && `${selected.customer_name} • ${date(selected.created, true)}`}
+              {selected?.archived && (
+                <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">
+                  Arquivado
+                </span>
+              )}
             </DialogDescription>
           </DialogHeader>
           {selected && (
@@ -324,16 +433,63 @@ export default function OrdersPage() {
                   <p className="mt-2 text-sm">{selected.notes}</p>
                 </div>
               )}
-              <Button asChild className="w-full bg-[#25D366] hover:bg-[#20bd5a]">
-                <a href={whatsapp(selected)} target="_blank" rel="noreferrer">
-                  <MessageCircle className="mr-2 h-4 w-4" />
-                  Encaminhar resumo no WhatsApp
-                </a>
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button asChild className="flex-1 bg-[#25D366] hover:bg-[#20bd5a]">
+                  <a href={whatsapp(selected)} target="_blank" rel="noreferrer">
+                    <MessageCircle className="mr-2 h-4 w-4" />
+                    Encaminhar resumo no WhatsApp
+                  </a>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => void setArchived(selected, !selected.archived)}
+                >
+                  {selected.archived ? (
+                    <>
+                      <ArchiveRestore className="mr-2 h-4 w-4" />
+                      Desarquivar
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="mr-2 h-4 w-4" />
+                      Arquivar
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={Boolean(pendingDelete)}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir pedido {pendingDelete?.order_number}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação é definitiva: o pedido sai do painel, some do financeiro/dashboard e não
+              pode ser recuperado. Para apenas organizar a lista, prefira arquivar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault()
+                void confirmDelete()
+              }}
+            >
+              {deleting ? 'Excluindo...' : 'Excluir definitivamente'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

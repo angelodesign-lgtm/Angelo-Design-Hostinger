@@ -119,6 +119,11 @@ export const cartService = {
 export const ordersService = {
   list: () => pb.collection('orders').getFullList<Order>({ sort: '-created' }),
   update: (id: string, data: Partial<Order>) => pb.collection('orders').update<Order>(id, data),
+  // Arquivar/desarquivar é só organização visual do painel: muda o campo
+  // `archived`, nunca o status de pagamento/produção nem o financeiro.
+  setArchived: (id: string, archived: boolean) =>
+    pb.collection('orders').update<Order>(id, { archived }),
+  remove: (id: string) => pb.collection('orders').delete(id),
 }
 
 export const couponsService = {
