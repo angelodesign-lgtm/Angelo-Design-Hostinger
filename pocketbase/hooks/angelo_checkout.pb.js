@@ -193,6 +193,136 @@ routerAdd(
   $apis.requireAuth(),
 )
 
+routerAdd('POST', '/backend/v1/angelo/shipping/quote', (e) => {
+  // Consulta de cotações do Melhor Envio (server-side: o token NUNCA chega ao
+  // navegador). Falha/timeout da API é tratado com aviso — nada quebra; sem
+  // token, responde como indisponível.
+  if (!e.auth) throw new ForbiddenError()
+  const body = e.requestInfo().body || {}
+  const cep = String(body.cep || '').replace(/\D/g, '')
+  if (cep.length !== 8) throw new BadRequestError('CEP inválido: informe os 8 dígitos')
+
+  const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
+  if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
+  const settings = rows[0]
+  if (!settings.getBool('shipping_melhor_envio_enabled'))
+    throw new BadRequestError('O Melhor Envio não está ativo nesta loja')
+
+  const envToken = String($os.getenv('MELHOR_ENVIO_TOKEN') || '').trim()
+  const token = envToken || String(settings.getString('melhor_envio_token') || '').trim()
+  if (!token)
+    return e.json(200, {
+      ok: false,
+      configured: false,
+      quotes: [],
+      message: 'Melhor Envio indisponível: o administrador ainda não configurou o token.',
+    })
+
+  // Endpoint correto por ambiente: token de teste Sandbox x produção.
+  const isSandbox = /^test_|_test$/i.test(token) || token.indexOf('sandbox') !== -1
+  const apiUrl = isSandbox
+    ? 'https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate'
+    : 'https://www.melhorenvio.com.br/api/v2/me/shipment/calculate'
+
+  let originCep = String(body.originCep || '').replace(/\D/g, '')
+  if (originCep.length !== 8) {
+    // CEP de origem: endereço cadastrado da loja (o dígito é extraído do texto).
+    originCep = String(settings.getString('shipping_pickup_address') || '').replace(/\D/g, '')
+    if (originCep.length < 8) originCep = ''
+  }
+  if (originCep.length !== 8)
+    return e.json(200, {
+      ok: false,
+      configured: true,
+      quotes: [],
+      message:
+        'Cadastre o CEP de origem da loja no endereço de retirada (Configurações → Frete e Entrega) para consultar o Melhor Envio.',
+    })
+
+  const products = Array.isArray(body.products) ? body.products : []
+  const payloadProducts = []
+  for (let i = 0; i < products.length; i++) {
+    const item = products[i] || {}
+    const width = Math.max(1, Number(item.width || 10))
+    const height = Math.max(1, Number(item.height || 10))
+    const length = Math.max(1, Number(item.length || 15))
+    payloadProducts.push({
+      id: String(i + 1),
+      width: width,
+      height: height,
+      length: length,
+      weight: Math.max(0.1, Number(item.weight || 0.3)),
+      insurance_value: Math.max(0, Number(item.price || 0)),
+      quantity: Math.max(1, Math.round(Number(item.quantity || 1))),
+    })
+  }
+  if (payloadProducts.length === 0)
+    throw new BadRequestError('Não foi possível calcular: carrinho vazio')
+
+  let response
+  try {
+    response = $http.send({
+      url: apiUrl + '?from=' + encodeURIComponent(originCep) + '&to=' + encodeURIComponent(cep),
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token,
+        'User-Agent': 'AngeloDesign/1.0',
+      },
+      body: JSON.stringify({ from: { postal_code: originCep }, to: { postal_code: cep }, products: payloadProducts }),
+      timeout: 25,
+    })
+  } catch (networkError) {
+    console.error('Melhor Envio quote request failed', networkError)
+    return e.json(200, {
+      ok: false,
+      configured: true,
+      quotes: [],
+      message: 'Não foi possível consultar as cotações do Melhor Envio agora. Tente novamente ou escolha outra opção de entrega.',
+    })
+  }
+  if (response.statusCode < 200 || response.statusCode >= 300 || !response.json) {
+    console.error('Melhor Envio quote error', response.statusCode, response.raw)
+    return e.json(200, {
+      ok: false,
+      configured: true,
+      quotes: [],
+      message:
+        'O Melhor Envio não retornou cotações (HTTP ' +
+        response.statusCode +
+        '). Escolha outra opção de entrega para concluir o pedido.',
+    })
+  }
+
+  // Resposta da API: array com {id, price, custom_price, company:{name}, delivery_time,
+  // delivery_range:{max}} por serviço. Filtra serviços sem preço.
+  const raw = Array.isArray(response.json) ? response.json : []
+  const quotes = []
+  for (let i = 0; i < raw.length && quotes.length < 20; i++) {
+    const entry = raw[i] || {}
+    const price = Number(entry.custom_price != null ? entry.custom_price : entry.price || 0)
+    if (!(price > 0)) continue
+    const company = (entry.company && (entry.company.name || entry.company.real_name)) || ''
+    const serviceName = entry.name || ''
+    let days = 0
+    if (entry.delivery_time) days = Math.ceil(Number(entry.delivery_time) / 86400)
+    else if (entry.delivery_range && Number(entry.delivery_range.max) > 0)
+      days = Number(entry.delivery_range.max)
+    quotes.push({
+      id: String(entry.id || i),
+      label: (company ? company + ' — ' : '') + serviceName,
+      company: String(company),
+      service: String(serviceName),
+      price: Math.round((price + Number.EPSILON) * 100) / 100,
+      days: days,
+      deliveryTime: Number(entry.delivery_time || 0),
+    })
+  }
+
+  return e.json(200, { ok: quotes.length > 0, configured: true, quotes: quotes, message: quotes.length > 0 ? '' : 'Nenhuma cotação disponível para este CEP. Escolha outra opção de entrega.' })
+})
+
 routerAdd('GET', '/backend/v1/angelo/config', (e) => {
   const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
   if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
@@ -208,6 +338,10 @@ routerAdd('GET', '/backend/v1/angelo/config', (e) => {
   // Versão do arquivo de identidade: o updated do registro muda a cada save e
   // vira ?v= nas URLs de logo/favicon, derrotando o cache teimoso do navegador.
   const version = settings.getString('updated')
+  // ===== Frete e entrega: estado das 3 opções (o token NUNCA é devolvido) ==
+  const meEnvToken = String($os.getenv('MELHOR_ENVIO_TOKEN') || '').trim()
+  const meConfigured =
+    meEnvToken !== '' || String(settings.getString('melhor_envio_token') || '').trim() !== ''
   return e.json(200, {
     version: version,
     cashbackPercent: settings.getFloat('cashback_percent'),
@@ -217,6 +351,13 @@ routerAdd('GET', '/backend/v1/angelo/config', (e) => {
     whatsapp: settings.getString('whatsapp'),
     siteLogo: fileUrl('site_logo'),
     siteFavicon: fileUrl('site_favicon'),
+    shipping: {
+      pickupEnabled: settings.getBool('shipping_pickup_enabled'),
+      localEnabled: settings.getBool('shipping_local_enabled'),
+      melhorEnvioEnabled: settings.getBool('shipping_melhor_envio_enabled'),
+      melhorEnvioConfigured: meConfigured,
+      pickupAddress: settings.getString('shipping_pickup_address'),
+    },
   })
 })
 
