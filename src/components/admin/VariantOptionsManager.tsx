@@ -1,21 +1,41 @@
+import { useState } from 'react'
 import { Plus, Trash2, X } from 'lucide-react'
 import type { Product, ProductVariantOptionType } from '@/lib/types'
+import { normalizeVariantOptions } from '@/lib/types'
+import { money } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 interface VariantOptionsManagerProps {
-  value?: ProductVariantOptionType[]
+  // Aceita também o formato legado (array de strings) — normalizado aqui.
+  value?: unknown
   onChange: (value: ProductVariantOptionType[]) => void
-  // Produto em edição (usado apenas para os ids de campo acessíveis).
+  // Produto em edição (reservado para ids de campo acessíveis).
   product?: Partial<Product> | null
 }
 
+// Aceita vírgula OU ponto como separador decimal ("1,50" === "1.50").
+// Vazio/inválido vira 0 — opção sem adicional.
+const parsePriceText = (raw: string): number => {
+  const normalized = String(raw || '')
+    .trim()
+    .replace(',', '.')
+  if (!normalized) return 0
+  const value = Number.parseFloat(normalized)
+  if (!Number.isFinite(value) || value < 0) return 0
+  return Math.round(value * 100) / 100
+}
+
 // Gerenciador de variações personalizadas do produto: cada tipo tem um rótulo
-// (ex.: "Tamanho", "Acabamento", "Quantidade", "Material", "Cor") e uma lista
-// de opções (ex.: P, M, G). Persistido como array JSON no campo variant_options.
+// (ex.: "Tamanho", "Acabamento") e uma lista de opções { label, price } — o
+// price é o valor adicional em R$ somado ao preço base do produto na loja.
+// Persistido como array JSON no campo variant_options.
 export function VariantOptionsManager({ value, onChange }: VariantOptionsManagerProps) {
-  const options = value ?? []
+  const options = normalizeVariantOptions(value)
+  // Texto bruto digitado no campo do adicional, por opção — permite digitar
+  // "1," sem o campo pular para "1" a cada tecla.
+  const [priceText, setPriceText] = useState<Record<string, string>>({})
 
   const addType = () => onChange([...options, { label: '', options: [] }])
 
@@ -27,23 +47,41 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
   const addOption = (index: number) =>
     onChange(
       options.map((item, current) =>
-        current === index ? { ...item, options: [...item.options, ''] } : item,
+        current === index ? { ...item, options: [...item.options, { label: '', price: 0 }] } : item,
       ),
     )
 
-  const updateOption = (typeIndex: number, optionIndex: number, optionValue: string) =>
+  const updateOptionLabel = (typeIndex: number, optionIndex: number, label: string) =>
     onChange(
       options.map((item, current) =>
         current === typeIndex
           ? {
               ...item,
               options: item.options.map((option, optionCurrent) =>
-                optionCurrent === optionIndex ? optionValue : option,
+                optionCurrent === optionIndex ? { ...option, label } : option,
               ),
             }
           : item,
       ),
     )
+
+  const updateOptionPrice = (typeIndex: number, optionIndex: number, raw: string) => {
+    const key = `${typeIndex}:${optionIndex}`
+    setPriceText((current) => ({ ...current, [key]: raw }))
+    const price = parsePriceText(raw)
+    onChange(
+      options.map((item, current) =>
+        current === typeIndex
+          ? {
+              ...item,
+              options: item.options.map((option, optionCurrent) =>
+                optionCurrent === optionIndex ? { ...option, price } : option,
+              ),
+            }
+          : item,
+      ),
+    )
+  }
 
   const removeOption = (typeIndex: number, optionIndex: number) =>
     onChange(
@@ -63,8 +101,8 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
         <p className="text-sm font-semibold text-foreground">Nenhuma variação personalizada</p>
         <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
           Crie tipos de escolha para o cliente, como Tamanho (P, M, G), Acabamento (Fosco,
-          Brilhante), Quantidade, Material ou Cor. Produto sem variações continua sendo vendido como
-          item único.
+          Brilhante), Quantidade, Material ou Cor. Cada opção pode ter um valor adicional em R$ que
+          entra no preço final. Produto sem variações continua sendo vendido como item único.
         </p>
         <Button size="sm" variant="outline" className="mt-3" onClick={addType}>
           <Plus className="mr-1.5 h-4 w-4" />
@@ -102,29 +140,61 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
             </Button>
           </div>
           {type.options.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {type.options.map((option, optionIndex) => (
-                <span
-                  key={optionIndex}
-                  className="inline-flex items-center gap-1 rounded-full border border-border bg-white py-1 pl-3 pr-1 text-xs font-semibold"
-                >
-                  <input
-                    className="w-16 bg-transparent text-xs outline-none"
-                    value={option}
-                    placeholder="Opção"
-                    aria-label={`Opção ${optionIndex + 1} de ${type.label || 'variação'}`}
-                    onChange={(event) => updateOption(index, optionIndex, event.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="grid h-5 w-5 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"
-                    aria-label={`Remover opção ${option || optionIndex + 1}`}
-                    onClick={() => removeOption(index, optionIndex)}
+            <div className="mt-3 space-y-2">
+              <div className="hidden gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[1fr_150px_84px_28px]">
+                <span>Opção</span>
+                <span>Valor adicional</span>
+                <span>Na loja</span>
+                <span />
+              </div>
+              {type.options.map((option, optionIndex) => {
+                const priceKey = `${index}:${optionIndex}`
+                const text =
+                  priceText[priceKey] ??
+                  (option.price ? String(option.price).replace('.', ',') : '')
+                return (
+                  <div
+                    key={optionIndex}
+                    className="grid gap-2 rounded-xl border border-border bg-white p-2 sm:grid-cols-[1fr_150px_84px_28px] sm:items-center"
                   >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
+                    <Input
+                      value={option.label}
+                      placeholder="Ex.: G"
+                      aria-label={`Opção ${optionIndex + 1} de ${type.label || 'variação'}`}
+                      onChange={(event) =>
+                        updateOptionLabel(index, optionIndex, event.target.value)
+                      }
+                      className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0"
+                    />
+                    <div className="relative">
+                      <Input
+                        inputMode="decimal"
+                        value={text}
+                        placeholder="0,00"
+                        aria-label={`Valor adicional da opção ${option.label || optionIndex + 1}`}
+                        onChange={(event) =>
+                          updateOptionPrice(index, optionIndex, event.target.value)
+                        }
+                        className="h-9 pr-9"
+                      />
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                        R$
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold text-primary">
+                      {option.price ? `+${money(option.price)}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"
+                      aria-label={`Remover opção ${option.label || optionIndex + 1}`}
+                      onClick={() => removeOption(index, optionIndex)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           )}
           {type.options.length === 0 && (
