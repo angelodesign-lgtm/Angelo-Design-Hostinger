@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, ListFilter, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { Product, ProductCategory } from '@/lib/types'
 import { productCategoriesService, productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { PageIntro } from '@/components/PageIntro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ export default function ShopPage() {
   const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState('featured')
   const [dbCategories, setDbCategories] = useState<ProductCategory[]>([])
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const search = searchParams.get('busca') ?? ''
   const category = searchParams.get('categoria') ?? 'Todos'
 
@@ -40,20 +42,52 @@ export default function ShopPage() {
       .catch(() => setDbCategories([]))
   }, [])
 
-  const categories = useMemo(
-    () => [
-      'Todos',
-      ...(dbCategories.length > 0
-        ? dbCategories.map((item) => item.name)
-        : Array.from(new Set(products.map((product) => product.category)))),
-    ],
-    [products, dbCategories],
-  )
+  // Hierarquia pai -> subcategorias (campo `parent` guarda o NOME da pai).
+  const categoryTree = useMemo(() => {
+    const source: Array<{ name: string; children: ProductCategory[] }> = []
+    const fallbackNames = Array.from(
+      new Set(products.map((product) => product.category).filter(Boolean)),
+    )
+    const items =
+      dbCategories.length > 0
+        ? dbCategories.map((item) => ({ id: item.id, name: item.name, parent: item.parent }))
+        : fallbackNames.map((name, index) => ({
+            id: `fallback-${index}`,
+            name,
+            parent: undefined as string | undefined,
+          }))
+    for (const item of items) {
+      if (item.parent) continue
+      source.push({
+        name: item.name,
+        children: items
+          .filter((child) => child.parent === item.id)
+          .map((child) => ({
+            id: child.id,
+            name: child.name,
+            parent: child.parent,
+            active: true,
+            sort: 0,
+            created: '',
+            updated: '',
+          })),
+      })
+    }
+    return source
+  }, [products, dbCategories])
+
+  // Selecionar a categoria pai na loja inclui os produtos das subcategorias.
+  const matchedCategories = useMemo(() => {
+    if (category === 'Todos') return null
+    const parent = categoryTree.find((item) => item.name === category)
+    return parent ? [parent.name, ...parent.children.map((child) => child.name)] : [category]
+  }, [categoryTree, category])
+
   const filtered = useMemo(() => {
     const term = search.toLocaleLowerCase('pt-BR')
     const result = products.filter(
       (product) =>
-        (category === 'Todos' || product.category === category) &&
+        (!matchedCategories || matchedCategories.includes(product.category)) &&
         (!term ||
           `${product.name} ${product.short_description} ${product.category}`
             .toLocaleLowerCase('pt-BR')
@@ -65,7 +99,7 @@ export default function ShopPage() {
       if (sort === 'name') return a.name.localeCompare(b.name, 'pt-BR')
       return Number(b.featured) - Number(a.featured)
     })
-  }, [products, category, search, sort])
+  }, [products, matchedCategories, search, sort])
 
   const setParam = (key: string, value?: string) => {
     const next = new URLSearchParams(searchParams)
@@ -73,6 +107,70 @@ export default function ShopPage() {
     else next.set(key, value)
     setSearchParams(next)
   }
+
+  const pickCategory = (value?: string) => {
+    setParam('categoria', value)
+    setDrawerOpen(false)
+  }
+
+  const sidebarContent = (
+    <nav aria-label="Categorias" className="space-y-1">
+      <button
+        onClick={() => pickCategory()}
+        className={cn(
+          'flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition',
+          category === 'Todos'
+            ? 'bg-primary text-white hover:bg-primary/90'
+            : 'text-foreground hover:bg-muted',
+        )}
+      >
+        Todas as categorias
+      </button>
+      {categoryTree.map((item) => (
+        <div key={item.name}>
+          <button
+            onClick={() => pickCategory(item.name)}
+            className={cn(
+              'flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition',
+              category === item.name
+                ? 'bg-primary text-white hover:bg-primary/90'
+                : 'text-foreground hover:bg-muted',
+            )}
+          >
+            {item.name}
+            {item.children.length > 0 && (
+              <span
+                className={cn(
+                  'text-[10px] font-bold',
+                  category === item.name ? 'text-white/70' : 'text-muted-foreground',
+                )}
+              >
+                {item.children.length}
+              </span>
+            )}
+          </button>
+          {item.children.length > 0 && (
+            <div className="ml-4 border-l border-border pl-3">
+              {item.children.map((child) => (
+                <button
+                  key={child.id}
+                  onClick={() => pickCategory(child.name)}
+                  className={cn(
+                    'block w-full rounded-xl px-3 py-2 text-left text-sm transition',
+                    category === child.name
+                      ? 'bg-primary/10 font-semibold text-primary'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {child.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </nav>
+  )
 
   return (
     <>
@@ -101,6 +199,22 @@ export default function ShopPage() {
                 </button>
               )}
             </div>
+            {/* Mobile: barra retrátil de categorias em drawer lateral. */}
+            <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="h-12 rounded-2xl lg:hidden">
+                  <ListFilter className="mr-2 h-4 w-4" />
+                  Categorias
+                  <ChevronDown className="ml-1 h-4 w-4" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle className="font-display text-lg font-bold">Categorias</SheetTitle>
+                </SheetHeader>
+                <div className="px-4 pb-6">{sidebarContent}</div>
+              </SheetContent>
+            </Sheet>
             <Select value={sort} onValueChange={setSort}>
               <SelectTrigger className="h-12 w-full rounded-2xl lg:w-[220px]">
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
@@ -114,56 +228,53 @@ export default function ShopPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-            {categories.map((item) => (
-              <Button
-                key={item}
-                variant="ghost"
-                size="sm"
-                onClick={() => setParam('categoria', item)}
-                className={cn(
-                  'shrink-0 rounded-full px-4',
-                  category === item
-                    ? 'bg-primary text-white hover:bg-primary/90 hover:text-white'
-                    : 'bg-muted/60',
-                )}
-              >
-                {item}
-              </Button>
-            ))}
-          </div>
         </div>
 
-        {loading ? (
-          <LoadingState label="Carregando catálogo..." />
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={Search}
-            title="Nenhum produto encontrado"
-            description="Tente outro termo ou remova os filtros para ver todo o catálogo."
-            actionLabel="Limpar filtros"
-            onAction={() => setSearchParams({})}
-          />
-        ) : (
-          <>
-            <div className="mb-6 flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                <strong className="text-foreground">{filtered.length}</strong>{' '}
-                {filtered.length === 1 ? 'resultado' : 'resultados'}
+        <div className="flex flex-col gap-8 lg:flex-row">
+          {/* Desktop: barra lateral fixa de categorias à esquerda. */}
+          <aside className="hidden w-60 shrink-0 lg:block">
+            <div className="sticky top-24 rounded-3xl border border-border/70 bg-white p-3 shadow-sm">
+              <p className="px-4 pb-2 pt-2 font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                Categorias
               </p>
-              {(search || category !== 'Todos') && (
-                <Button variant="ghost" size="sm" onClick={() => setSearchParams({})}>
-                  Limpar filtros <X className="ml-1 h-4 w-4" />
-                </Button>
-              )}
+              {sidebarContent}
             </div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filtered.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </>
-        )}
+          </aside>
+
+          <div className="min-w-0 flex-1">
+            {loading ? (
+              <LoadingState label="Carregando catálogo..." />
+            ) : filtered.length === 0 ? (
+              <EmptyState
+                icon={Search}
+                title="Nenhum produto encontrado"
+                description="Tente outro termo ou remova os filtros para ver todo o catálogo."
+                actionLabel="Limpar filtros"
+                onAction={() => setSearchParams({})}
+              />
+            ) : (
+              <>
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">
+                    <strong className="text-foreground">{filtered.length}</strong>{' '}
+                    {filtered.length === 1 ? 'resultado' : 'resultados'}
+                    {category !== 'Todos' && <span className="text-foreground"> · {category}</span>}
+                  </p>
+                  {(search || category !== 'Todos') && (
+                    <Button variant="ghost" size="sm" onClick={() => setSearchParams({})}>
+                      Limpar filtros <X className="ml-1 h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+                <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                  {filtered.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </section>
     </>
   )

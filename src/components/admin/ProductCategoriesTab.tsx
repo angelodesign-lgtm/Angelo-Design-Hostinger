@@ -1,258 +1,289 @@
-import { useEffect, useState } from 'react'
-import { Pencil, Plus, Tags, Trash2 } from 'lucide-react'
-import type { ProductCategory } from '@/lib/types'
-import { productCategoriesService } from '@/services/store'
-import { errorMessage } from '@/lib/format'
-import { LoadingState } from '@/components/LoadingState'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { useToast } from '@/hooks/use-toast'
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { LoadingState } from '@/components/LoadingState'
+import { EmptyState } from '@/components/EmptyState'
+import { errorMessage } from '@/lib/format'
+import { productCategoriesService } from '@/services/store'
+import type { ProductCategory } from '@/lib/types'
 
-// Sub-aba "Categorias" dentro da página de Produtos: mesmo CRUD da antiga
-// página /painel/categorias (criar, editar, ativar/desativar e excluir com
-// aviso sobre produtos vinculados), sem o cabeçalho de página próprio.
-export default function ProductCategoriesTab({ onChanged }: { onChanged?: () => void }) {
-  const { toast } = useToast()
+// Categorias de produto no painel: árvore pai → subcategorias (1 nível).
+// "parent" guarda o ID da categoria-pai; vazio = categoria principal.
+interface CategoryNode {
+  category: ProductCategory
+  children: ProductCategory[]
+}
+
+function buildTree(categories: ProductCategory[]): CategoryNode[] {
+  const roots = categories.filter((c) => !c.parent)
+  const childrenOf = (id: string) => categories.filter((c) => c.parent === id)
+  return roots.map((category) => ({ category, children: childrenOf(category.id) }))
+}
+
+export function ProductCategoriesTab() {
   const [categories, setCategories] = useState<ProductCategory[]>([])
   const [loading, setLoading] = useState(true)
-  const [editing, setEditing] = useState<Partial<ProductCategory> | null>(null)
-  const [deleting, setDeleting] = useState<ProductCategory | null>(null)
   const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [form, setForm] = useState({ name: '', parent: '', sort: 0, active: true })
 
-  const load = () =>
-    productCategoriesService
-      .list()
-      .then(setCategories)
-      .catch((error) =>
-        toast({
-          variant: 'destructive',
-          title: 'Erro ao carregar as categorias',
-          description: errorMessage(error),
-        }),
-      )
-      .finally(() => setLoading(false))
+  const load = async () => {
+    setLoading(true)
+    try {
+      setCategories(await productCategoriesService.list())
+    } catch (err) {
+      toast({ title: 'Erro ao carregar categorias', description: errorMessage(err) })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
-    void load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    load()
   }, [])
 
-  const field = <K extends keyof ProductCategory>(key: K, value: ProductCategory[K]) =>
-    setEditing((item) => (item ? { ...item, [key]: value } : item))
+  const resetForm = () => {
+    setEditingId(null)
+    setForm({ name: '', parent: '', sort: 0, active: true })
+  }
 
-  const openNew = () => setEditing({ name: '', sort: categories.length + 1, active: true })
+  const startEdit = (category: ProductCategory) => {
+    setEditingId(category.id)
+    setForm({
+      name: category.name,
+      parent: category.parent ?? '',
+      sort: category.sort ?? 0,
+      active: category.active,
+    })
+  }
 
-  const save = async () => {
-    if (!editing) return
-    const name = editing.name?.trim() ?? ''
-    if (!name) return toast({ variant: 'destructive', title: 'Informe o nome da categoria' })
+  // Categorias candidatas a pai: exclui a própria (não pode ser pai de si
+  // mesma) e as subcategorias existentes (1 nível de hierarquia).
+  const parentOptions = useMemo(
+    () => categories.filter((c) => c.id !== editingId && !c.parent),
+    [categories, editingId],
+  )
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!form.name.trim()) {
+      toast({ title: 'Informe o nome da categoria' })
+      return
+    }
     setSaving(true)
     try {
       const data = {
-        name,
-        sort: Number(editing.sort ?? 0),
-        active: Boolean(editing.active),
+        name: form.name.trim(),
+        parent: form.parent || '',
+        sort: Number(form.sort) || 0,
+        active: form.active,
       }
-      if (editing.id) await productCategoriesService.update(editing.id, data)
-      else await productCategoriesService.create(data)
-      setEditing(null)
+      if (editingId) {
+        await productCategoriesService.update(editingId, data)
+        toast({ title: 'Categoria atualizada' })
+      } else {
+        await productCategoriesService.create(data)
+        toast({ title: 'Categoria criada' })
+      }
+      resetForm()
       await load()
-      onChanged?.()
-      toast({ title: editing.id ? 'Categoria atualizada' : 'Categoria cadastrada' })
-    } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Não foi possível salvar',
-        description: errorMessage(error),
-      })
+    } catch (err) {
+      toast({ title: 'Erro ao salvar categoria', description: errorMessage(err) })
     } finally {
       setSaving(false)
     }
   }
 
-  const remove = async () => {
-    if (!deleting) return
+  const handleDelete = async (category: ProductCategory) => {
+    if (
+      !window.confirm(
+        `Excluir a categoria "${category.name}"? As subcategorias ficam como categorias principais.`,
+      )
+    )
+      return
     try {
-      await productCategoriesService.remove(deleting.id)
-      setCategories((items) => items.filter((item) => item.id !== deleting.id))
-      onChanged?.()
+      // Subcategorias perdem o pai em vez de desaparecer.
+      const children = categories.filter((c) => c.parent === category.id)
+      await Promise.all(
+        children.map((child) => productCategoriesService.update(child.id, { parent: '' })),
+      )
+      await productCategoriesService.remove(category.id)
+      if (editingId === category.id) resetForm()
       toast({ title: 'Categoria excluída' })
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Erro ao excluir', description: errorMessage(error) })
-    } finally {
-      setDeleting(null)
+      await load()
+    } catch (err) {
+      toast({ title: 'Erro ao excluir categoria', description: errorMessage(err) })
     }
   }
 
-  const toggleActive = async (category: ProductCategory, value: boolean) => {
-    setCategories((items) =>
-      items.map((item) => (item.id === category.id ? { ...item, active: value } : item)),
-    )
+  const toggleActive = async (category: ProductCategory) => {
     try {
-      await productCategoriesService.update(category.id, { active: value })
-      onChanged?.()
-      toast({ title: value ? 'Categoria ativada' : 'Categoria ocultada da loja' })
-    } catch (error) {
-      setCategories((items) =>
-        items.map((item) => (item.id === category.id ? { ...item, active: !value } : item)),
-      )
-      toast({
-        variant: 'destructive',
-        title: 'Erro ao atualizar',
-        description: errorMessage(error),
-      })
+      await productCategoriesService.update(category.id, { active: !category.active })
+      await load()
+    } catch (err) {
+      toast({ title: 'Erro ao atualizar categoria', description: errorMessage(err) })
     }
   }
+
+  const tree = buildTree(categories)
 
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted-foreground">
-          Categorias usadas no cadastro de produtos e nos filtros da loja. Inativas somem da loja.
-        </p>
-        <Button onClick={openNew}>
-          <Plus className="mr-2 h-4 w-4" />
-          Nova categoria
-        </Button>
-      </div>
-      {loading ? (
-        <LoadingState />
-      ) : categories.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
-          <Tags className="mx-auto h-10 w-10 text-muted-foreground/50" />
-          <p className="mt-3 font-display text-lg font-bold">Nenhuma categoria cadastrada</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Enquanto não houver categorias, a loja usa as categorias já presentes nos produtos.
+    <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border bg-card p-4 self-start">
+        <h3 className="font-semibold text-sm">
+          {editingId ? 'Editar categoria' : 'Nova categoria'}
+        </h3>
+        <div className="space-y-1.5">
+          <Label htmlFor="cat-name">Nome *</Label>
+          <Input
+            id="cat-name"
+            value={form.name}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            placeholder="Ex.: Cartões de visita"
+            required
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Categoria pai (opcional)</Label>
+          <Select
+            value={form.parent || 'none'}
+            onValueChange={(value) =>
+              setForm((f) => ({ ...f, parent: value === 'none' ? '' : value }))
+            }
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Nenhuma (categoria principal)" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Nenhuma (categoria principal)</SelectItem>
+              {parentOptions.map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  {category.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Escolha uma categoria principal para criar uma subcategoria.
           </p>
-          <Button className="mt-5" onClick={openNew}>
-            <Plus className="mr-2 h-4 w-4" />
-            Cadastrar categoria
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="cat-sort">Ordem</Label>
+          <Input
+            id="cat-sort"
+            type="number"
+            value={form.sort}
+            onChange={(e) => setForm((f) => ({ ...f, sort: Number(e.target.value) }))}
+          />
+        </div>
+        <div className="flex items-center justify-between rounded-md border p-3">
+          <Label htmlFor="cat-active" className="cursor-pointer">
+            Ativa (aparece na loja)
+          </Label>
+          <Switch
+            id="cat-active"
+            checked={form.active}
+            onCheckedChange={(checked) => setForm((f) => ({ ...f, active: checked }))}
+          />
+        </div>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={saving} className="flex-1">
+            {saving ? 'Salvando…' : editingId ? 'Salvar alterações' : 'Criar categoria'}
           </Button>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm">
-          {categories.map((category) => (
-            <div
-              key={category.id}
-              className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4 last:border-b-0"
-            >
-              <span className="w-10 text-xs font-bold text-muted-foreground">#{category.sort}</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-base font-bold">{category.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {category.active ? 'Visível na loja' : 'Oculta na loja'}
-                </p>
-              </div>
-              <label className="flex items-center gap-2 text-xs font-semibold">
-                <Checkbox
-                  checked={category.active}
-                  onCheckedChange={(value) => void toggleActive(category, Boolean(value))}
-                />
-                Ativa
-              </label>
-              <Button variant="outline" size="sm" onClick={() => setEditing(category)}>
-                <Pencil className="mr-1 h-4 w-4" />
-                Editar
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-destructive"
-                onClick={() => setDeleting(category)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="font-display text-2xl">
-              {editing?.id ? 'Editar categoria' : 'Nova categoria'}
-            </DialogTitle>
-            <DialogDescription>
-              O nome aparece no cadastro de produtos e nos filtros da loja.
-            </DialogDescription>
-          </DialogHeader>
-          {editing && (
-            <div className="grid gap-4">
-              <div className="space-y-2">
-                <Label>Nome *</Label>
-                <Input
-                  value={editing.name ?? ''}
-                  onChange={(event) => field('name', event.target.value)}
-                  placeholder="Ex.: Comunicação visual"
-                />
-              </div>
-              <div className="flex items-end gap-4">
-                <div className="w-32 space-y-2">
-                  <Label>Ordem</Label>
-                  <Input
-                    type="number"
-                    value={editing.sort ?? 0}
-                    onChange={(event) => field('sort', Number(event.target.value))}
-                  />
-                </div>
-                <label className="flex items-center gap-2 pb-2 text-sm font-semibold">
-                  <Checkbox
-                    checked={editing.active}
-                    onCheckedChange={(value) => field('active', Boolean(value))}
-                  />
-                  Categoria ativa
-                </label>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setEditing(null)}>
+          {editingId && (
+            <Button type="button" variant="outline" onClick={resetForm}>
               Cancelar
             </Button>
-            <Button onClick={save} disabled={saving}>
-              {saving ? 'Salvando...' : 'Salvar categoria'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          )}
+        </div>
+      </form>
 
-      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir a categoria "{deleting?.name}"?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Produtos que já usam esta categoria mantêm o nome antigo e precisam ser
-              reclassificados. Esta ação não pode ser desfeita.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={remove} className="bg-destructive hover:bg-destructive/90">
-              Excluir
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+      <div className="rounded-lg border bg-card">
+        {loading ? (
+          <LoadingState />
+        ) : categories.length === 0 ? (
+          <EmptyState
+            title="Nenhuma categoria"
+            description="Cadastre a primeira categoria ao lado — ela aparece na loja."
+          />
+        ) : (
+          <div className="divide-y">
+            {tree.map((node) => (
+              <div key={node.category.id} className="p-3">
+                <CategoryRow
+                  category={node.category}
+                  childCount={node.children.length}
+                  onEdit={() => startEdit(node.category)}
+                  onDelete={() => handleDelete(node.category)}
+                  onToggle={() => toggleActive(node.category)}
+                />
+                {node.children.length > 0 && (
+                  <div className="ml-6 mt-1 space-y-1 border-l pl-3">
+                    {node.children.map((child) => (
+                      <CategoryRow
+                        key={child.id}
+                        category={child}
+                        onEdit={() => startEdit(child)}
+                        onDelete={() => handleDelete(child)}
+                        onToggle={() => toggleActive(child)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface CategoryRowProps {
+  category: ProductCategory
+  childCount?: number
+  onEdit: () => void
+  onDelete: () => void
+  onToggle: () => void
+}
+
+function CategoryRow({ category, childCount, onEdit, onDelete, onToggle }: CategoryRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-2 py-1.5">
+      <div className="min-w-0">
+        <span className="font-medium text-sm">{category.name}</span>
+        {childCount ? (
+          <span className="ml-2 text-xs text-muted-foreground">
+            {childCount} subcategoria{childCount > 1 ? 's' : ''}
+          </span>
+        ) : null}
+        {!category.active && (
+          <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+            inativa
+          </span>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button variant="ghost" size="sm" onClick={onToggle}>
+          {category.active ? 'Desativar' : 'Ativar'}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onEdit}>
+          Editar
+        </Button>
+        <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>
+          Excluir
+        </Button>
+      </div>
+    </div>
   )
 }
