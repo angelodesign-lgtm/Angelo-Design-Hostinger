@@ -53,16 +53,66 @@ export interface ProductVariant {
   stock: number
 }
 
+// Opção dentro de um tipo de variação personalizada: rótulo exibido na loja e
+// valor adicional (R$) somado ao preço base do produto (0 quando sem adicional).
+export interface ProductVariantOption {
+  label: string
+  price?: number
+}
+
 // Tipo de variação personalizado do produto (ex.: Quantidade, Acabamento,
 // Tamanho, Material, Cor) e a opção escolhida pelo cliente na loja.
 export interface ProductVariantOptionType {
   label: string
-  options: string[]
+  options: ProductVariantOption[]
+}
+
+// Aceita o formato legado (array de strings, v0.0.60) e normaliza para o atual
+// com preço por opção — produtos salvos antes da feature continuam funcionando.
+export function normalizeVariantOptions(value: unknown): ProductVariantOptionType[] {
+  if (!Array.isArray(value)) return []
+  return value.map((type) => {
+    const raw = (type ?? {}) as { label?: unknown; options?: unknown }
+    const rawOptions = Array.isArray(raw.options) ? raw.options : []
+    return {
+      label: String(raw.label ?? ''),
+      options: rawOptions.map((option) => {
+        if (typeof option === 'string') return { label: option, price: 0 }
+        const obj = (option ?? {}) as { label?: unknown; price?: unknown }
+        return { label: String(obj.label ?? ''), price: Number(obj.price ?? 0) || 0 }
+      }),
+    }
+  })
 }
 
 export interface ChosenVariantOption {
   label: string
   value: string
+  price?: number
+}
+
+// Soma os adicionais de preço das opções escolhidas na loja sobre o preço base:
+// para cada escolha, localiza a opção no cadastro do produto e soma seu price.
+// O valor do cliente é sempre revalidado no servidor contra esse mesmo cadastro.
+export function sumOptionExtras(
+  variantOptions: ProductVariantOptionType[] | undefined,
+  chosen: ChosenVariantOption[] | undefined,
+): number {
+  const catalog = normalizeVariantOptions(variantOptions)
+  if (catalog.length === 0) return 0
+  let extras = 0
+  for (const pick of chosen ?? []) {
+    if (!pick?.label || !pick.value) continue
+    const type = catalog.find(
+      (item) => item.label.trim().toLowerCase() === pick.label.toLowerCase(),
+    )
+    if (!type) continue
+    const option = type.options.find(
+      (item) => item.label.trim().toLowerCase() === pick.value.toLowerCase(),
+    )
+    if (option && option.price) extras += Number(option.price)
+  }
+  return Math.round(extras * 100) / 100
 }
 
 export type ProductUnitType = 'unidade' | 'metro'
