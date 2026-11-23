@@ -117,11 +117,7 @@ export default function CartPage() {
                         </span>
                       </div>
                     ) : null}
-                    {(!item.size || !item.material) && !item.options?.length ? null : (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {[item.size, item.material, item.finish].filter(Boolean).join(' • ')}
-                      </p>
-                    )}
+
                     {item.options && item.options.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {item.options.map((option) => (

@@ -90,15 +90,20 @@ export function documentFromOrder(order: Order): {
     const lineTotal = metered
       ? Number((item.unit_price * (item.measurement ?? 0)).toFixed(2))
       : Number(item.line_total ?? 0)
+    // Descrição inclui as opções escolhidas (com adicional, quando houver).
+    const optionText = (item.options ?? [])
+      .filter((option) => option.label && option.value)
+      .map((option) =>
+        option.price
+          ? `${option.label}: ${option.value} (+R$ ${option.price})`
+          : `${option.label}: ${option.value}`,
+      )
+      .join(', ')
     const description = metered
-      ? `${item.name} — ${item.measurement} ${item.unit_label || 'm'} (${item.size ?? ''}, ${
-          item.material ?? ''
-        }, ${item.finish ?? ''})`
+      ? `${item.name} — ${item.measurement} ${item.unit_label || 'm'}${optionText ? ` (${optionText})` : ''}`
           .replace(/\s+/g, ' ')
           .trim()
-      : `${item.name} — ${item.size ?? ''}${item.material ? `, ${item.material}` : ''}${
-          item.finish ? `, ${item.finish}` : ''
-        }`
+      : `${item.name}${optionText ? ` — ${optionText}` : ''}`
     return {
       description,
       quantity: metered ? 1 : item.quantity,

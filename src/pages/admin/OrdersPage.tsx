@@ -89,7 +89,16 @@ export default function OrdersPage() {
           item.unit_type === 'metro' && item.measurement
             ? ` (${item.measurement} ${item.unit_label || 'm'})`
             : ''
-        return `• ${qty(item.quantity)}x ${item.name}${meterInfo} — ${item.size}, ${item.material}, ${item.finish}`
+        // Opções escolhidas com o adicional de cada uma (ex.: Acabamento: Verniz (+R$ 15,00)).
+        const optionInfo = (item.options ?? [])
+          .filter((option) => option.label && option.value)
+          .map((option) =>
+            option.price
+              ? `${option.label}: ${option.value} (+${money(option.price)})`
+              : `${option.label}: ${option.value}`,
+          )
+          .join(', ')
+        return `• ${qty(item.quantity)}x ${item.name}${meterInfo}${optionInfo ? ` — ${optionInfo}` : ''}`
       }),
       '',
       `Total: ${money(order.total)}`,
@@ -261,7 +270,7 @@ export default function OrdersPage() {
                 <div className="mt-3 space-y-3">
                   {selected.items.map((item) => (
                     <div
-                      key={`${item.product_id}:${item.variant_id}`}
+                      key={`${item.product_id}:${item.options?.map((option) => option.value).join('-') ?? ''}`}
                       className="flex gap-3 border-t border-border pt-3 first:border-0 first:pt-0"
                     >
                       <img
@@ -279,7 +288,14 @@ export default function OrdersPage() {
                           )}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {item.size} • {item.material} • {item.finish}
+                          {(item.options ?? [])
+                            .filter((option) => option.label && option.value)
+                            .map((option) =>
+                              option.price
+                                ? `${option.label}: ${option.value} (+${money(option.price)})`
+                                : `${option.label}: ${option.value}`,
+                            )
+                            .join(' • ')}
                         </p>
                       </div>
                       <span className="text-sm font-semibold">{money(item.line_total)}</span>

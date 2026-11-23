@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  Info,
-  MoreHorizontal,
-  PackagePlus,
-  Pencil,
-  Plus,
-  Ruler,
-  Search,
-  Tags,
-  Trash2,
-} from 'lucide-react'
+import { Info, MoreHorizontal, Pencil, Plus, Ruler, Search, Tags, Trash2 } from 'lucide-react'
 import type {
   Product,
   ProductCategory,
@@ -604,111 +594,6 @@ export default function ProductsPage() {
                     Destaque aparece na seção "Produtos em destaque" da home; Novidade exibe um selo
                     "Novidade" no cartão do produto.
                   </p>
-                </div>
-              </div>
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="font-display font-bold">Variações</h3>
-                    <p className="text-xs text-muted-foreground">
-                      Tamanho, material, acabamento e adicionais.
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      updateField('variants', [
-                        ...(editing.variants ?? []),
-                        {
-                          ...blankVariant(),
-                          id: `var-${Date.now()}`,
-                        },
-                      ])
-                    }
-                  >
-                    <PackagePlus className="mr-2 h-4 w-4" />
-                    Adicionar variação
-                  </Button>
-                </div>
-                <div className="space-y-3">
-                  {editing.variants?.map((variant, index) => (
-                    <div
-                      key={variant.id}
-                      className="grid gap-3 rounded-2xl bg-muted/60 p-4 sm:grid-cols-2 lg:grid-cols-3"
-                    >
-                      <div>
-                        <Label className="text-xs">Tamanho / quantidade</Label>
-                        <Input
-                          value={variant.size}
-                          onChange={(event) => updateVariant(index, 'size', event.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Material</Label>
-                        <Input
-                          value={variant.material}
-                          onChange={(event) => updateVariant(index, 'material', event.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Acabamento</Label>
-                        <Input
-                          value={variant.finish}
-                          onChange={(event) => updateVariant(index, 'finish', event.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Adicional ao preço</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={variant.price_delta}
-                          onChange={(event) =>
-                            updateVariant(index, 'price_delta', Number(event.target.value))
-                          }
-                        />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Adicional ao custo</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={variant.cost_delta ?? 0}
-                          onChange={(event) =>
-                            updateVariant(index, 'cost_delta', Number(event.target.value))
-                          }
-                        />
-                      </div>
-                      <div className="flex items-end gap-2">
-                        <div className="flex-1">
-                          <Label className="text-xs">Estoque</Label>
-                          <Input
-                            type="number"
-                            value={variant.stock}
-                            onChange={(event) =>
-                              updateVariant(index, 'stock', Number(event.target.value))
-                            }
-                          />
-                        </div>
-                        {(editing.variants?.length ?? 0) > 1 && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="text-destructive"
-                            onClick={() =>
-                              updateField(
-                                'variants',
-                                editing.variants?.filter((_, current) => current !== index) ?? [],
-                              )
-                            }
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
               <div>

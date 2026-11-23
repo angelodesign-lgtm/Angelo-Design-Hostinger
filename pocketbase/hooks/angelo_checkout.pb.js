@@ -278,7 +278,7 @@ routerAdd(
       // vez de truncar para inteiro — mas APENAS para produtos vendidos por m².
       // Nas demais unidades a quantidade é forçada a inteiro.
       let quantity = Math.round((Number(requested.quantity || 0) + Number.EPSILON) * 1000) / 1000
-      if (!requested.productId || !requested.variantId || quantity <= 0 || quantity > 1000)
+      if (!requested.productId || quantity <= 0 || quantity > 1000)
         throw new BadRequestError('Um item do carrinho é inválido')
 
       let product
@@ -296,22 +296,13 @@ routerAdd(
       const allowDecimalQty = product.getString('pricing_type') === 'metro_quadrado'
       if (!allowDecimalQty) quantity = Math.round(quantity)
 
-      const rawVariants = product.getString('variants')
-      const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []
-      let variant = null
-      for (let j = 0; j < variants.length; j++) {
-        if (String(variants[j].id) === String(requested.variantId)) {
-          variant = variants[j]
-          break
-        }
-      }
-      if (!variant)
-        throw new BadRequestError('Escolha uma variação válida para ' + product.getString('name'))
-      // Produtos com estoque ilimitado (serviços, impressão sob demanda) não
-      // passam pelo controle de estoque.
-      if (!product.getBool('unlimited_stock') && Number(variant.stock || 0) < quantity)
-        throw new BadRequestError('Estoque insuficiente para ' + product.getString('name'))
-
+      // Catálogo de opções de personalização do produto (variant_options: array
+      // de {label, options:[{label, price}]}). O preço de CADA adicional vem
+      // SEMPRE deste cadastro — nunca do valor enviado pelo cliente.
+      const rawVariantOptions = product.getString('variant_options')
+      const variantOptions =
+        rawVariantOptions && rawVariantOptions !== 'null' ? JSON.parse(rawVariantOptions) : []
+      if (!Array.isArray(variantOptions)) throw new BadRequestError('Opções do produto inválidas')
       const unitType = product.getString('unit_type') || 'unidade'
       const pricingType = product.getString('pricing_type') || 'unitario'
       const isMeter =
@@ -328,22 +319,11 @@ routerAdd(
         measurement = 1
       }
 
-      const unitPrice =
-        Math.round(
-          (product.getFloat('base_price') + Number(variant.price_delta || 0) + Number.EPSILON) *
-            100,
-        ) / 100
-
-      // For meter items, lineTotal = (unitPrice * measurement) * quantity
-      const effectiveUnitTotal = isMeter
-        ? Math.round((unitPrice * measurement + Number.EPSILON) * 100) / 100
-        : unitPrice
-      const lineTotal = Math.round((effectiveUnitTotal * quantity + Number.EPSILON) * 100) / 100
-      subtotal = Math.round((subtotal + lineTotal + Number.EPSILON) * 100) / 100
-
       // Opções escolhidas em tipos de variação personalizados do produto
-      // (ex.: Quantidade, Acabamento, Tamanho, Material, Cor).
+      // (ex.: Quantidade, Acabamento, Tamanho, Material, Cor). O adicional de
+      // cada uma é buscado no cadastro do produto (nunca confia no cliente).
       let chosenOptions = []
+      let optionExtras = 0
       if (requested.options && typeof requested.options === 'object') {
         const rawOptions = Array.isArray(requested.options) ? requested.options : []
         for (let o = 0; o < rawOptions.length && o < 12; o++) {
@@ -353,9 +333,51 @@ routerAdd(
           const value = String(rawOptions[o].value || '')
             .trim()
             .slice(0, 120)
-          if (label && value) chosenOptions.push({ label: label, value: value })
+          if (!label || !value) continue
+          let price = 0
+          for (let t = 0; t < variantOptions.length; t++) {
+            const type = variantOptions[t] || {}
+            if (
+              String(type.label || '')
+                .trim()
+                .toLowerCase() !== label.toLowerCase()
+            )
+              continue
+            const typeOptions = Array.isArray(type.options) ? type.options : []
+            for (let k = 0; k < typeOptions.length; k++) {
+              const candidate = typeOptions[k] || {}
+              if (
+                String(candidate.label || '')
+                  .trim()
+                  .toLowerCase() !== value.toLowerCase()
+              )
+                continue
+              // Formato legado: opção pode ser uma string simples (sem preço).
+              price =
+                typeof candidate === 'object' && candidate !== null
+                  ? Number(candidate.price || 0)
+                  : 0
+              break
+            }
+            break
+          }
+          optionExtras += price
+          chosenOptions.push({ label: label, value: value, price: price })
         }
       }
+      optionExtras = Math.round((optionExtras + Number.EPSILON) * 100) / 100
+
+      // O adicional por opção é um valor fixo POR PEÇA (não multiplicado pela
+      // metragem): entra somado ao preço base do produto.
+      const unitPrice =
+        Math.round((product.getFloat('base_price') + optionExtras + Number.EPSILON) * 100) / 100
+
+      // For meter items, lineTotal = (unitPrice * measurement) * quantity
+      const effectiveUnitTotal = isMeter
+        ? Math.round((unitPrice * measurement + Number.EPSILON) * 100) / 100
+        : unitPrice
+      const lineTotal = Math.round((effectiveUnitTotal * quantity + Number.EPSILON) * 100) / 100
+      subtotal = Math.round((subtotal + lineTotal + Number.EPSILON) * 100) / 100
 
       const unitLabel = isMeter
         ? pricingType === 'metro_quadrado'
@@ -367,10 +389,6 @@ routerAdd(
         product_id: product.id,
         name: product.getString('name'),
         image_url: product.getString('image_url'),
-        variant_id: String(variant.id),
-        size: String(variant.size || 'Padrão'),
-        material: String(variant.material || 'Padrão'),
-        finish: String(variant.finish || 'Sem acabamento'),
         quantity: quantity,
         unit_price: unitPrice,
         line_total: lineTotal,
@@ -499,17 +517,18 @@ routerAdd(
           'x ' +
           it.name +
           meterInfo +
-          ' — ' +
-          it.size +
-          ', ' +
-          it.material +
-          ', ' +
-          it.finish +
           (Array.isArray(it.options) && it.options.length > 0
             ? ' | ' +
               it.options
                 .map(function (opt) {
-                  return opt.label + ': ' + opt.value
+                  return (
+                    opt.label +
+                    ': ' +
+                    opt.value +
+                    (Number(opt.price || 0) > 0
+                      ? ' (+R$ ' + Number(opt.price).toFixed(2).replace('.', ',') + ')'
+                      : '')
+                  )
                 })
                 .join(', ')
             : ''),
@@ -725,16 +744,6 @@ routerAdd('POST', '/backend/v1/angelo/mercadopago/webhook', (e) => {
         const product = e.app.findRecordById('products', items[i].product_id)
         // Produtos ilimitados não consomem estoque.
         if (product.getBool('unlimited_stock')) continue
-        const rawVariants = product.getString('variants')
-        const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []
-        for (let j = 0; j < variants.length; j++) {
-          if (String(variants[j].id) === String(items[i].variant_id))
-            variants[j].stock = Math.max(
-              0,
-              Number(variants[j].stock || 0) - Number(items[i].quantity || 0),
-            )
-        }
-        product.set('variants', variants)
         product.set(
           'stock_quantity',
           Math.max(0, product.getFloat('stock_quantity') - Number(items[i].quantity || 0)),

@@ -453,8 +453,6 @@ export default function CheckoutPage() {
                           </span>
                         ))}
                       </div>
-                    ) : item.size ? (
-                      <p className="truncate text-xs text-muted-foreground">{item.size}</p>
                     ) : null}
                   </div>
                   <span className="text-sm font-semibold">

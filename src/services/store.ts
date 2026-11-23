@@ -2,6 +2,7 @@ import pb from '@/lib/pocketbase/client'
 import { setSiteLogoCache, storeSettingsFileUrl } from '@/services/siteLogo'
 import type {
   CartRecord,
+  ChosenVariantOption,
   CheckoutResult,
   HeroSlide,
   InfinitePayCredentials,
@@ -13,6 +14,7 @@ import type {
   FinancialEntry,
   InventoryItem,
   Order,
+  OrderItem,
   Payable,
   Product,
   ProductCategory,
@@ -240,14 +242,16 @@ export const infinitePayService = {
     }),
   // Checkout pela InfinitePay: cria o pedido e o link de pagamento; o retorno
   // traz paymentUrl para o cliente concluir o pagamento no site da InfinitePay.
+  // O servidor SEMPRE recalcula os preços (base + adicionais das opções) — os
+  // valores enviados pelo cliente nunca são confiáveis.
   checkout: (data: {
     items: Array<{
       productId: string
-      variantId: string
       quantity: number
       measurement?: number
       width?: number
       height?: number
+      options?: ChosenVariantOption[]
     }>
     couponCode?: string
     useCashback: boolean
@@ -301,11 +305,11 @@ export const publicApi = {
   checkout: (data: {
     items: Array<{
       productId: string
-      variantId: string
       quantity: number
       measurement?: number
       width?: number
       height?: number
+      options?: ChosenVariantOption[]
     }>
     couponCode?: string
     useCashback: boolean

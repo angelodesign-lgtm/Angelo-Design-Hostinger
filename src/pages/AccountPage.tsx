@@ -372,7 +372,7 @@ export default function AccountPage() {
                         <div className="space-y-3">
                           {order.items.map((item) => (
                             <div
-                              key={`${item.product_id}:${item.variant_id}`}
+                              key={`${item.product_id}:${item.options?.map((option) => option.value).join('-') ?? ''}`}
                               className="flex items-center gap-3"
                             >
                               <img
@@ -390,7 +390,14 @@ export default function AccountPage() {
                                   )}
                                 </p>
                                 <p className="truncate text-xs text-muted-foreground">
-                                  {item.size} • {item.material}
+                                  {(item.options ?? [])
+                                    .filter((option) => option.label && option.value)
+                                    .map((option) =>
+                                      option.price
+                                        ? `${option.label}: ${option.value} (+${money(option.price)})`
+                                        : `${option.label}: ${option.value}`,
+                                    )
+                                    .join(' • ')}
                                 </p>
                               </div>
                               <span className="text-sm">{money(item.line_total)}</span>

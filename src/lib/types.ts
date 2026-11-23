@@ -43,16 +43,6 @@ export interface UserProfile {
   updated: string
 }
 
-export interface ProductVariant {
-  id: string
-  size: string
-  material: string
-  finish: string
-  price_delta: number
-  cost_delta?: number
-  stock: number
-}
-
 // Opção dentro de um tipo de variação personalizada: rótulo exibido na loja e
 // valor adicional (R$) somado ao preço base do produto (0 quando sem adicional).
 export interface ProductVariantOption {
@@ -131,7 +121,6 @@ export interface Product {
   featured: boolean
   novelty: boolean
   active: boolean
-  variants: ProductVariant[]
   stock_quantity: number
   min_stock: number
   unlimited_stock: boolean
@@ -146,13 +135,9 @@ export interface Product {
 
 export interface CartItem {
   productId: string
-  variantId: string
   name: string
   slug: string
   imageUrl: string
-  size: string
-  material: string
-  finish: string
   unitPrice: number
   quantity: number
   stock: number
@@ -186,10 +171,6 @@ export interface OrderItem {
   product_id: string
   name: string
   image_url: string
-  variant_id: string
-  size: string
-  material: string
-  finish: string
   quantity: number
   options?: ChosenVariantOption[]
   unit_price: number

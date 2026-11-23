@@ -199,13 +199,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
             ...items,
             {
               productId: product.id,
-              variantId: '',
               name: product.name,
               slug: product.slug,
               imageUrl: product.image_url,
-              size: '',
-              material: '',
-              finish: '',
               unitPrice: effectivePricePerUnit,
               quantity: product.unlimited_stock
                 ? safeQuantity

@@ -5,9 +5,8 @@ import { money } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 
 export function ProductCard({ product }: { product: Product }) {
-  const lowest =
-    product.base_price +
-    Math.min(...product.variants.map((variant) => Number(variant.price_delta || 0)), 0)
+  // Sem sistema legado de variações: o card anuncia o preço base ("a partir de").
+  const lowest = product.base_price
   return (
     <article className="product-card group overflow-hidden rounded-[1.75rem] border border-border/70 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-primary/10">
       <Link
