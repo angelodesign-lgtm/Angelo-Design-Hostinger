@@ -7,6 +7,7 @@ import {
   QrCode,
   Repeat,
   Scissors,
+  Layers3,
   Wand2,
   type LucideIcon,
 } from 'lucide-react'
@@ -72,6 +73,13 @@ const TOOLS: ToolDefinition[] = [
     title: 'Correção de Imagens',
     subtitle:
       'Melhore fotos escuras, amareladas ou sem contraste com um clique (ou ajuste brilho, contraste e saturação) e baixe em PNG sem perdas.',
+  },
+  {
+    to: '/ferramentas/mockup-3d',
+    icon: Layers3,
+    title: 'Mockup 3D',
+    subtitle:
+      'Veja sua arte impressa em 3D antes de mandar para produção: cartão de visita, panfleto A5 ou tag 7×7, com acabamento e cenário, direto no navegador.',
   },
 ]
 

@@ -16,6 +16,7 @@ import { ImageConverter } from '@/components/tools/ImageConverter'
 import ColorPaletteGenerator from '@/components/tools/ColorPaletteGenerator'
 import { ImageUpscaler } from '@/components/tools/ImageUpscaler'
 import { ImageCorrector } from '@/components/tools/ImageCorrector'
+import Mockup3DGenerator from '@/components/tools/Mockup3DGenerator'
 import { QrCodeGenerator } from '@/components/QrCodeGenerator'
 import ShopPage from '@/pages/ShopPage'
 import ProductPage from '@/pages/ProductPage'
@@ -63,6 +64,7 @@ export default function App() {
                   <Route path="ferramentas/paleta-cores" element={<ColorPaletteGenerator />} />
                   <Route path="ferramentas/upscale-imagens" element={<ImageUpscaler />} />
                   <Route path="ferramentas/correcao-imagens" element={<ImageCorrector />} />
+                  <Route path="ferramentas/mockup-3d" element={<Mockup3DGenerator />} />
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />
