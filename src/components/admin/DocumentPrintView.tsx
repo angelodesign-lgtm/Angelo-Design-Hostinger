@@ -11,7 +11,9 @@ import { Logo } from '@/components/Logo'
  * Corpo do documento do painel (Ordem de Serviço, Recibo, Orçamento): logo do
  * site, dados do cliente, tabela de itens (subtotal, desconto, total) e QR Code
  * Pix com o valor total — chave/recebedor/cidade vêm das Configurações da loja.
- * A impressão usa window.print com @media print (só o documento sai na folha).
+ * A visualização vive no modal de /painel/documentos; a impressão acontece numa
+ * JANELA DEDICADA (printWindow.tsx) que renderiza estas mesmas peças — assim o
+ * PDF sai idêntico ao preview, sem depender de truque de CSS @media print.
  * A logo do site também aparece como marca d'água ao fundo (classe .doc-watermark,
  * centralizada e com opacidade baixa); sem logo cadastrada o documento sai limpo.
  */
@@ -194,7 +196,7 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
   return (
     <div
       id="documento-imprimivel"
-      className="relative isolate mx-auto w-full max-w-[820px] overflow-hidden bg-white px-8 py-7 text-[13px] leading-relaxed text-neutral-900 shadow-sm print:max-w-none print:shadow-none print:px-0 print:py-0"
+      className="relative isolate mx-auto w-full max-w-[820px] overflow-hidden bg-white px-8 py-7 text-[13px] leading-relaxed text-neutral-900 shadow-sm"
     >
       {/* Marca d'água: logo ao fundo, atrás de todo o conteúdo (ver main.css). */}
       {watermarkUrl ? (
@@ -343,7 +345,7 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
                 type="button"
                 aria-label="Copiar código Pix copia e cola"
                 onClick={() => navigator.clipboard?.writeText(payload)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 print:hidden"
+                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900"
               >
                 <Copy className="h-3 w-3" />
                 Copiar código Pix copia e cola

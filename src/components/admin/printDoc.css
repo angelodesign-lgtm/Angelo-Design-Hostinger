@@ -1,0 +1,103 @@
+/*
+ * Estilos da folha de impressão dos documentos do painel (usados APENAS na
+ * janela dedicada de impressão — printWindow.tsx — e pelo fallback em iframe).
+ * Cada página é uma .doc-sheet A4 fixa (210mm), com marca d'água da logo ao
+ * fundo, cabeçalho repetido e numeração "Página X de N" no rodapé. Sem
+ * @media print global: a janela impressa é só o documento.
+ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: #f5f5f5;
+  font-family:
+    'Inter',
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: #171717;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* A folha é o próprio corpo, na impressão: sem sombras, sem fundo cinza. */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+  }
+
+  .doc-sheet {
+    page-break-after: always;
+    box-shadow: none !important;
+  }
+
+  .doc-sheet:last-child {
+    page-break-after: auto;
+  }
+
+  /* Botões/ações de tela não saem na folha (ex.: copiar código Pix). */
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Folha A4: largura fixa de 210mm; a margem da folha é o próprio padding. */
+.doc-sheet {
+  width: 210mm;
+  min-height: 296mm;
+  background: #fff;
+  padding: 12mm 15mm;
+  margin: 0 auto;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Tela: separa as folhas quando há mais de uma página. */
+@media screen {
+  .doc-sheet {
+    box-shadow: 0 1px 6px rgb(0 0 0 / 0.15);
+    margin-bottom: 24px;
+  }
+}
+
+/* Marca d'água: logo centralizada ao fundo, atrás de todo o conteúdo. */
+.doc-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60%;
+  max-width: 400px;
+  opacity: 0.08;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Numeração de páginas fica sempre grudada no rodapé da folha. */
+.doc-page-number {
+  position: absolute;
+  bottom: 8mm;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 10px;
+  color: #a3a3a3;
+}
+
+/* Botão de copiar Pix: visível só na tela do modal, nunca na folha. */
+.no-print {
+  /* sem estilo extra na tela; some no @media print acima */
+}
