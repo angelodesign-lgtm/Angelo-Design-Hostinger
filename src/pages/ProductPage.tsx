@@ -40,12 +40,15 @@ import { cn } from '@/lib/utils'
 // Aceita vírgula OU ponto como separador decimal ("2,5" === "2.5").
 // Vazio/inválido vira 0 — quem valida é a interface (botão desabilitado e aviso),
 // sem quebrar o cálculo do total nem a adição ao carrinho.
-const parseQuantityText = (raw: string): number => {
+// Apenas produtos vendidos por m² aceitam casas decimais; nos demais o valor é
+// arredondado para inteiro (a digitação fracionada nem chega a ser aceita).
+const parseQuantityText = (raw: string, allowDecimal: boolean): number => {
   const normalized = String(raw || '')
     .trim()
     .replace(',', '.')
   const value = Number.parseFloat(normalized)
   if (!Number.isFinite(value)) return 0
+  if (!allowDecimal) return Math.max(0, Math.round(value))
   return Math.round(value * 1000) / 1000
 }
 
@@ -63,7 +66,10 @@ export default function ProductPage() {
   // Quantidade digitada livremente (texto): começa vazia e aceita casas
   // decimais com vírgula ou ponto. `quantity` é o número derivado (0 = inválido).
   const [quantityText, setQuantityText] = useState('')
-  const quantity = parseQuantityText(quantityText)
+  // Quantidade fracionada (ex.: 2,5) só é aceita em produtos vendidos por m²;
+  // nas demais unidades o campo aceita apenas número inteiro.
+  const allowsFractionalQty = product?.pricing_type === 'metro_quadrado'
+  const quantity = parseQuantityText(quantityText, allowsFractionalQty)
   // Escolhas nas variações personalizadas do produto (ex.: Tamanho: G).
   const [chosenOptions, setChosenOptions] = useState<Record<string, string>>({})
   const [width, setWidth] = useState<number>(1)
@@ -131,8 +137,7 @@ export default function ProductPage() {
   }, [product])
 
   const isMeterProduct = product?.unit_type === 'metro'
-  const isSqm =
-    product?.pricing_type === 'metro_quadrado' || (!product?.pricing_type && isMeterProduct)
+  const isSqm = allowsFractionalQty || (!product?.pricing_type && isMeterProduct)
 
   // Variações personalizadas cadastradas no painel + a escolha atual de cada uma.
   const customOptions = product?.variant_options ?? []
@@ -238,7 +243,9 @@ export default function ProductPage() {
       toast({
         variant: 'destructive',
         title: 'Informe a quantidade',
-        description: 'Digite a quantidade desejada (aceita valores quebrados, ex.: 2,5).',
+        description: allowsFractionalQty
+          ? 'Digite a quantidade desejada (aceita valores quebrados, ex.: 2,5).'
+          : 'Digite a quantidade desejada (apenas número inteiro).',
       })
       return
     }
@@ -566,7 +573,11 @@ export default function ProductPage() {
           {/* Resumo do total antes de adicionar */}
           <div className="mt-6 flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
             <span className="text-xs font-medium text-muted-foreground">
-              Total {quantity > 1 ? `(${fmtQty(quantity)} unidades)` : ''}:
+              Total{' '}
+              {quantity > 1
+                ? `(${fmtQty(quantity)} ${isMeterProduct ? (isSqm ? 'm²' : 'm') : 'unidades'})`
+                : ''}
+              :
             </span>
             <strong className="font-display text-2xl font-black text-primary">
               {money(totalPrice)}
@@ -582,7 +593,9 @@ export default function ProductPage() {
                 aria-label="Diminuir quantidade"
                 onClick={() =>
                   setQuantityText(
-                    String(Math.max(0.1, quantity > 0 ? quantity - 1 : 1)).replace('.', ','),
+                    allowsFractionalQty
+                      ? String(Math.max(0.1, quantity > 0 ? quantity - 1 : 1)).replace('.', ',')
+                      : String(Math.max(0, Math.round(quantity > 0 ? quantity - 1 : 1))),
                   )
                 }
               >
@@ -594,11 +607,20 @@ export default function ProductPage() {
                 aria-label="Quantidade"
                 placeholder="0"
                 value={quantityText}
-                onChange={(event) =>
+                onChange={(event) => {
                   // Deixa digitar livre (apagar tudo, vírgula etc.) e apenas
                   // bloqueia caracteres que não fazem parte de um número.
-                  setQuantityText(event.target.value.replace(/[^\d.,]/g, ''))
-                }
+                  const raw = event.target.value.replace(/[^\d.,]/g, '')
+                  if (allowsFractionalQty || /^\d+$/.test(raw)) {
+                    setQuantityText(raw)
+                  } else {
+                    // Fora do m², vírgula/ponto vira inteiro imediatamente
+                    // (2,5 -> "3"): produtos que não são vendidos por m² só
+                    // aceitam quantidade inteira.
+                    const rounded = parseQuantityText(raw, false)
+                    setQuantityText(rounded > 0 ? String(rounded) : '')
+                  }
+                }}
                 className="h-9 w-12 border-0 bg-transparent p-0 text-center font-bold shadow-none focus-visible:ring-0"
               />
               <Button
@@ -606,16 +628,18 @@ export default function ProductPage() {
                 size="icon"
                 className="h-9 w-9 rounded-full"
                 aria-label="Aumentar quantidade"
-                onClick={() =>
-                  setQuantityText(
-                    String(
-                      Math.min(
-                        unlimitedStock ? Number.MAX_SAFE_INTEGER : (selected?.stock ?? 1),
-                        quantity > 0 ? quantity + 1 : 1,
-                      ),
-                    ).replace('.', ','),
+                onClick={() => {
+                  const target = quantity > 0 ? quantity + 1 : 1
+                  const capped = Math.min(
+                    unlimitedStock ? Number.MAX_SAFE_INTEGER : (selected?.stock ?? 1),
+                    target,
                   )
-                }
+                  setQuantityText(
+                    allowsFractionalQty
+                      ? String(capped).replace('.', ',')
+                      : String(Math.max(0, Math.round(capped))),
+                  )
+                }}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -634,7 +658,9 @@ export default function ProductPage() {
           </div>
           {quantityText.trim() !== '' && quantity <= 0 && (
             <p className="mt-2 text-xs font-medium text-destructive">
-              Digite uma quantidade válida — você pode usar valores quebrados (ex.: 2,5).
+              {allowsFractionalQty
+                ? 'Digite uma quantidade válida — você pode usar valores quebrados (ex.: 2,5).'
+                : 'Digite uma quantidade válida — apenas número inteiro.'}
             </p>
           )}
           {!unlimitedStock && quantity > 0 && selected && quantity > selected.stock && (

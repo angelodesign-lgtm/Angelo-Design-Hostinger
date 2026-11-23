@@ -275,8 +275,9 @@ routerAdd(
     for (let i = 0; i < requestedItems.length; i++) {
       const requested = requestedItems[i]
       // Quantidade decimal (ex.: 2,5 m de impressão): arredonda a 3 casas em
-      // vez de truncar para inteiro.
-      const quantity = Math.round((Number(requested.quantity || 0) + Number.EPSILON) * 1000) / 1000
+      // vez de truncar para inteiro — mas APENAS para produtos vendidos por m².
+      // Nas demais unidades a quantidade é forçada a inteiro.
+      let quantity = Math.round((Number(requested.quantity || 0) + Number.EPSILON) * 1000) / 1000
       if (!requested.productId || !requested.variantId || quantity <= 0 || quantity > 1000)
         throw new BadRequestError('Um item do carrinho é inválido')
 
@@ -288,6 +289,12 @@ routerAdd(
       }
       if (!product.getBool('active'))
         throw new BadRequestError(product.getString('name') + ' não está disponível')
+
+      // Quantidade fracionada (2,5) só vale para produtos vendidos por m²
+      // (pricing_type = metro_quadrado): nas demais unidades arredonda para
+      // inteiro, vindo o valor de onde vier.
+      const allowDecimalQty = product.getString('pricing_type') === 'metro_quadrado'
+      if (!allowDecimalQty) quantity = Math.round(quantity)
 
       const rawVariants = product.getString('variants')
       const variants = rawVariants && rawVariants !== 'null' ? JSON.parse(rawVariants) : []

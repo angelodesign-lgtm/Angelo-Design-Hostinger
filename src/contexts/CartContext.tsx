@@ -132,6 +132,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       options?: ChosenVariantOption[],
     ) => {
       const isMeter = product.unit_type === 'metro'
+      // Quantidade fracionada só existe para produtos vendidos por m²; nas
+      // demais unidades a quantidade é forçada a inteiro (defesa extra além da
+      // validação da página do produto).
+      const allowDecimal = product.pricing_type === 'metro_quadrado'
+      const safeQuantity = allowDecimal
+        ? Math.max(0, Math.round(quantity * 1000) / 1000)
+        : Math.max(0, Math.round(quantity))
       const measurement = isMeter ? Number(measurementDetails?.measurement || 1) : undefined
       const width = isMeter ? measurementDetails?.width : undefined
       const height = isMeter ? measurementDetails?.height : undefined
@@ -162,7 +169,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const nextItems = existing
         ? items.map((item) =>
             item === existing
-              ? { ...item, quantity: Math.min(item.quantity + quantity, stockLimit) }
+              ? { ...item, quantity: Math.min(item.quantity + safeQuantity, stockLimit) }
               : item,
           )
         : [
@@ -177,7 +184,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
               material: variant.material,
               finish: variant.finish,
               unitPrice: effectivePricePerUnit,
-              quantity: Math.min(quantity, stockLimit),
+              quantity: Math.min(safeQuantity, stockLimit),
               stock: variant.stock,
               unlimitedStock: Boolean(product.unlimited_stock),
               options,

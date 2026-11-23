@@ -162,16 +162,24 @@ export default function CartPage() {
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </Button>
-                      <span className="w-10 text-center text-sm font-bold">
+                      <span className="w-14 text-center text-sm font-bold">
                         {qty(item.quantity)}
                       </span>
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-9 w-9 rounded-full"
-                        onClick={() =>
-                          void setQuantity(item.productId, item.variantId, item.quantity + 1)
-                        }
+                        onClick={() => {
+                          // Para m² o item pode estar em 2,5 — somar 1 mantém a
+                          // fração; para as demais unidades força inteiro.
+                          void setQuantity(
+                            item.productId,
+                            item.variantId,
+                            item.pricingType === 'metro_quadrado'
+                              ? item.quantity + 1
+                              : Math.round(item.quantity + 1),
+                          )
+                        }}
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </Button>
