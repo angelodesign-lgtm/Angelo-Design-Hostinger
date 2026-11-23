@@ -188,8 +188,8 @@ export default function ProductsPage() {
         }))
         .filter((type) => type.label && type.options.length > 0),
     }
-    // Fotos: array `images` = nomes das fotos na ordem final (principal
-    // primeiro); `main_image` = nome da principal. Só grava quando há fotos.
+    // Fotos: array `images` = nomes das fotos na ordem final (a principal
+    // primeiro); `main_image` = nome da foto principal. Só grava com fotos.
     const hasPhotos = photoEntries.length > 0
     const imageNames = photoEntries.map((entry) => entry.name)
     if (hasPhotos) {
