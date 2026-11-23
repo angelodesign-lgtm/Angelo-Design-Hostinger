@@ -178,7 +178,9 @@ routerAdd(
       let optionExtras = 0
       if (requested.options && typeof requested.options === 'object') {
         const rawOptions = Array.isArray(requested.options) ? requested.options : []
-        for (let o = 0; o < rawOptions.length && o < 12; o++) {
+        // Limite alto de segurança: com multi-seleção (várias opções do mesmo
+        // tipo marcadas), o cliente pode enviar mais escolhas por item.
+        for (let o = 0; o < rawOptions.length && o < 30; o++) {
           const label = String(rawOptions[o].label || '')
             .trim()
             .slice(0, 60)

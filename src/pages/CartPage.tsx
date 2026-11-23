@@ -120,13 +120,27 @@ export default function CartPage() {
 
                     {item.options && item.options.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {item.options.map((option) => (
+                        {/* Opções agrupadas por tipo de variação: várias opções
+                            marcadas no MESMO tipo aparecem juntas, ex.
+                            "Acabamento: Verniz + Corte especial (+R$ 10,00)". */}
+                        {Object.entries(
+                          item.options.reduce<Record<string, { values: string[]; total: number }>>(
+                            (groups, option) => {
+                              const group = groups[option.label] ?? { values: [], total: 0 }
+                              group.values.push(option.value)
+                              group.total += Number(option.price || 0)
+                              groups[option.label] = group
+                              return groups
+                            },
+                            {},
+                          ),
+                        ).map(([label, group]) => (
                           <span
-                            key={`${option.label}-${option.value}`}
+                            key={label}
                             className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground"
                           >
-                            {option.label}: {option.value}
-                            {option.price ? ` (+${money(option.price)})` : ''}
+                            {label}: {group.values.join(' + ')}
+                            {group.total ? ` (+${money(group.total)})` : ''}
                           </span>
                         ))}
                       </div>

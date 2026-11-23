@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import type { ChosenVariantOption, Product } from '@/lib/types'
 import { normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
 import { productsService } from '@/services/store'
@@ -24,11 +25,11 @@ import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
 import { money, errorMessage } from '@/lib/format'
 import { normalizeProductImages } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { ProductGallery } from '@/components/shop/ProductGallery'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
-import { cn } from '@/lib/utils'
 
 // Aceita vírgula OU ponto como separador decimal ("2,5" === "2.5").
 // Vazio/inválido vira 0 — quem valida é a interface (botão desabilitado e aviso),
@@ -62,10 +63,11 @@ export default function ProductPage() {
   // nas demais unidades o campo aceita apenas número inteiro.
   const allowsFractionalQty = product?.pricing_type === 'metro_quadrado'
   const quantity = parseQuantityText(quantityText, allowsFractionalQty)
-  // Escolhas nas variações personalizadas do produto (ex.: Tamanho: G).
-  // OPCIONAL: cada tipo pode ficar sem escolha — clicar de novo na opção
-  // selecionada desmarca (o preço volta ao valor sem o adicional).
-  const [chosenOptions, setChosenOptions] = useState<Record<string, string>>({})
+  // Escolhas nas variações personalizadas do produto (ex.: Acabamento).
+  // OPCIONAL e MULTI-SELEÇÃO: cada tipo guarda um ARRAY de opções marcadas —
+  // o cliente pode marcar várias opções do MESMO tipo, e os adicionais de
+  // todas são somados. Desmarcar remove a opção da soma.
+  const [chosenOptions, setChosenOptions] = useState<Record<string, string[]>>({})
   // Largura/altura/metros lineares digitados livremente (texto), no mesmo
   // padrão do campo de quantidade: dá para apagar tudo e redigir, com vírgula
   // ou ponto como separador decimal. O número derivado (0 = vazio/inválido)
@@ -150,17 +152,22 @@ export default function ProductPage() {
 
   // Variações personalizadas cadastradas no painel + a escolha atual de cada uma.
   const customOptions = useMemo(() => normalizeVariantOptions(product?.variant_options), [product])
-  const chosenList: ChosenVariantOption[] = customOptions
-    .map((type) => ({ label: type.label, value: chosenOptions[type.label] ?? '' }))
-    .filter((chosen) => chosen.value)
+  const chosenList: ChosenVariantOption[] = customOptions.flatMap((type) =>
+    (chosenOptions[type.label] ?? []).map((value) => ({ label: type.label, value })),
+  )
 
-  // Marca/desmarca a opção de um tipo de variação: clicar na opção já
-  // selecionada desfaz a escolha (seleções são opcionais e reversíveis).
+  // Marca/desmarca a opção de um tipo de variação (checkbox): marcar várias
+  // opções do MESMO tipo é permitido — cada uma entra como escolha própria e
+  // os adicionais são somados. Clicar de novo desmarca (remove da soma).
   const toggleOption = (typeLabel: string, optionLabel: string) =>
     setChosenOptions((current) => {
       const next = { ...current }
-      if (next[typeLabel] === optionLabel) delete next[typeLabel]
-      else next[typeLabel] = optionLabel
+      const list = next[typeLabel] ?? []
+      const updated = list.includes(optionLabel)
+        ? list.filter((value) => value !== optionLabel)
+        : [...list, optionLabel]
+      if (updated.length > 0) next[typeLabel] = updated
+      else delete next[typeLabel]
       return next
     })
 
@@ -398,12 +405,12 @@ export default function ProductPage() {
               {customOptions.length > 0 && (
                 <div className="mt-7 space-y-4 rounded-3xl border border-border/70 bg-muted/40 p-5">
                   {customOptions.map((type) => {
-                    const chosen = chosenOptions[type.label] ?? ''
+                    const chosen = chosenOptions[type.label] ?? []
                     return (
                       <div key={type.label} className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <Label className="text-xs font-semibold">{type.label}</Label>
-                          {chosen && (
+                          {chosen.length > 0 && (
                             <button
                               type="button"
                               className="text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
@@ -413,24 +420,21 @@ export default function ProductPage() {
                             </button>
                           )}
                         </div>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
                           {type.options.map((option) => {
-                            const isSelected = chosen === option.label
+                            const isSelected = chosen.includes(option.label)
                             return (
-                              <button
+                              <label
                                 key={option.label}
-                                type="button"
-                                aria-pressed={isSelected}
-                                onClick={() => toggleOption(type.label, option.label)}
-                                className={cn(
-                                  'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
-                                  isSelected
-                                    ? 'border-primary bg-primary text-white'
-                                    : 'border-border bg-white text-foreground hover:border-primary/50',
-                                )}
+                                className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground"
                               >
+                                <Checkbox
+                                  checked={isSelected}
+                                  onCheckedChange={() => toggleOption(type.label, option.label)}
+                                  aria-label={`${type.label}: ${option.label}`}
+                                />
                                 {option.label}
-                              </button>
+                              </label>
                             )
                           })}
                         </div>
@@ -438,8 +442,8 @@ export default function ProductPage() {
                     )
                   })}
                   <p className="text-[11px] text-muted-foreground">
-                    Opcional — escolha só se quiser personalizar. Clicar de novo na opção
-                    selecionada desmarca a escolha.
+                    Opcional — marque quantas opções quiser (inclusive várias do mesmo tipo); os
+                    valores de todas as marcadas são somados no total. Clicar de novo desmarca.
                   </p>
                 </div>
               )}
