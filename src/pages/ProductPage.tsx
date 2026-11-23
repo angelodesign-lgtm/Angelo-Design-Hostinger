@@ -56,9 +56,10 @@ export default function ProductPage() {
   const { isAuthenticated } = useAuth()
   const { addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
-  // Quantidade digitada livremente (texto): começa vazia e aceita casas
+  // Quantidade digitada livremente (texto): começa em 1 e aceita casas
   // decimais com vírgula ou ponto. `quantity` é o número derivado (0 = inválido).
-  const [quantityText, setQuantityText] = useState('')
+  // É resetada para 1 a cada produto carregado (ver effect de `slug`).
+  const [quantityText, setQuantityText] = useState('1')
   // Quantidade fracionada (ex.: 2,5) só é aceita em produtos vendidos por m²;
   // nas demais unidades o campo aceita apenas número inteiro.
   const allowsFractionalQty = product?.pricing_type === 'metro_quadrado'
@@ -95,7 +96,7 @@ export default function ProductPage() {
       .then((item) => {
         setProduct(item)
         setChosenOptions({})
-        setQuantityText('')
+        setQuantityText('1')
         if (item?.unit_type === 'metro') {
           if (item.pricing_type === 'metragem_linear') {
             setLinearMetersText(
