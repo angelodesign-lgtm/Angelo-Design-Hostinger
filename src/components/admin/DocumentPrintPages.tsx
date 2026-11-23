@@ -1,23 +1,29 @@
+import { useEffect, useRef, useState } from 'react'
 import { money } from '@/lib/format'
 import type { DocumentAssets } from './useDocumentAssets'
 import type { DocPayloadData } from './DocumentPrintView'
 import { DocHeader, PixBlock } from './docShared'
 
 /**
- * Documento de impressão PAGINADO: o mesmo visual do DocumentPrintView, mas
- * quebrando a lista de itens em páginas fixas de 210mm de altura (A4). Cada
- * página repete logo + dados da empresa + título/nº do documento + marca
- * d'água, e traz a numeração "Página X de N" no rodapé.
+ * Documento de impressão PAGINADO POR MEDIDA: renderiza primeiro uma árvore de
+ * medição invisível com TODOS os itens, mede a altura real de cada linha (as
+ * fontes e o CSS já aplicados), e só então distribui as linhas em folhas A4
+ * fixas (272mm úteis) — nenhuma linha é cortada na quebra de página. Cada
+ * página repete logo + dados da empresa + título/nº + marca d'água e traz a
+ * numeração "Página X de N" no rodapé.
  *
- * É renderizado dentro da janela dedicada de impressão (printWindow.ts), que
- * abre uma aba limpa só com o documento — sem modal, sem transform, sem
- * rolagem herdada — e dispara window.print() de lá. Assim a folha sai
- * idêntica ao que é visualizado.
+ * É renderizado dentro da janela dedicada de impressão (printWindow.tsx), que
+ * abre uma aba limpa só com o documento e dispara window.print() de lá. O
+ * atributo data-doc-ready avisa à janela quando a paginação terminou.
  */
 
-/** Itens por página: com o cabeçalho, dados do cliente e bloco de Pix/totais,
- * 24 linhas cabem folgadamente numa folha A4 com margens padrão. */
-const ITEMS_PER_PAGE = 20
+const MM_TO_PX = 96 / 25.4
+/** Altura útil da folha: 296mm menos o padding de 12mm em cima e embaixo. */
+const SHEET_INNER_PX = (296 - 2 * 12) * MM_TO_PX
+/** Folga de segurança para absorver diferenças de fonte/reflow. */
+const BUFFER_PX = 12
+
+type Items = DocPayloadData['items']
 
 export function DocumentPrintPages({
   data,
@@ -26,17 +32,91 @@ export function DocumentPrintPages({
   data: DocPayloadData
   assets: DocumentAssets
 }) {
-  const pages = splitItems(data.items, ITEMS_PER_PAGE)
-  const totalPages = pages.length
+  const [pages, setPages] = useState<Array<number[]> | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const clientRef = useRef<HTMLDivElement>(null)
+  const theadRef = useRef<HTMLTableSectionElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
+  const rowRefs = useRef<Array<HTMLTableRowElement | null>>([])
 
+  // Medição: espera as fontes do documento de impressão carregarem, mede cada
+  // linha e distribui os itens nas folhas. Com tentativas, caso o CSS/fontes
+  // ainda não estejam aplicados.
+  useEffect(() => {
+    let active = true
+    let attempts = 0
+    const doc = (rootRef.current?.ownerDocument ?? document) as Document
+    const measure = () => {
+      if (!active) return
+      const rows = rowRefs.current.map((el) => el?.offsetHeight ?? 0)
+      const headerH = headerRef.current?.offsetHeight ?? 0
+      const clientH = clientRef.current?.offsetHeight ?? 0
+      const theadH = theadRef.current?.offsetHeight ?? 0
+      const footerH = footerRef.current?.offsetHeight ?? 0
+      const valid =
+        data.items.length === 0 ||
+        (rows.every((h) => h > 0) && headerH > 0 && theadH > 0 && footerH > 0)
+      if (!valid && attempts++ < 40) {
+        setTimeout(measure, 50)
+        return
+      }
+      if (!active) return
+      setPages(
+        computePages({
+          rows,
+          headerH,
+          clientH,
+          theadH,
+          footerH,
+          itemCount: data.items.length,
+        }),
+      )
+    }
+    const fonts = doc.fonts
+    if (fonts?.ready) {
+      const timeout = new Promise((resolve) => setTimeout(resolve, 3000))
+      Promise.race([fonts.ready, timeout]).then(measure, measure)
+    } else {
+      measure()
+    }
+    return () => {
+      active = false
+    }
+  }, [data, assets])
+
+  const totalPages = pages?.length ?? 0
+
+  if (pages === null) {
+    // Passo 1: árvore de medição invisível (mesmas classes/laturas do real).
+    return (
+      <div ref={rootRef}>
+        <MeasuringTree
+          data={data}
+          assets={assets}
+          headerRef={headerRef}
+          clientRef={clientRef}
+          theadRef={theadRef}
+          footerRef={footerRef}
+          rowRefs={rowRefs}
+        />
+      </div>
+    )
+  }
+
+  // Passo 2: folhas finais, com os grupos já medidos.
   return (
-    <div className="text-[13px] leading-relaxed text-neutral-900">
-      {pages.map((pageItems, pageIndex) => (
+    <div
+      ref={rootRef}
+      className="text-[13px] leading-relaxed text-neutral-900"
+      data-doc-ready={String(totalPages)}
+    >
+      {pages.map((pageRows, pageIndex) => (
         <PrintPage
           key={pageIndex}
           data={data}
           assets={assets}
-          items={pageItems}
+          items={pageRows.map((i) => data.items[i])}
           pageNumber={pageIndex + 1}
           totalPages={totalPages}
           isLast={pageIndex === totalPages - 1}
@@ -46,12 +126,221 @@ export function DocumentPrintPages({
   )
 }
 
-/** Divide os itens em grupos de ITEMS_PER_PAGE (sempre ao menos 1 página). */
-function splitItems(items: DocPayloadData['items'], perPage: number) {
-  if (items.length === 0) return [[]]
-  const pages: Array<DocPayloadData['items']> = []
-  for (let i = 0; i < items.length; i += perPage) pages.push(items.slice(i, i + perPage))
-  return pages
+/** Distribui as linhas medidas em páginas: capacidade da 1ª (com os dados do
+ * cliente) é menor; a última reserva espaço para o rodapé (totais + Pix). */
+function computePages({
+  rows,
+  headerH,
+  clientH,
+  theadH,
+  footerH,
+  itemCount,
+}: {
+  rows: number[]
+  headerH: number
+  clientH: number
+  theadH: number
+  footerH: number
+  itemCount: number
+}): Array<number[]> {
+  // Nota "Continua na página X..." nas páginas intermediárias (~20px + margem).
+  const continueNote = 32
+  const capFirst = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - (clientH + 16)
+  const capOther = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - continueNote
+  const footerReserve = footerH + 8
+
+  const groups: Array<number[]> = []
+  let current: number[] = []
+  let used = 0
+  let cap = capFirst
+  rows.forEach((h, i) => {
+    if (current.length > 0 && used + h > cap) {
+      groups.push(current)
+      current = []
+      used = 0
+      cap = capOther
+    }
+    current.push(i)
+    used += h
+  })
+  if (current.length > 0) groups.push(current)
+
+  // Garante que o rodapé caiba na última página (empurra linhas excedentes).
+  for (let guard = 0; guard < itemCount + 2; guard++) {
+    if (groups.length === 0) break
+    const lastIdx = groups.length - 1
+    const lastCap = lastIdx === 0 ? capFirst : capOther
+    const usedLast = groups[lastIdx].reduce((sum, i) => sum + rows[i], 0)
+    if (usedLast + footerReserve <= lastCap) break
+    const moved = groups[lastIdx].pop()!
+    if (groups[lastIdx].length === 0) groups.pop()
+    groups.push([moved])
+  }
+
+  return groups.length > 0 ? groups : [[]]
+}
+
+/** Árvore invisível usada APENAS para medir alturas reais (fontes aplicadas). */
+function MeasuringTree({
+  data,
+  assets,
+  headerRef,
+  clientRef,
+  theadRef,
+  footerRef,
+  rowRefs,
+}: {
+  data: DocPayloadData
+  assets: DocumentAssets
+  headerRef: React.RefObject<HTMLDivElement>
+  clientRef: React.RefObject<HTMLDivElement>
+  theadRef: React.RefObject<HTMLTableSectionElement>
+  footerRef: React.RefObject<HTMLDivElement>
+  rowRefs: React.MutableRefObject<Array<HTMLTableRowElement | null>>
+}) {
+  return (
+    <div aria-hidden className="invisible absolute -left-[9999px] top-0 w-[210mm]">
+      <div className="doc-sheet">
+        <div ref={headerRef} className="flow-root">
+          <DocHeader
+            docType={data.docType}
+            docNumber={data.docNumber}
+            issueDate={data.issueDate}
+            orderNumber={data.orderNumber}
+            assets={assets}
+          />
+        </div>
+        <div ref={clientRef} className="mt-4 flow-root">
+          <ClientBlock data={data} />
+        </div>
+        <table className="mt-5 w-full border-collapse text-left">
+          <thead ref={theadRef}>
+            <ItemsHead />
+          </thead>
+          <tbody>
+            {data.items.map((item, index) => (
+              <tr
+                key={index}
+                ref={(el) => {
+                  rowRefs.current[index] = el
+                }}
+                className="border-b border-neutral-100 align-top"
+              >
+                <td className="py-2 pr-3">{item.description}</td>
+                <td className="py-2 px-3 text-right">{item.quantity}</td>
+                <td className="py-2 px-3 text-right">{money(item.unit_price)}</td>
+                <td className="py-2 pl-3 text-right font-semibold">{money(item.line_total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div ref={footerRef} className="flow-root">
+          <FooterBlock data={data} assets={assets} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ItemsHead() {
+  return (
+    <tr className="border-y border-neutral-300 text-[11px] uppercase tracking-wider text-neutral-600">
+      <th className="py-2 pr-3 font-bold">Descrição</th>
+      <th className="py-2 px-3 text-right font-bold">Qtd.</th>
+      <th className="py-2 px-3 text-right font-bold">Valor unit.</th>
+      <th className="py-2 pl-3 text-right font-bold">Total</th>
+    </tr>
+  )
+}
+
+function ItemsRows({ items }: { items: Items }) {
+  return (
+    <>
+      {items.map((item, index) => (
+        <tr key={index} className="border-b border-neutral-100 align-top">
+          <td className="py-2 pr-3">{item.description}</td>
+          <td className="py-2 px-3 text-right">{item.quantity}</td>
+          <td className="py-2 px-3 text-right">{money(item.unit_price)}</td>
+          <td className="py-2 pl-3 text-right font-semibold">{money(item.line_total)}</td>
+        </tr>
+      ))}
+    </>
+  )
+}
+
+function ClientBlock({ data }: { data: DocPayloadData }) {
+  return (
+    <>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+        Dados do cliente
+      </p>
+      <div className="mt-2 grid gap-x-8 gap-y-1 sm:grid-cols-2">
+        <p>
+          <span className="font-semibold">Nome:</span> {data.customerName || '—'}
+        </p>
+        <p>
+          <span className="font-semibold">Telefone:</span> {data.customerPhone || '—'}
+        </p>
+        <p className="break-all">
+          <span className="font-semibold">E-mail:</span> {data.customerEmail || '—'}
+        </p>
+        <p>
+          <span className="font-semibold">Endereço:</span> {data.customerAddress || '—'}
+        </p>
+      </div>
+    </>
+  )
+}
+
+/** Rodapé do documento (só na última página): totais + observações/recibo +
+ * QR Code Pix + linha final. As margens internas (mt-4/mt-6) fazem parte da
+ * altura reservada no cálculo de páginas. */
+function FooterBlock({ data, assets }: { data: DocPayloadData; assets: DocumentAssets }) {
+  return (
+    <>
+      {/* Totais */}
+      <div className="mt-4 ml-auto w-full max-w-[280px] space-y-1 text-right">
+        <p className="flex justify-between gap-4">
+          <span className="text-neutral-600">Subtotal</span>
+          <span className="font-semibold">{money(data.subtotal)}</span>
+        </p>
+        <p className="flex justify-between gap-4">
+          <span className="text-neutral-600">Desconto</span>
+          <span className="font-semibold">− {money(data.discountAmount)}</span>
+        </p>
+        <p className="flex justify-between gap-4 border-t border-neutral-300 pt-1 text-base font-bold">
+          <span>Total</span>
+          <span>{money(data.total)}</span>
+        </p>
+      </div>
+
+      {/* Observações + QR Code Pix */}
+      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
+        <div className="flex-1">
+          {data.notes ? (
+            <>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                Observações
+              </p>
+              <p className="mt-1 whitespace-pre-wrap">{data.notes}</p>
+            </>
+          ) : null}
+          {data.docType === 'recibo' ? (
+            <p className="mt-3">
+              Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
+              <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos acima,
+              dando plena e geral quitação.
+            </p>
+          ) : null}
+        </div>
+        <PixBlock total={data.total} assets={assets} />
+      </div>
+
+      <div className="mt-6 border-t border-neutral-200 pt-2 text-center text-[10px] text-neutral-400">
+        Angelo Design — Serviços Gráficos e Personalizados · Documento gerado eletronicamente
+      </div>
+    </>
+  )
 }
 
 function PrintPage({
@@ -64,131 +353,65 @@ function PrintPage({
 }: {
   data: DocPayloadData
   assets: DocumentAssets
-  items: DocPayloadData['items']
-  pageNumber: 1 | number
+  items: Items
+  pageNumber: number
   totalPages: number
   isLast: boolean
 }) {
   return (
-    <div
-      className={/*folha A4*/ 'doc-sheet relative mx-auto w-[210mm] bg-white px-[15mm] py-[12mm]'}
-      style={{ minHeight: '296mm' }}
-    >
-      {/* Marca d'água repetida em cada página */}
+    <div className="doc-sheet relative mx-auto bg-white">
+      {/* Marca d'água repetida em cada página (printDoc.css posiciona ao fundo) */}
       {assets.watermarkUrl ? (
         <img src={assets.watermarkUrl} alt="" aria-hidden="true" className="doc-watermark" />
       ) : null}
 
+      {/* O padding da folha (12mm 15mm) já vem do .doc-sheet em printDoc.css —
+          igual à árvore de medição, para que as alturas medidas sejam as reais. */}
       <div className="relative z-10">
         {/* Cabeçalho repetido: logo + dados da empresa + tipo/nº do documento */}
-        <DocHeader
-          docType={data.docType}
-          docNumber={data.docNumber}
-          issueDate={data.issueDate}
-          orderNumber={data.orderNumber}
-          assets={assets}
-        />
+        <div className="flow-root">
+          <DocHeader
+            docType={data.docType}
+            docNumber={data.docNumber}
+            issueDate={data.issueDate}
+            orderNumber={data.orderNumber}
+            assets={assets}
+          />
+        </div>
 
         {/* Dados do cliente (só na primeira página) */}
         {pageNumber === 1 ? (
-          <div className="mt-4">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-              Dados do cliente
-            </p>
-            <div className="mt-2 grid gap-x-8 gap-y-1 sm:grid-cols-2">
-              <p>
-                <span className="font-semibold">Nome:</span> {data.customerName || '—'}
-              </p>
-              <p>
-                <span className="font-semibold">Telefone:</span> {data.customerPhone || '—'}
-              </p>
-              <p className="break-all">
-                <span className="font-semibold">E-mail:</span> {data.customerEmail || '—'}
-              </p>
-              <p>
-                <span className="font-semibold">Endereço:</span> {data.customerAddress || '—'}
-              </p>
-            </div>
+          <div className="mt-4 flow-root">
+            <ClientBlock data={data} />
           </div>
         ) : null}
 
         {/* Itens da página */}
         <table className="mt-5 w-full border-collapse text-left">
           <thead>
-            <tr className="border-y border-neutral-300 text-[11px] uppercase tracking-wider text-neutral-600">
-              <th className="py-2 pr-3 font-bold">Descrição</th>
-              <th className="py-2 px-3 text-right font-bold">Qtd.</th>
-              <th className="py-2 px-3 text-right font-bold">Valor unit.</th>
-              <th className="py-2 pl-3 text-right font-bold">Total</th>
-            </tr>
+            <ItemsHead />
           </thead>
           <tbody>
-            {items.map((item, index) => (
-              <tr key={index} className="border-b border-neutral-100 align-top">
-                <td className="py-2 pr-3">{item.description}</td>
-                <td className="py-2 px-3 text-right">{item.quantity}</td>
-                <td className="py-2 px-3 text-right">{money(item.unit_price)}</td>
-                <td className="py-2 pl-3 text-right font-semibold">{money(item.line_total)}</td>
-              </tr>
-            ))}
+            <ItemsRows items={items} />
           </tbody>
         </table>
 
-        {/* Continuação do documento */}
-        {!isLast ? (
+        {/* Continuação do documento / rodapé completo na última página */}
+        {isLast ? (
+          <div className="flow-root">
+            <FooterBlock data={data} assets={assets} />
+          </div>
+        ) : (
           <p className="mt-3 text-right text-[11px] italic text-neutral-400">
             Continua na página {pageNumber + 1}...
           </p>
-        ) : (
-          <>
-            {/* Totais */}
-            <div className="mt-4 ml-auto w-full max-w-[280px] space-y-1 text-right">
-              <p className="flex justify-between gap-4">
-                <span className="text-neutral-600">Subtotal</span>
-                <span className="font-semibold">{money(data.subtotal)}</span>
-              </p>
-              <p className="flex justify-between gap-4">
-                <span className="text-neutral-600">Desconto</span>
-                <span className="font-semibold">− {money(data.discountAmount)}</span>
-              </p>
-              <p className="flex justify-between gap-4 border-t border-neutral-300 pt-1 text-base font-bold">
-                <span>Total</span>
-                <span>{money(data.total)}</span>
-              </p>
-            </div>
-
-            {/* Observações + QR Code Pix */}
-            <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
-              <div className="flex-1">
-                {data.notes ? (
-                  <>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                      Observações
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap">{data.notes}</p>
-                  </>
-                ) : null}
-                {data.docType === 'recibo' ? (
-                  <p className="mt-3">
-                    Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
-                    <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos
-                    acima, dando plena e geral quitação.
-                  </p>
-                ) : null}
-              </div>
-              <PixBlock total={data.total} assets={assets} />
-            </div>
-
-            <div className="mt-6 border-t border-neutral-200 pt-2 text-center text-[10px] text-neutral-400">
-              Angelo Design — Serviços Gráficos e Personalizados · Documento gerado eletronicamente
-            </div>
-          </>
         )}
+      </div>
 
-        {/* Numeração de páginas, grudada no rodapé da folha (printDoc.css) */}
-        <div className="doc-page-number">
-          Página {pageNumber} de {totalPages}
-        </div>
+      {/* Numeração de páginas: filho direto da .doc-sheet para grudar no rodapé
+          da folha (position:absolute em relação à .doc-sheet, printDoc.css). */}
+      <div className="doc-page-number">
+        Página {pageNumber} de {totalPages}
       </div>
     </div>
   )

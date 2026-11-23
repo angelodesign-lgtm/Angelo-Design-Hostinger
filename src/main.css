@@ -157,31 +157,6 @@
     print-color-adjust: exact;
   }
 
-  /* Impressão de documentos (painel > Documentos): na folha sai apenas o
-     documento — header do painel, dialog e o resto da página ficam ocultos. */
-  @media print {
-    /* A marca d'água vira fixed: repete ao fundo em cada página do PDF impresso. */
-    .doc-watermark {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 70%;
-      max-width: 560px;
-    }
-    body * {
-      visibility: hidden;
-    }
-    #documento-imprimivel,
-    #documento-imprimivel * {
-      visibility: visible;
-    }
-    #documento-imprimivel {
-      position: absolute;
-      inset: 0 auto auto 0;
-      width: 100%;
-    }
-  }
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }

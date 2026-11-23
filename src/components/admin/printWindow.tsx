@@ -11,6 +11,10 @@ import printCss from './printDoc.css?raw'
  * window.print() de lá. O HTML/CSS das peças é o MESMO do preview — as classes
  * Tailwind são embutidas na janela e a logo/QR entram como URLs absolutas
  * (mesma origem do backend), de modo que o PDF sai idêntico à visualização.
+ *
+ * A paginação é assíncrona (DocumentPrintPages mede as linhas antes de montar
+ * as folhas) e sinaliza via atributo data-doc-ready; esta janela só dispara
+ * window.print() depois que o atributo aparece (ou num timeout de segurança).
  */
 
 let root: Root | null = null
@@ -33,23 +37,30 @@ export async function openPrintWindow(data: DocPayloadData, assets: DocumentAsse
   }
 
   const html = buildShellHtml(assets)
-  if (target) {
-    target.document.open()
-    target.document.write(html)
-    target.document.close()
-  }
-
-  const mount = target ? target.document.getElementById('doc-root')! : mountInIframe(html)
+  const mount = target ? writeWindow(target, html) : mountInIframe(html)
   const owner = target ?? mount.ownerDocument.defaultView!
 
-  if (!root) root = createRoot(mount)
-  else root = createRoot(mount) // nova escrita derruba a árvore anterior
+  // Nova escrita derruba a árvore anterior: sempre um root novo.
+  const nextRoot = createRoot(mount)
+  if (root) root.unmount()
+  root = nextRoot
   root.render(<DocumentPrintPages data={data} assets={assets} />)
 
-  // Espera as imagens (logo, marca d'água, QR) carregarem antes de imprimir.
-  await waitForImages(mount.ownerDocument ?? owner.document)
+  // A paginação é medida (assíncrona) e as folhas finais só existem depois dela:
+  // espera data-doc-ready primeiro, e só então as imagens de TODAS as folhas
+  // (logo, marca d'água, QR de cada página) antes de imprimir.
+  const doc = mount.ownerDocument ?? owner.document
+  await waitForPagination(mount)
+  await waitForImages(doc)
   owner.focus()
   owner.print()
+}
+
+function writeWindow(target: Window, html: string): HTMLElement {
+  target.document.open()
+  target.document.write(html)
+  target.document.close()
+  return target.document.getElementById('doc-root')!
 }
 
 /** Fallback sem popup: iframe oculto na própria página, imprimindo seu conteúdo. */
@@ -67,7 +78,8 @@ function mountInIframe(html: string): HTMLElement {
     frame.style.border = '0'
     document.body.appendChild(frame)
   }
-  frame.srcdoc = html
+  // srcdoc navega de forma assíncrona e APAGARIA o conteúdo montado — escreve
+  // direto no contentDocument (doc.write), como na janela dedicada.
   const doc = frame.contentDocument!
   doc.open()
   doc.write(html)
@@ -112,4 +124,24 @@ function waitForImages(doc: Document): Promise<void> {
           }),
     ),
   ).then(() => undefined)
+}
+
+/** Espera o DocumentPrintPages terminar a paginação medida (data-doc-ready). */
+function waitForPagination(mount: HTMLElement): Promise<void> {
+  const doc = mount.ownerDocument ?? document
+  return new Promise((resolve) => {
+    const done = () => {
+      clearInterval(poll)
+      resolve()
+    }
+    // Timeout de segurança: imprime mesmo assim (evita travar o fluxo se a
+    // medição falhar por algum motivo excepcional).
+    const timeout = setTimeout(done, 5000)
+    const poll = setInterval(() => {
+      if (mount.hasAttribute('data-doc-ready')) {
+        clearTimeout(timeout)
+        done()
+      }
+    }, 100)
+  })
 }

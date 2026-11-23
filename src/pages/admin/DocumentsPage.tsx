@@ -5,6 +5,8 @@ import { money, errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
 import { DocumentPrintView, type DocPayloadData } from '@/components/admin/DocumentPrintView'
+import { openPrintWindow } from '@/components/admin/printWindow'
+import { useDocumentAssets } from '@/components/admin/useDocumentAssets'
 import {
   documentsService,
   documentFromOrder,
@@ -80,6 +82,9 @@ export default function DocumentsPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [viewing, setViewing] = useState<DocPayloadData | null>(null)
   const [deleting, setDeleting] = useState<StoreDocument | null>(null)
+  // Assets do documento (empresa, logo/marca d'água, QR Pix) — mesmas fontes do
+  // preview; o total acompanha o documento em visualização.
+  const printAssets = useDocumentAssets({ total: viewing?.total ?? 0 })
 
   useEffect(() => {
     Promise.all([documentsService.list(), ordersServiceList()])
@@ -541,7 +546,8 @@ export default function DocumentsPage() {
           <DialogHeader>
             <DialogTitle>Visualizar documento</DialogTitle>
             <DialogDescription>
-              Confira os dados e clique em Imprimir (a folha sai apenas com o documento).
+              Confira os dados e clique em Imprimir — abre uma janela limpa somente com o documento
+              e envia direto para a impressão/PDF.
             </DialogDescription>
           </DialogHeader>
           {viewing ? <DocumentPrintView data={viewing} /> : null}
@@ -549,7 +555,11 @@ export default function DocumentsPage() {
             <Button variant="outline" onClick={() => setViewing(null)}>
               Fechar
             </Button>
-            <Button onClick={() => window.print()}>
+            <Button
+              onClick={() => {
+                if (viewing) openPrintWindow(viewing, printAssets)
+              }}
+            >
               <Printer className="mr-2 h-4 w-4" />
               Imprimir / Salvar PDF
             </Button>
