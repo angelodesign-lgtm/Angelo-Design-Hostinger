@@ -22,13 +22,6 @@ import { productsService } from '@/services/store'
 import { CategorySidebar, useCategoryTree } from '@/components/shop/CategorySidebar'
 import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { money, errorMessage } from '@/lib/format'
 import { normalizeProductImages } from '@/lib/types'
 import { ProductGallery } from '@/components/shop/ProductGallery'
@@ -70,6 +63,8 @@ export default function ProductPage() {
   const allowsFractionalQty = product?.pricing_type === 'metro_quadrado'
   const quantity = parseQuantityText(quantityText, allowsFractionalQty)
   // Escolhas nas variações personalizadas do produto (ex.: Tamanho: G).
+  // OPCIONAL: cada tipo pode ficar sem escolha — clicar de novo na opção
+  // selecionada desmarca (o preço volta ao valor sem o adicional).
   const [chosenOptions, setChosenOptions] = useState<Record<string, string>>({})
   // Largura/altura/metros lineares digitados livremente (texto), no mesmo
   // padrão do campo de quantidade: dá para apagar tudo e redigir, com vírgula
@@ -158,7 +153,24 @@ export default function ProductPage() {
   const chosenList: ChosenVariantOption[] = customOptions
     .map((type) => ({ label: type.label, value: chosenOptions[type.label] ?? '' }))
     .filter((chosen) => chosen.value)
-  const allCustomChosen = customOptions.length === 0 || chosenList.length === customOptions.length
+
+  // Marca/desmarca a opção de um tipo de variação: clicar na opção já
+  // selecionada desfaz a escolha (seleções são opcionais e reversíveis).
+  const toggleOption = (typeLabel: string, optionLabel: string) =>
+    setChosenOptions((current) => {
+      const next = { ...current }
+      if (next[typeLabel] === optionLabel) delete next[typeLabel]
+      else next[typeLabel] = optionLabel
+      return next
+    })
+
+  // Limpa a escolha de um tipo de variação (botão "limpar").
+  const clearOption = (typeLabel: string) =>
+    setChosenOptions((current) => {
+      const next = { ...current }
+      delete next[typeLabel]
+      return next
+    })
 
   // Soma dos adicionais (R$) das opções escolhidas, sobre o preço base.
   const optionExtras = useMemo(
@@ -266,14 +278,6 @@ export default function ProductPage() {
         description: allowsFractionalQty
           ? 'Digite a quantidade desejada (aceita valores quebrados, ex.: 2,5).'
           : 'Digite a quantidade desejada (apenas número inteiro).',
-      })
-      return
-    }
-    if (!allCustomChosen) {
-      toast({
-        variant: 'destructive',
-        title: 'Escolha as variações',
-        description: 'Selecione uma opção em cada variação antes de adicionar ao carrinho.',
       })
       return
     }
@@ -388,42 +392,55 @@ export default function ProductPage() {
                     : 'Preço base — adicionais das opções entram no valor final'}
               </p>
 
-              {/* Seleção das variações personalizadas cadastradas no produto */}
+              {/* Seleção das variações personalizadas cadastradas no produto.
+                  Opcionais e reversíveis: clicar de novo desmarca; o adicional
+                  (R$) de cada opção entra no total sem ser exibido na opção. */}
               {customOptions.length > 0 && (
-                <div className="mt-7 space-y-3 rounded-3xl border border-border/70 bg-muted/40 p-5">
-                  {customOptions.map((type) => (
-                    <div key={type.label} className="space-y-1.5">
-                      <Label
-                        htmlFor={`variant-option-${type.label}`}
-                        className="text-xs font-semibold"
-                      >
-                        {type.label}
-                      </Label>
-                      <Select
-                        value={chosenOptions[type.label] ?? ''}
-                        onValueChange={(value) =>
-                          setChosenOptions((current) => ({ ...current, [type.label]: value }))
-                        }
-                      >
-                        <SelectTrigger id={`variant-option-${type.label}`} className="bg-white">
-                          <SelectValue placeholder={`Escolha ${type.label.toLowerCase()}`} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {type.options.map((option) => (
-                            <SelectItem key={option.label} value={option.label}>
-                              {option.label}
-                              {option.price ? ` (+${money(option.price)})` : ''}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ))}
-                  {optionExtras > 0 && (
-                    <p className="text-xs font-semibold text-primary">
-                      Adicional das opções: +{money(optionExtras)}
-                    </p>
-                  )}
+                <div className="mt-7 space-y-4 rounded-3xl border border-border/70 bg-muted/40 p-5">
+                  {customOptions.map((type) => {
+                    const chosen = chosenOptions[type.label] ?? ''
+                    return (
+                      <div key={type.label} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="text-xs font-semibold">{type.label}</Label>
+                          {chosen && (
+                            <button
+                              type="button"
+                              className="text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                              onClick={() => clearOption(type.label)}
+                            >
+                              Limpar seleção
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {type.options.map((option) => {
+                            const isSelected = chosen === option.label
+                            return (
+                              <button
+                                key={option.label}
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => toggleOption(type.label, option.label)}
+                                className={cn(
+                                  'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                                  isSelected
+                                    ? 'border-primary bg-primary text-white'
+                                    : 'border-border bg-white text-foreground hover:border-primary/50',
+                                )}
+                              >
+                                {option.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <p className="text-[11px] text-muted-foreground">
+                    Opcional — escolha só se quiser personalizar. Clicar de novo na opção
+                    selecionada desmarca a escolha.
+                  </p>
                 </div>
               )}
 

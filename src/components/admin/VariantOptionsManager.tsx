@@ -11,8 +11,22 @@ interface VariantOptionsManagerProps {
   // Aceita também o formato legado (array de strings) — normalizado aqui.
   value?: unknown
   onChange: (value: ProductVariantOptionType[]) => void
-  // Produto em edição (reservado para ids de campo acessíveis).
+  // Produto em edição: as variações seguem o tipo de unidade (unit_type) dele.
   product?: Partial<Product> | null
+}
+
+// Rótulo da unidade do produto base, para exibir junto às variações: m², m ou
+// o rótulo livre (un, cento, kit...). Quantidade fracionada só no m².
+const unitInfo = (product?: Partial<Product> | null) => {
+  const isMeter = product?.unit_type === 'metro'
+  const pricing = product?.pricing_type
+  const label = isMeter
+    ? pricing === 'metragem_linear'
+      ? 'm (metro linear)'
+      : 'm² (metro quadrado)'
+    : product?.unit || 'Un (unidade)'
+  const fractional = pricing === 'metro_quadrado'
+  return { label, fractional }
 }
 
 // Aceita vírgula OU ponto como separador decimal ("1,50" === "1.50").
@@ -31,8 +45,12 @@ const parsePriceText = (raw: string): number => {
 // (ex.: "Tamanho", "Acabamento") e uma lista de opções { label, price } — o
 // price é o valor adicional em R$ somado ao preço base do produto na loja.
 // Persistido como array JSON no campo variant_options.
-export function VariantOptionsManager({ value, onChange }: VariantOptionsManagerProps) {
+export function VariantOptionsManager({ value, onChange, product }: VariantOptionsManagerProps) {
   const options = normalizeVariantOptions(value)
+  // As variações seguem o tipo de unidade do PRODUTO BASE (Un ou m²): a
+  // quantidade/opções respeitam essa unidade (inteira para Un, fracionada para
+  // m²) e o rótulo aparece onde faz sentido.
+  const unit = unitInfo(product)
   // Texto bruto digitado no campo do adicional, por opção — permite digitar
   // "1," sem o campo pular para "1" a cada tecla.
   const [priceText, setPriceText] = useState<Record<string, string>>({})
@@ -102,7 +120,9 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
         <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
           Crie tipos de escolha para o cliente, como Tamanho (P, M, G), Acabamento (Fosco,
           Brilhante), Quantidade, Material ou Cor. Cada opção pode ter um valor adicional em R$ que
-          entra no preço final. Produto sem variações continua sendo vendido como item único.
+          entra no preço final. Produto sem variações continua sendo vendido como item único. As
+          variações seguem a unidade do produto ({unit.label}
+          {unit.fractional ? ' — quantidade fracionada' : ' — quantidade inteira'}).
         </p>
         <Button size="sm" variant="outline" className="mt-3" onClick={addType}>
           <Plus className="mr-1.5 h-4 w-4" />
@@ -142,7 +162,7 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
           {type.options.length > 0 && (
             <div className="mt-3 space-y-2">
               <div className="hidden gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[1fr_150px_84px_28px]">
-                <span>Opção</span>
+                <span>Opção ({unit.label})</span>
                 <span>Valor adicional</span>
                 <span>Na loja</span>
                 <span />
@@ -159,8 +179,8 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
                   >
                     <Input
                       value={option.label}
-                      placeholder="Ex.: G"
-                      aria-label={`Opção ${optionIndex + 1} de ${type.label || 'variação'}`}
+                      placeholder={unit.fractional ? 'Ex.: 2,5 m²' : 'Ex.: G'}
+                      aria-label={`Opção ${optionIndex + 1} de ${type.label || 'variação'} (${unit.label})`}
                       onChange={(event) =>
                         updateOptionLabel(index, optionIndex, event.target.value)
                       }
@@ -199,7 +219,8 @@ export function VariantOptionsManager({ value, onChange }: VariantOptionsManager
           )}
           {type.options.length === 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Nenhuma opção ainda — clique em "Adicionar opção".
+              Nenhuma opção ainda — clique em "Adicionar opção". Valores em {unit.label}
+              {unit.fractional ? ' (aceita fracionado, ex.: 2,5)' : ' (quantidade inteira)'}.
             </p>
           )}
         </div>

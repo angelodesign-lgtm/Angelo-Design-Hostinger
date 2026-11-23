@@ -63,7 +63,6 @@ const blankProduct = (): Partial<Product> => ({
   short_description: '',
   description: '',
   category: '',
-  image_url: 'https://img.usecurling.com/p/1200/900?q=printed-material&color=purple',
   base_price: 0,
   cost_price: 0,
   featured: false,
@@ -182,6 +181,8 @@ export default function ProductsPage() {
             .map((option) => {
               const label = typeof option === 'string' ? option : option?.label
               const price = typeof option === 'string' ? 0 : Number(option?.price ?? 0) || 0
+              // Variações seguem o tipo de unidade do produto base: nada a
+              // converter aqui — o rótulo da unidade é só apresentação.
               return { label: (label ?? '').trim(), price }
             })
             .filter((option) => option.label),
@@ -549,13 +550,6 @@ export default function ProductsPage() {
                     onChange={(event) => updateField('short_description', event.target.value)}
                   />
                 </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label>URL da foto</Label>
-                  <Input
-                    value={editing.image_url ?? ''}
-                    onChange={(event) => updateField('image_url', event.target.value)}
-                  />
-                </div>
                 <div className="space-y-2">
                   <Label>
                     {editing.unit_type === 'metro'
@@ -680,7 +674,9 @@ export default function ProductsPage() {
                   <h3 className="font-display font-bold">Opções de personalização (opcional)</h3>
                   <p className="text-xs text-muted-foreground">
                     Tipos de escolha que o cliente seleciona na loja — ex.: Quantidade, Acabamento,
-                    Tamanho, Material ou Cor. Cada tipo tem suas próprias opções.
+                    Tamanho, Material ou Cor. Cada tipo tem suas próprias opções. Seguem o tipo de
+                    unidade do produto:{' '}
+                    {editing.unit_type === 'metro' ? 'm²/m (fracionado)' : 'Un (inteiro)'}.
                   </p>
                 </div>
                 <VariantOptionsManager
