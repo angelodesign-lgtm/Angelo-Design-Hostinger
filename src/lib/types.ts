@@ -124,6 +124,8 @@ export interface Product {
   image_url: string
   images?: string[]
   photos?: string[]
+  // Nome do arquivo da foto principal (a primeira de `images`).
+  main_image?: string
   base_price: number
   cost_price: number
   featured: boolean

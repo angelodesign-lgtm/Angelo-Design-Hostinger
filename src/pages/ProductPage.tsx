@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Heart,
   MessageCircle,
   Minus,
   Plus,
@@ -30,9 +29,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { money, errorMessage } from '@/lib/format'
+import { normalizeProductImages } from '@/lib/types'
+import { ProductGallery } from '@/components/shop/ProductGallery'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -127,15 +127,19 @@ export default function ProductPage() {
     }
 
     const shareUrl = `${window.location.origin}/produto/${product.slug || product.id}`
+    // Imagem principal para o preview de compartilhamento: a primeira da
+    // galeria (== a marcada como principal), em URL absoluta.
+    const gallery = normalizeProductImages(product)
+    const ogImage = gallery[0] ? new URL(gallery[0], window.location.origin).toString() : ''
     setMeta('property', 'og:title', product.name)
     setMeta('property', 'og:description', product.short_description || '')
-    setMeta('property', 'og:image', product.image_url)
+    setMeta('property', 'og:image', ogImage)
     setMeta('property', 'og:url', shareUrl)
     setMeta('property', 'og:type', 'product')
     setMeta('name', 'twitter:card', 'summary_large_image')
     setMeta('name', 'twitter:title', product.name)
     setMeta('name', 'twitter:description', product.short_description || '')
-    setMeta('name', 'twitter:image', product.image_url)
+    setMeta('name', 'twitter:image', ogImage)
 
     return () => {
       document.title = originalTitle
@@ -332,22 +336,11 @@ export default function ProductPage() {
       </Link>
 
       <div className="grid gap-10 lg:grid-cols-[1.03fr_.97fr] lg:gap-14">
-        <div className="relative overflow-hidden rounded-[2rem] bg-muted">
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="aspect-[4/3] h-full w-full object-cover"
-          />
-          <Badge className="absolute left-5 top-5 border-0 bg-white text-primary shadow-md">
-            {product.category}
-          </Badge>
-          <button
-            className="absolute right-5 top-5 grid h-11 w-11 place-items-center rounded-full bg-white text-muted-foreground shadow-md transition hover:text-primary"
-            aria-label="Adicionar aos favoritos"
-          >
-            <Heart className="h-5 w-5" />
-          </button>
-        </div>
+        <ProductGallery
+          images={normalizeProductImages(product)}
+          alt={product.name}
+          category={product.category}
+        />
 
         <div>
           <p className="eyebrow">Feito para sua marca</p>

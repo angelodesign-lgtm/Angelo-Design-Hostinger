@@ -48,7 +48,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import ProductCategoriesTab from '@/components/admin/ProductCategoriesTab'
+import { ProductCategoriesTab } from '@/components/admin/ProductCategoriesTab'
+import {
+  ProductImagesManager,
+  type ProductPhotoEntry,
+} from '@/components/admin/ProductImagesManager'
+import { productFileUrl } from '@/services/store'
 import { VariantOptionsManager } from '@/components/admin/VariantOptionsManager'
 import { useToast } from '@/hooks/use-toast'
 
@@ -81,6 +86,8 @@ export default function ProductsPage() {
   const [deleting, setDeleting] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
   const [categories, setCategories] = useState<ProductCategory[]>([])
+  // Fila de fotos do formulário: fotos já salvas (novas = []) + novas (com File).
+  const [photoEntries, setPhotoEntries] = useState<ProductPhotoEntry[]>([])
 
   const load = () =>
     productsService
@@ -115,6 +122,22 @@ export default function ProductsPage() {
 
   const updateField = <K extends keyof Product>(key: K, value: Product[K]) =>
     setEditing((item) => (item ? { ...item, [key]: value } : item))
+
+  // Ao abrir o formulário: carrega as fotos já salvas do produto (campo file
+  // `photos`, ordem em `images`), ou zera a fila em produto novo.
+  useEffect(() => {
+    if (!editing) {
+      setPhotoEntries([])
+      return
+    }
+    const saved: string[] = Array.isArray(editing.images) ? editing.images : []
+    const files: string[] = (editing.photos as unknown as string[] | undefined) ?? []
+    const ordered = [
+      ...saved.filter((name) => files.includes(name)),
+      ...files.filter((f) => !saved.includes(f)),
+    ]
+    setPhotoEntries(ordered.map((name) => ({ name })))
+  }, [editing])
 
   const save = async () => {
     if (!editing?.name || !editing.short_description || !editing.category) {
@@ -165,9 +188,41 @@ export default function ProductsPage() {
         }))
         .filter((type) => type.label && type.options.length > 0),
     }
+    // Fotos: array `images` = nomes das fotos na ordem final (principal
+    // primeiro); `main_image` = nome da principal. Só grava quando há fotos.
+    const hasPhotos = photoEntries.length > 0
+    const imageNames = photoEntries.map((entry) => entry.name)
+    if (hasPhotos) {
+      payload.images = imageNames
+      payload.main_image = imageNames[0]
+      if (editing.id) payload.image_url = productFileUrl(editing.id, imageNames[0])
+    }
     try {
-      if (editing.id) await productsService.update(editing.id, payload)
-      else await productsService.create(payload)
+      if (editing.id) {
+        await productsService.saveWithPhotos(
+          editing.id,
+          payload,
+          photoEntries.filter((entry) => entry.file).map((entry) => entry.file as File),
+          hasPhotos ? imageNames : [],
+        )
+      } else {
+        // Produto novo: cria primeiro (FormData leva os arquivos), e usa o id
+        // devolvido para gravar images/main_image com os nomes finais.
+        const created = await productsService.saveWithPhotos(
+          null,
+          payload,
+          photoEntries.filter((entry) => entry.file).map((entry) => entry.file as File),
+          [],
+        )
+        if (hasPhotos) {
+          await productsService.update(created.id, {
+            images: imageNames,
+            main_image: imageNames[0],
+            // Card da loja e og:image usam image_url: aponta para a principal.
+            image_url: productFileUrl(created.id, imageNames[0]),
+          })
+        }
+      }
       await load()
       setEditing(null)
       toast({ title: editing.id ? 'Produto atualizado' : 'Produto cadastrado' })
@@ -595,6 +650,30 @@ export default function ProductsPage() {
                     "Novidade" no cartão do produto.
                   </p>
                 </div>
+              </div>
+              <div className="sm:col-span-2">
+                <ProductImagesManager
+                  entries={photoEntries}
+                  productId={editing.id}
+                  onAdd={(files) =>
+                    setPhotoEntries((current) => [
+                      ...current,
+                      ...files.map((file) => ({ name: file.name, file })),
+                    ])
+                  }
+                  onMakeMain={(index) =>
+                    setPhotoEntries((current) => {
+                      if (index <= 0 || index >= current.length) return current
+                      const next = [...current]
+                      const [picked] = next.splice(index, 1)
+                      next.unshift(picked)
+                      return next
+                    })
+                  }
+                  onRemove={(index) =>
+                    setPhotoEntries((current) => current.filter((_, i) => i !== index))
+                  }
+                />
               </div>
               <div>
                 <div className="mb-3">

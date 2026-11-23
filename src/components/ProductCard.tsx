@@ -11,7 +11,7 @@ export function ProductCard({ product }: { product: Product }) {
     <article className="product-card group overflow-hidden rounded-[1.75rem] border border-border/70 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-primary/10">
       <Link
         to={`/produto/${product.slug}`}
-        className="relative block aspect-[4/3] overflow-hidden bg-muted"
+        className="relative block aspect-[4/5] overflow-hidden bg-muted"
       >
         <img
           src={product.image_url}

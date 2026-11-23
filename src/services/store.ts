@@ -24,6 +24,11 @@ import type {
   UserProfile,
 } from '@/lib/types'
 
+// URL pública de uma foto enviada ao campo file `photos` do produto (padrão
+// PocketBase files — o SDK não devolve collectionId, então usamos o nome).
+export const productFileUrl = (recordId: string, filename: string) =>
+  pb.buildURL(`/api/files/products/${recordId}/${filename}`)
+
 export const productsService = {
   list: () => pb.collection('products').getFullList<Product>({ sort: '-featured,name' }),
   getById: (id: string) => pb.collection('products').getOne<Product>(id),
@@ -49,6 +54,36 @@ export const productsService = {
   create: (data: Partial<Product>) => pb.collection('products').create<Product>(data),
   update: (id: string, data: Partial<Product>) =>
     pb.collection('products').update<Product>(id, data),
+  // Salva o produto enviando fotos junto (FormData): `photos` recebe os
+  // arquivos novos e `images` guarda as URLs na ordem escolhida, com a
+  // principal primeiro. Fotos antigas (novas = []) são removidas do campo file.
+  saveWithPhotos: async (
+    id: string | null,
+    data: Record<string, unknown>,
+    newPhotos: File[],
+    photosToKeep: string[],
+  ) => {
+    const form = new FormData()
+    // images (JSON) e demais campos texto; images só entra quando definido.
+    const { images, ...rest } = data
+    Object.entries(rest).forEach(([key, value]) => {
+      if (value === undefined || value === null) return
+      form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
+    })
+    if (Array.isArray(images)) {
+      form.append('images', JSON.stringify(images))
+    }
+    if (newPhotos.length > 0) {
+      newPhotos.forEach((file) => form.append('photos', file))
+    } else if (photosToKeep.length === 0 && !Array.isArray(images)) {
+      // sem fotos novas e sem lista: limpa o campo de arquivos
+      form.append('photos', '')
+    } else if (photosToKeep.length === 0) {
+      form.append('photos', '')
+    }
+    if (id) return pb.collection('products').update<Product>(id, form)
+    return pb.collection('products').create<Product>(form)
+  },
   remove: (id: string) => pb.collection('products').delete(id),
 }
 

@@ -1,3 +1,4 @@
+import { FolderPlus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
@@ -30,7 +31,7 @@ function buildTree(categories: ProductCategory[]): CategoryNode[] {
   return roots.map((category) => ({ category, children: childrenOf(category.id) }))
 }
 
-export function ProductCategoriesTab() {
+export function ProductCategoriesTab({ onChanged }: { onChanged?: () => void }) {
   const [categories, setCategories] = useState<ProductCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -97,6 +98,7 @@ export function ProductCategoriesTab() {
       }
       resetForm()
       await load()
+      onChanged?.()
     } catch (err) {
       toast({ title: 'Erro ao salvar categoria', description: errorMessage(err) })
     } finally {
@@ -121,6 +123,7 @@ export function ProductCategoriesTab() {
       if (editingId === category.id) resetForm()
       toast({ title: 'Categoria excluída' })
       await load()
+      onChanged?.()
     } catch (err) {
       toast({ title: 'Erro ao excluir categoria', description: errorMessage(err) })
     }
@@ -213,6 +216,7 @@ export function ProductCategoriesTab() {
           <LoadingState />
         ) : categories.length === 0 ? (
           <EmptyState
+            icon={FolderPlus}
             title="Nenhuma categoria"
             description="Cadastre a primeira categoria ao lado — ela aparece na loja."
           />
