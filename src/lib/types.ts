@@ -14,6 +14,8 @@ export interface HeroSlide {
 export interface ProductCategory {
   id: string
   name: string
+  // Nome da categoria-pai (subcategoria de 1 nível); vazio = principal.
+  parent?: string
   active: boolean
   sort: number
   created: string
@@ -108,6 +110,10 @@ export function sumOptionExtras(
 export type ProductUnitType = 'unidade' | 'metro'
 export type ProductPricingType = 'unitario' | 'metragem_linear' | 'metro_quadrado'
 
+// Fotos do produto (até 5): `images` é o array JSON de URLs — a primeira é a
+// principal (card da loja, galeria e preview de compartilhamento). `photos`
+// guarda só os nomes dos arquivos enviados ao storage (campo de arquivos).
+// Produtos antigos continuam funcionando via image_url (fallback).
 export interface Product {
   id: string
   name: string
@@ -116,6 +122,8 @@ export interface Product {
   description: string
   category: string
   image_url: string
+  images?: string[]
+  photos?: string[]
   base_price: number
   cost_price: number
   featured: boolean
@@ -131,6 +139,16 @@ export interface Product {
   min_measurement?: number
   created: string
   updated: string
+}
+
+// Lista normalizada de fotos do produto: prioriza `images` (nova lista) e cai
+// para a `image_url` legada quando a lista está vazia.
+export function normalizeProductImages(
+  product: Pick<Product, 'images' | 'image_url'> | null | undefined,
+): string[] {
+  const list = Array.isArray(product?.images) ? product.images.filter(Boolean).map(String) : []
+  if (list.length > 0) return list
+  return product?.image_url ? [product.image_url] : []
 }
 
 export interface CartItem {
