@@ -419,66 +419,8 @@ export default function ProductPage() {
                     : 'Preço base — adicionais das opções entram no valor final'}
               </p>
 
-              {/* Seleção das variações personalizadas cadastradas no produto.
-                  Opcionais e reversíveis: clicar de novo desmarca; o adicional
-                  (R$) de cada opção entra no total sem ser exibido na opção. */}
-              {customOptions.length > 0 && (
-                <div className="mt-7 space-y-4 rounded-3xl border border-border/70 bg-muted/40 p-5">
-                  {customOptions.map((type) => {
-                    const chosen = chosenOptions[type.label] ?? []
-                    return (
-                      <div key={type.label} className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <Label className="text-xs font-semibold">
-                            {type.label}
-                            {type.required === true && (
-                              <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wide text-destructive">
-                                obrigatória
-                              </span>
-                            )}
-                          </Label>
-                          {chosen.length > 0 && (
-                            <button
-                              type="button"
-                              className="text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                              onClick={() => clearOption(type.label)}
-                            >
-                              Limpar seleção
-                            </button>
-                          )}
-                        </div>
-                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
-                          {type.options.map((option) => {
-                            const isSelected = chosen.includes(option.label)
-                            return (
-                              <label
-                                key={option.label}
-                                className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground"
-                              >
-                                <Checkbox
-                                  checked={isSelected}
-                                  onCheckedChange={() => toggleOption(type.label, option.label)}
-                                  aria-label={`${type.label}: ${option.label}`}
-                                />
-                                {option.label}
-                              </label>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    )
-                  })}
-                  <p className="text-[11px] text-muted-foreground">
-                    {missingRequired.length > 0
-                      ? `Atenção: você precisa escolher ao menos uma opção de ${missingRequired
-                          .map((label) => `"${label}"`)
-                          .join(', ')} antes de adicionar ao carrinho.`
-                      : 'Opcional — marque quantas opções quiser (inclusive várias do mesmo tipo); os valores de todas as marcadas são somados no total. Clicar de novo desmarca.'}
-                  </p>
-                </div>
-              )}
-
-              {/* Seção de cálculo de metragem quando produto for por metro */}
+              {/* Seção de cálculo de metragem quando produto for por metro.
+                  Para produtos por m²/metro vem PRIMEIRO (antes das variações). */}
               {isMeterProduct && (
                 <div className="mt-7 rounded-3xl border-2 border-primary/25 bg-gradient-to-br from-primary/[.04] to-purple-500/[.03] p-5 shadow-sm">
                   <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
@@ -585,6 +527,66 @@ export default function ProductPage() {
                         </p>
                       )}
                   </div>
+                </div>
+              )}
+
+              {/* Seleção das variações personalizadas cadastradas no produto.
+                  Opcionais e reversíveis: clicar de novo desmarca; o adicional
+                  (R$) de cada opção entra no total sem ser exibido na opção.
+                  Em produtos por unidade (sem card de medidas) fica logo antes do total. */}
+              {customOptions.length > 0 && (
+                <div className="mt-7 space-y-4 rounded-3xl border border-border/70 bg-muted/40 p-5">
+                  {customOptions.map((type) => {
+                    const chosen = chosenOptions[type.label] ?? []
+                    return (
+                      <div key={type.label} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="text-xs font-semibold">
+                            {type.label}
+                            {type.required === true && (
+                              <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wide text-destructive">
+                                obrigatória
+                              </span>
+                            )}
+                          </Label>
+                          {chosen.length > 0 && (
+                            <button
+                              type="button"
+                              className="text-[11px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                              onClick={() => clearOption(type.label)}
+                            >
+                              Limpar seleção
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
+                          {type.options.map((option) => {
+                            const isSelected = chosen.includes(option.label)
+                            return (
+                              <label
+                                key={option.label}
+                                className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground"
+                              >
+                                <Checkbox
+                                  checked={isSelected}
+                                  onCheckedChange={() => toggleOption(type.label, option.label)}
+                                  aria-label={`${type.label}: ${option.label}`}
+                                />
+                                {option.label}
+                              </label>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <p className="text-[11px] text-muted-foreground">
+                    {missingRequired.length > 0
+                      ? `Atenção: você precisa escolher ao menos uma opção de ${missingRequired
+                          .map((label) => `"${label}"`)
+                          .join(', ')} antes de adicionar ao carrinho.`
+                      : 'Opcional — marque quantas opções quiser (inclusive várias do mesmo tipo); os valores de todas as marcadas são somados no total. Clicar de novo desmarca.'}
+                  </p>
                 </div>
               )}
 
