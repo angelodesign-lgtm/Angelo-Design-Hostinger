@@ -270,7 +270,11 @@ routerAdd('POST', '/backend/v1/angelo/shipping/quote', (e) => {
         Authorization: 'Bearer ' + token,
         'User-Agent': 'AngeloDesign/1.0',
       },
-      body: JSON.stringify({ from: { postal_code: originCep }, to: { postal_code: cep }, products: payloadProducts }),
+      body: JSON.stringify({
+        from: { postal_code: originCep },
+        to: { postal_code: cep },
+        products: payloadProducts,
+      }),
       timeout: 25,
     })
   } catch (networkError) {
@@ -279,7 +283,8 @@ routerAdd('POST', '/backend/v1/angelo/shipping/quote', (e) => {
       ok: false,
       configured: true,
       quotes: [],
-      message: 'Não foi possível consultar as cotações do Melhor Envio agora. Tente novamente ou escolha outra opção de entrega.',
+      message:
+        'Não foi possível consultar as cotações do Melhor Envio agora. Tente novamente ou escolha outra opção de entrega.',
     })
   }
   if (response.statusCode < 200 || response.statusCode >= 300 || !response.json) {
@@ -320,7 +325,15 @@ routerAdd('POST', '/backend/v1/angelo/shipping/quote', (e) => {
     })
   }
 
-  return e.json(200, { ok: quotes.length > 0, configured: true, quotes: quotes, message: quotes.length > 0 ? '' : 'Nenhuma cotação disponível para este CEP. Escolha outra opção de entrega.' })
+  return e.json(200, {
+    ok: quotes.length > 0,
+    configured: true,
+    quotes: quotes,
+    message:
+      quotes.length > 0
+        ? ''
+        : 'Nenhuma cotação disponível para este CEP. Escolha outra opção de entrega.',
+  })
 })
 
 routerAdd('GET', '/backend/v1/angelo/config', (e) => {

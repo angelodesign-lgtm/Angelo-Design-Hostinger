@@ -66,12 +66,16 @@ migrate(
   },
   (app) => {
     const col = app.findCollectionByNameOrId('store_settings')
-    ;['shipping_pickup_enabled', 'shipping_local_enabled', 'shipping_melhor_envio_enabled', 'shipping_pickup_address', 'melhor_envio_token'].forEach(
-      (name) => {
-        const field = col.fields.getByName(name)
-        if (field) col.fields.removeByName(name)
-      },
-    )
+    ;[
+      'shipping_pickup_enabled',
+      'shipping_local_enabled',
+      'shipping_melhor_envio_enabled',
+      'shipping_pickup_address',
+      'melhor_envio_token',
+    ].forEach((name) => {
+      const field = col.fields.getByName(name)
+      if (field) col.fields.removeByName(name)
+    })
     app.save(col)
     try {
       const zones = app.findCollectionByNameOrId('shipping_zones')
