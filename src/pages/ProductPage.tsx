@@ -70,9 +70,16 @@ export default function ProductPage() {
   const quantity = parseQuantityText(quantityText, allowsFractionalQty)
   // Escolhas nas variações personalizadas do produto (ex.: Tamanho: G).
   const [chosenOptions, setChosenOptions] = useState<Record<string, string>>({})
-  const [width, setWidth] = useState<number>(1)
-  const [height, setHeight] = useState<number>(1)
-  const [linearMeters, setLinearMeters] = useState<number>(1)
+  // Largura/altura/metros lineares digitados livremente (texto), no mesmo
+  // padrão do campo de quantidade: dá para apagar tudo e redigir, com vírgula
+  // ou ponto como separador decimal. O número derivado (0 = vazio/inválido)
+  // alimenta o cálculo do m², que aplica o mínimo faturado do produto.
+  const [widthText, setWidthText] = useState('1')
+  const [heightText, setHeightText] = useState('1')
+  const [linearMetersText, setLinearMetersText] = useState('1')
+  const width = parseQuantityText(widthText, true)
+  const height = parseQuantityText(heightText, true)
+  const linearMeters = parseQuantityText(linearMetersText, true)
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -91,10 +98,12 @@ export default function ProductPage() {
         setQuantityText('')
         if (item?.unit_type === 'metro') {
           if (item.pricing_type === 'metragem_linear') {
-            setLinearMeters(Math.max(1, Number(item.min_measurement || 1)))
+            setLinearMetersText(
+              String(Math.max(1, Number(item.min_measurement || 1))).replace('.', ','),
+            )
           } else {
-            setWidth(1)
-            setHeight(1)
+            setWidthText('1')
+            setHeightText('1')
           }
         }
       })
@@ -436,11 +445,11 @@ export default function ProductPage() {
                     <div className="relative">
                       <Input
                         id="width"
-                        type="number"
-                        step="0.05"
-                        min="0.1"
-                        value={width}
-                        onChange={(e) => setWidth(Math.max(0.01, Number(e.target.value)))}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Ex.: 1,5"
+                        value={widthText}
+                        onChange={(e) => setWidthText(e.target.value.replace(/[^\d.,]/g, ''))}
                         className="bg-white pr-9 font-semibold"
                       />
                       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
@@ -455,11 +464,11 @@ export default function ProductPage() {
                     <div className="relative">
                       <Input
                         id="height"
-                        type="number"
-                        step="0.05"
-                        min="0.1"
-                        value={height}
-                        onChange={(e) => setHeight(Math.max(0.01, Number(e.target.value)))}
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Ex.: 2"
+                        value={heightText}
+                        onChange={(e) => setHeightText(e.target.value.replace(/[^\d.,]/g, ''))}
                         className="bg-white pr-9 font-semibold"
                       />
                       <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
@@ -476,11 +485,11 @@ export default function ProductPage() {
                   <div className="relative max-w-xs">
                     <Input
                       id="linearMeters"
-                      type="number"
-                      step="0.1"
-                      min="0.1"
-                      value={linearMeters}
-                      onChange={(e) => setLinearMeters(Math.max(0.01, Number(e.target.value)))}
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Ex.: 1,5"
+                      value={linearMetersText}
+                      onChange={(e) => setLinearMetersText(e.target.value.replace(/[^\d.,]/g, ''))}
                       className="bg-white pr-9 font-semibold"
                     />
                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
