@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Gift, Minus, Plus, ShoppingBag, Tag, Trash2 } from 'lucide-react'
-import { useCart } from '@/contexts/CartContext'
+import { itemKey, useCart } from '@/contexts/CartContext'
 import { money, qty, errorMessage } from '@/lib/format'
 import { publicApi } from '@/services/store'
 import type { CouponValidation } from '@/lib/types'
@@ -84,7 +84,7 @@ export default function CartPage() {
             <div className="space-y-4">
               {items.map((item) => (
                 <article
-                  key={`${item.productId}:${item.variantId}:${item.measurement || 0}`}
+                  key={`${itemKey(item)}:${item.measurement || 0}`}
                   className="flex flex-col gap-4 rounded-3xl border border-border/70 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
                 >
                   <Link
@@ -117,10 +117,11 @@ export default function CartPage() {
                         </span>
                       </div>
                     ) : null}
-                    <p className="mt-1 text-sm text-muted-foreground">{item.size}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.material} • {item.finish}
-                    </p>
+                    {(!item.size || !item.material) && !item.options?.length ? null : (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {[item.size, item.material, item.finish].filter(Boolean).join(' • ')}
+                      </p>
+                    )}
                     {item.options && item.options.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {item.options.map((option) => (
@@ -129,6 +130,7 @@ export default function CartPage() {
                             className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground"
                           >
                             {option.label}: {option.value}
+                            {option.price ? ` (+${money(option.price)})` : ''}
                           </span>
                         ))}
                       </div>
@@ -145,7 +147,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
                     <button
-                      onClick={() => void removeItem(item.productId, item.variantId)}
+                      onClick={() => void removeItem(itemKey(item), '')}
                       className="order-2 flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive sm:order-none"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -156,9 +158,7 @@ export default function CartPage() {
                         variant="ghost"
                         size="icon"
                         className="h-9 w-9 rounded-full"
-                        onClick={() =>
-                          void setQuantity(item.productId, item.variantId, item.quantity - 1)
-                        }
+                        onClick={() => void setQuantity(itemKey(item), '', item.quantity - 1)}
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </Button>
@@ -173,8 +173,8 @@ export default function CartPage() {
                           // Para m² o item pode estar em 2,5 — somar 1 mantém a
                           // fração; para as demais unidades força inteiro.
                           void setQuantity(
-                            item.productId,
-                            item.variantId,
+                            itemKey(item),
+                            '',
                             item.pricingType === 'metro_quadrado'
                               ? item.quantity + 1
                               : Math.round(item.quantity + 1),

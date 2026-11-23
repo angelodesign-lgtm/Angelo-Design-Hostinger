@@ -15,7 +15,6 @@ import type {
   ProductCategory,
   ProductPricingType,
   ProductUnitType,
-  ProductVariant,
   ProductVariantOptionType,
 } from '@/lib/types'
 import { productCategoriesService, productsService } from '@/services/store'
@@ -63,15 +62,6 @@ import ProductCategoriesTab from '@/components/admin/ProductCategoriesTab'
 import { VariantOptionsManager } from '@/components/admin/VariantOptionsManager'
 import { useToast } from '@/hooks/use-toast'
 
-const blankVariant = (): ProductVariant => ({
-  id: `var-${Date.now()}`,
-  size: '',
-  material: '',
-  finish: '',
-  price_delta: 0,
-  cost_delta: 0,
-  stock: 0,
-})
 const blankProduct = (): Partial<Product> => ({
   name: '',
   slug: '',
@@ -90,7 +80,6 @@ const blankProduct = (): Partial<Product> => ({
   unit_type: 'unidade',
   pricing_type: 'unitario',
   min_measurement: 0.5,
-  variants: [blankVariant()],
 })
 
 export default function ProductsPage() {
@@ -136,26 +125,11 @@ export default function ProductsPage() {
 
   const updateField = <K extends keyof Product>(key: K, value: Product[K]) =>
     setEditing((item) => (item ? { ...item, [key]: value } : item))
-  const updateVariant = (index: number, field: keyof ProductVariant, value: string | number) =>
-    setEditing((item) =>
-      item
-        ? {
-            ...item,
-            variants: (item.variants ?? []).map((variant, current) =>
-              current === index ? { ...variant, [field]: value } : variant,
-            ),
-          }
-        : item,
-    )
 
   const save = async () => {
-    if (
-      !editing?.name ||
-      !editing.short_description ||
-      !editing.category ||
-      !editing.variants?.length
-    )
+    if (!editing?.name || !editing.short_description || !editing.category) {
       return toast({ variant: 'destructive', title: 'Preencha os campos obrigatórios' })
+    }
     setSaving(true)
     const unitType: ProductUnitType = editing.unit_type === 'metro' ? 'metro' : 'unidade'
     const pricingType: ProductPricingType =
@@ -188,10 +162,16 @@ export default function ProductsPage() {
       description: editing.description || `<p>${editing.short_description}</p>`,
       // Variações personalizadas: grava somente tipos com rótulo e com pelo
       // menos uma opção preenchida (array JSON no campo variant_options).
-      variant_options: (editing.variant_options ?? [])
+      variant_options: ((editing.variant_options ?? []) as ProductVariantOptionType[])
         .map((type) => ({
           label: (type.label ?? '').trim(),
-          options: (type.options ?? []).map((option) => (option ?? '').trim()).filter(Boolean),
+          options: (type.options ?? [])
+            .map((option) => {
+              const label = typeof option === 'string' ? option : option?.label
+              const price = typeof option === 'string' ? 0 : Number(option?.price ?? 0) || 0
+              return { label: (label ?? '').trim(), price }
+            })
+            .filter((option) => option.label),
         }))
         .filter((type) => type.label && type.options.length > 0),
     }

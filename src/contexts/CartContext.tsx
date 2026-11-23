@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react'
 import { cartService } from '@/services/store'
-import type { CartItem, ChosenVariantOption, Product, ProductVariant } from '@/lib/types'
+import type { CartItem, ChosenVariantOption, Product } from '@/lib/types'
+import { sumOptionExtras } from '@/lib/types'
 import { useAuth } from './AuthContext'
 
 interface CartContextValue {
@@ -19,7 +20,6 @@ interface CartContextValue {
   subtotal: number
   addItem: (
     product: Product,
-    variant: ProductVariant,
     quantity: number,
     measurementDetails?: {
       measurement?: number
@@ -28,13 +28,29 @@ interface CartContextValue {
     },
     options?: ChosenVariantOption[],
   ) => Promise<void>
-  setQuantity: (productId: string, variantId: string, quantity: number) => Promise<void>
-  removeItem: (productId: string, variantId: string) => Promise<void>
+  setQuantity: (productId: string, optionsKey: string, quantity: number) => Promise<void>
+  removeItem: (productId: string, optionsKey: string) => Promise<void>
   clearCart: () => Promise<void>
   reloadCart: () => Promise<void>
 }
 
+// Chave que identifica um item dentro do carrinho: produto + conjunto de
+// opções escolhidas (duas escolhas diferentes viram linhas distintas).
+export const itemKey = (item: Pick<CartItem, 'productId' | 'options'>): string => {
+  const opts = (item.options ?? [])
+    .map((option) => `${option.label}:${option.value}`)
+    .sort()
+    .join('|')
+  return `${item.productId}::${opts}`
+}
+
 const CartContext = createContext<CartContextValue | undefined>(undefined)
+
+const optionsSignature = (options?: ChosenVariantOption[]): string =>
+  (options ?? [])
+    .map((option) => `${option.label}:${option.value}`)
+    .sort()
+    .join('|')
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
@@ -122,7 +138,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     async (
       product: Product,
-      variant: ProductVariant,
       quantity: number,
       measurementDetails?: {
         measurement?: number
@@ -148,53 +163,63 @@ export function CartProvider({ children }: { children: ReactNode }) {
           : 'm'
         : product.unit || 'un.'
 
-      // For meter items, match existing if same product, variant and measurement
+      const chosen = (options ?? []).filter((option) => option.label && option.value)
+      const signature = optionsSignature(chosen)
+
+      // Match existing if same product and same chosen options (and same
+      // measurement, for meter products).
       const existing = items.find(
         (item) =>
           item.productId === product.id &&
-          item.variantId === variant.id &&
+          optionsSignature(item.options) === signature &&
           (!isMeter || Math.abs(Number(item.measurement || 0) - Number(measurement || 0)) < 0.001),
       )
 
-      const baseUnitRate = product.base_price + Number(variant.price_delta || 0)
-      // When meter, unitPrice stored can be per unit or the computed rate.
-      // If we store unitPrice as the base rate per meter/m², or the item effective price:
-      // Note: In CartItem, subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0).
-      // So if item has measurement: effective single item price = baseUnitRate * measurement.
+      // unitPrice = preço base + adicionais das opções escolhidas (o adicional
+      // entra como valor fixo por peça, mesmo em produtos por m²).
+      const extras = sumOptionExtras(product.variant_options, chosen)
+      const baseUnitRate = product.base_price + extras
       const effectivePricePerUnit =
-        isMeter && measurement ? baseUnitRate * measurement : baseUnitRate
+        isMeter && measurement
+          ? Math.round((baseUnitRate * measurement + Number.EPSILON) * 100) / 100
+          : baseUnitRate
 
-      // Produtos com estoque ilimitado ignoram o limite do estoque da variação.
-      const stockLimit = product.unlimited_stock ? Infinity : variant.stock
       const nextItems = existing
         ? items.map((item) =>
             item === existing
-              ? { ...item, quantity: Math.min(item.quantity + safeQuantity, stockLimit) }
+              ? {
+                  ...item,
+                  quantity: item.unlimitedStock
+                    ? item.quantity + safeQuantity
+                    : Math.min(item.quantity + safeQuantity, item.stock),
+                }
               : item,
           )
         : [
             ...items,
             {
               productId: product.id,
-              variantId: variant.id,
+              variantId: '',
               name: product.name,
               slug: product.slug,
               imageUrl: product.image_url,
-              size: variant.size,
-              material: variant.material,
-              finish: variant.finish,
+              size: '',
+              material: '',
+              finish: '',
               unitPrice: effectivePricePerUnit,
-              quantity: Math.min(safeQuantity, stockLimit),
-              stock: variant.stock,
+              quantity: product.unlimited_stock
+                ? safeQuantity
+                : Math.min(safeQuantity, product.stock_quantity),
+              stock: product.stock_quantity,
               unlimitedStock: Boolean(product.unlimited_stock),
-              options,
+              options: chosen,
               unitType: product.unit_type ?? 'unidade',
               pricingType: product.pricing_type ?? 'unitario',
               measurement: isMeter ? measurement : undefined,
-              unitLabel: unitLabel,
-              width: width,
-              height: height,
-            },
+              unitLabel,
+              width,
+              height,
+            } satisfies CartItem,
           ]
       await persist(nextItems)
     },
@@ -202,10 +227,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const setQuantity = useCallback(
-    async (productId: string, variantId: string, quantity: number) => {
+    async (productId: string, optionsKey: string, quantity: number) => {
       const nextItems = items
         .map((item) => {
-          if (item.productId !== productId || item.variantId !== variantId) return item
+          if (itemKey(item) !== optionsKey) return item
           const limit = item.unlimitedStock ? Infinity : item.stock
           return { ...item, quantity: Math.max(0, Math.min(quantity, limit)) }
         })
@@ -216,10 +241,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   )
 
   const removeItem = useCallback(
-    (productId: string, variantId: string) =>
-      persist(
-        items.filter((item) => !(item.productId === productId && item.variantId === variantId)),
-      ),
+    (productId: string, optionsKey: string) =>
+      persist(items.filter((item) => itemKey(item) !== optionsKey)),
     [items, persist],
   )
 

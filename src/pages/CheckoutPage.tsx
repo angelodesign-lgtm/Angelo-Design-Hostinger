@@ -12,7 +12,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import { useCart } from '@/contexts/CartContext'
+import { itemKey, useCart } from '@/contexts/CartContext'
 import { money, qty, errorMessage } from '@/lib/format'
 import { infinitePayService, paymentMethodsService, publicApi } from '@/services/store'
 import type {
@@ -178,11 +178,11 @@ export default function CheckoutPage() {
       const payload = {
         items: items.map((item) => ({
           productId: item.productId,
-          variantId: item.variantId,
           quantity: item.quantity,
           measurement: item.measurement,
           width: item.width,
           height: item.height,
+          options: item.options,
         })),
         couponCode: coupon?.code,
         useCashback,
@@ -429,10 +429,7 @@ export default function CheckoutPage() {
             <h2 className="font-display text-xl font-bold">Resumo</h2>
             <div className="mt-5 max-h-60 space-y-4 overflow-y-auto pr-1">
               {items.map((item) => (
-                <div
-                  key={`${item.productId}:${item.variantId}:${item.measurement || 0}`}
-                  className="flex gap-3"
-                >
+                <div key={`${itemKey(item)}:${item.measurement || 0}`} className="flex gap-3">
                   <img src={item.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">
@@ -444,7 +441,21 @@ export default function CheckoutPage() {
                         {item.width && item.height ? ` (${item.width}m × ${item.height}m)` : ''}
                       </p>
                     ) : null}
-                    <p className="truncate text-xs text-muted-foreground">{item.size}</p>
+                    {item.options?.length ? (
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        {item.options.map((option) => (
+                          <span
+                            key={`${option.label}-${option.value}`}
+                            className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold"
+                          >
+                            {option.label}: {option.value}
+                            {option.price ? ` (+${money(option.price)})` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    ) : item.size ? (
+                      <p className="truncate text-xs text-muted-foreground">{item.size}</p>
+                    ) : null}
                   </div>
                   <span className="text-sm font-semibold">
                     {money(item.unitPrice * item.quantity)}

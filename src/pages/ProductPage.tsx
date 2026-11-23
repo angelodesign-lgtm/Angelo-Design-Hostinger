@@ -2,11 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
-  Calculator,
   Check,
   Copy,
   Heart,
-  Info,
   MessageCircle,
   Minus,
   Plus,
@@ -19,7 +17,8 @@ import {
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { ChosenVariantOption, Product, ProductVariant } from '@/lib/types'
+import type { ChosenVariantOption, Product } from '@/lib/types'
+import { normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
@@ -62,7 +61,6 @@ export default function ProductPage() {
   const { isAuthenticated } = useAuth()
   const { addItem } = useCart()
   const [product, setProduct] = useState<Product | null>(null)
-  const [selected, setSelected] = useState<ProductVariant | null>(null)
   // Quantidade digitada livremente (texto): começa vazia e aceita casas
   // decimais com vírgula ou ponto. `quantity` é o número derivado (0 = inválido).
   const [quantityText, setQuantityText] = useState('')
@@ -89,7 +87,6 @@ export default function ProductPage() {
       .getBySlugOrId(slug)
       .then((item) => {
         setProduct(item)
-        setSelected(item?.variants?.[0] ?? null)
         setChosenOptions({})
         setQuantityText('')
         if (item?.unit_type === 'metro') {
@@ -138,14 +135,20 @@ export default function ProductPage() {
 
   const isMeterProduct = product?.unit_type === 'metro'
   const isSqm = allowsFractionalQty || (!product?.pricing_type && isMeterProduct)
+  const unlimitedStock = Boolean(product?.unlimited_stock)
 
   // Variações personalizadas cadastradas no painel + a escolha atual de cada uma.
-  const customOptions = product?.variant_options ?? []
+  const customOptions = useMemo(() => normalizeVariantOptions(product?.variant_options), [product])
   const chosenList: ChosenVariantOption[] = customOptions
     .map((type) => ({ label: type.label, value: chosenOptions[type.label] ?? '' }))
     .filter((chosen) => chosen.value)
   const allCustomChosen = customOptions.length === 0 || chosenList.length === customOptions.length
-  const unlimitedStock = Boolean(product?.unlimited_stock)
+
+  // Soma dos adicionais (R$) das opções escolhidas, sobre o preço base.
+  const optionExtras = useMemo(
+    () => sumOptionExtras(customOptions, chosenList),
+    [customOptions, chosenList],
+  )
 
   // Metragem calculada
   const currentMeasurement = useMemo(() => {
@@ -162,17 +165,18 @@ export default function ProductPage() {
     return Math.max(min, Math.round((m + Number.EPSILON) * 1000) / 1000)
   }, [isMeterProduct, isSqm, width, height, linearMeters, product?.min_measurement])
 
-  // Preço base por metro/m² (com adicionais da variação selecionada)
-  const ratePerMeter = useMemo(
-    () => (product && selected ? product.base_price + Number(selected.price_delta || 0) : 0),
-    [product, selected],
-  )
+  // Preço por metro/m² — os adicionais das opções entram como valor fixo por
+  // peça (não multiplicados pela metragem).
+  const ratePerMeter = product?.base_price ?? 0
 
-  // Preço unitário da peça (com a metragem calculada)
+  // Preço unitário da peça = base (× metragem, quando for o caso) + adicionais.
   const itemPrice = useMemo(() => {
-    if (!isMeterProduct) return ratePerMeter
-    return Math.round((ratePerMeter * currentMeasurement + Number.EPSILON) * 100) / 100
-  }, [isMeterProduct, ratePerMeter, currentMeasurement])
+    if (!product) return 0
+    if (!isMeterProduct) return Math.round((ratePerMeter + optionExtras) * 100) / 100
+    return (
+      Math.round((ratePerMeter * currentMeasurement + Number.EPSILON) * 100) / 100 + optionExtras
+    )
+  }, [product, isMeterProduct, ratePerMeter, currentMeasurement, optionExtras])
 
   // Preço total da seleção atual (preço da peça × quantidade de peças)
   const totalPrice = useMemo(() => {
@@ -238,7 +242,7 @@ export default function ProductPage() {
   }
 
   const add = async () => {
-    if (!product || !selected) return
+    if (!product) return
     if (quantity <= 0) {
       toast({
         variant: 'destructive',
@@ -266,7 +270,6 @@ export default function ProductPage() {
       if (isMeterProduct) {
         await addItem(
           product,
-          selected,
           quantity,
           {
             measurement: currentMeasurement,
@@ -281,7 +284,7 @@ export default function ProductPage() {
           description: `${fmtQty(quantity)}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
         })
       } else {
-        await addItem(product, selected, quantity, undefined, chosenList)
+        await addItem(product, quantity, undefined, chosenList)
         toast({
           title: 'Adicionado ao carrinho',
           description: `${fmtQty(quantity)}x ${product.name}`,
@@ -347,10 +350,10 @@ export default function ProductPage() {
           </p>
           <div className="mt-7 flex items-end gap-3">
             <span className="text-sm text-muted-foreground">
-              {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'a partir de'}
+              {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
             </span>
             <strong className="font-display text-3xl font-black text-primary">
-              {money(ratePerMeter)}
+              {money(isMeterProduct ? ratePerMeter : itemPrice)}
             </strong>
             {isMeterProduct && (
               <span className="text-xs font-semibold text-muted-foreground">
@@ -361,7 +364,9 @@ export default function ProductPage() {
           <p className="mt-1 text-xs text-muted-foreground">
             {isMeterProduct
               ? 'O valor final do item é calculado pela metragem informada abaixo'
-              : 'Preço por configuração selecionada'}
+              : optionExtras > 0
+                ? 'Preço base + adicionais das opções escolhidas'
+                : 'Preço base — adicionais das opções entram no valor final'}
           </p>
 
           {/* Seleção das variações personalizadas cadastradas no produto */}
@@ -383,14 +388,20 @@ export default function ProductPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {type.options.map((option) => (
-                        <SelectItem key={option} value={option}>
-                          {option}
+                        <SelectItem key={option.label} value={option.label}>
+                          {option.label}
+                          {option.price ? ` (+${money(option.price)})` : ''}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
               ))}
+              {optionExtras > 0 && (
+                <p className="text-xs font-semibold text-primary">
+                  Adicional das opções: +{money(optionExtras)}
+                </p>
+              )}
             </div>
           )}
 
@@ -484,6 +495,7 @@ export default function ProductPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-muted-foreground">
                     Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(ratePerMeter)}
+                    {optionExtras > 0 ? ` + ${money(optionExtras)} (opções)` : ''}
                   </span>
                   <span className="font-semibold text-foreground">
                     Valor da peça:{' '}
@@ -500,75 +512,6 @@ export default function ProductPage() {
               </div>
             </div>
           )}
-
-          <div className="mt-8">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display font-bold">Escolha uma configuração</h2>
-              <span className="text-xs text-muted-foreground">
-                {product.variants.length} {product.variants.length === 1 ? 'opção' : 'opções'}
-              </span>
-            </div>
-            <div className="space-y-3">
-              {product.variants.map((variant) => {
-                const active = selected?.id === variant.id
-                const variantRate = product.base_price + Number(variant.price_delta || 0)
-                const variantCalculated = isMeterProduct
-                  ? Math.round((variantRate * currentMeasurement + Number.EPSILON) * 100) / 100
-                  : variantRate
-                return (
-                  <button
-                    key={variant.id}
-                    onClick={() => setSelected(variant)}
-                    disabled={!unlimitedStock && variant.stock < 1}
-                    className={cn(
-                      'flex w-full items-start justify-between gap-4 rounded-2xl border p-4 text-left transition',
-                      active
-                        ? 'border-primary bg-primary/[.045] ring-2 ring-primary/15'
-                        : 'border-border hover:border-primary/40',
-                      !unlimitedStock && variant.stock < 1 && 'cursor-not-allowed opacity-50',
-                    )}
-                  >
-                    <div className="flex gap-3">
-                      <span
-                        className={cn(
-                          'mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border',
-                          active ? 'border-primary bg-primary text-white' : 'border-border',
-                        )}
-                      >
-                        {active && <Check className="h-3 w-3" />}
-                      </span>
-                      <div>
-                        <p className="font-semibold text-foreground">
-                          {isMeterProduct &&
-                          (!variant.size || variant.size.toLowerCase() === 'padrão')
-                            ? 'Medida sob demanda'
-                            : variant.size}
-                        </p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {variant.material} • {variant.finish}
-                        </p>
-                        <p className="mt-1 text-xs font-medium text-secondary">
-                          {unlimitedStock
-                            ? 'Produção sob demanda'
-                            : variant.stock > 0
-                              ? `${variant.stock} disponíveis`
-                              : 'Indisponível'}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <strong className="block text-sm">{money(variantCalculated)}</strong>
-                      {isMeterProduct && (
-                        <span className="text-[11px] text-muted-foreground">
-                          ({money(variantRate)}/{isSqm ? 'm²' : 'm'})
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
 
           {/* Resumo do total antes de adicionar */}
           <div className="mt-6 flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
@@ -631,7 +574,7 @@ export default function ProductPage() {
                 onClick={() => {
                   const target = quantity > 0 ? quantity + 1 : 1
                   const capped = Math.min(
-                    unlimitedStock ? Number.MAX_SAFE_INTEGER : (selected?.stock ?? 1),
+                    unlimitedStock ? Number.MAX_SAFE_INTEGER : (product.stock_quantity ?? 1),
                     target,
                   )
                   setQuantityText(
@@ -648,7 +591,7 @@ export default function ProductPage() {
               size="lg"
               className="h-13 flex-1 rounded-full font-bold"
               disabled={
-                !selected || adding || quantity <= 0 || (!unlimitedStock && selected.stock < 1)
+                adding || quantity <= 0 || (!unlimitedStock && (product.stock_quantity ?? 0) < 1)
               }
               onClick={add}
             >
@@ -663,9 +606,10 @@ export default function ProductPage() {
                 : 'Digite uma quantidade válida — apenas número inteiro.'}
             </p>
           )}
-          {!unlimitedStock && quantity > 0 && selected && quantity > selected.stock && (
+          {!unlimitedStock && quantity > 0 && quantity > (product.stock_quantity ?? 0) && (
             <p className="mt-2 text-xs font-medium text-amber-600">
-              Temos apenas {fmtQty(selected.stock)} em estoque — o carrinho ajustará a quantidade.
+              Temos apenas {fmtQty(product.stock_quantity ?? 0)} em estoque — o carrinho ajustará a
+              quantidade.
             </p>
           )}
 
