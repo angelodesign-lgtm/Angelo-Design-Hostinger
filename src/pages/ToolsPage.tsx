@@ -7,6 +7,7 @@ import {
   QrCode,
   Repeat,
   Scissors,
+  Wand2,
   type LucideIcon,
 } from 'lucide-react'
 import { PageIntro } from '@/components/PageIntro'
@@ -64,6 +65,13 @@ const TOOLS: ToolDefinition[] = [
     title: 'Upscale de Imagens',
     subtitle:
       'Aumente a resolução de fotos e logotipos em 2x ou 4x com máxima nitidez e baixe em PNG sem perdas, direto no navegador.',
+  },
+  {
+    to: '/ferramentas/correcao-imagens',
+    icon: Wand2,
+    title: 'Correção de Imagens',
+    subtitle:
+      'Melhore fotos escuras, amareladas ou sem contraste com um clique (ou ajuste brilho, contraste e saturação) e baixe em PNG sem perdas.',
   },
 ]
 

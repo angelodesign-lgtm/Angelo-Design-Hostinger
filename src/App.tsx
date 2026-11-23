@@ -15,6 +15,7 @@ import { BackgroundRemover } from '@/components/tools/BackgroundRemover'
 import { ImageConverter } from '@/components/tools/ImageConverter'
 import ColorPaletteGenerator from '@/components/tools/ColorPaletteGenerator'
 import { ImageUpscaler } from '@/components/tools/ImageUpscaler'
+import { ImageCorrector } from '@/components/tools/ImageCorrector'
 import { QrCodeGenerator } from '@/components/QrCodeGenerator'
 import ShopPage from '@/pages/ShopPage'
 import ProductPage from '@/pages/ProductPage'
@@ -61,6 +62,7 @@ export default function App() {
                   <Route path="ferramentas/conversor-imagens" element={<ImageConverter />} />
                   <Route path="ferramentas/paleta-cores" element={<ColorPaletteGenerator />} />
                   <Route path="ferramentas/upscale-imagens" element={<ImageUpscaler />} />
+                  <Route path="ferramentas/correcao-imagens" element={<ImageCorrector />} />
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />
