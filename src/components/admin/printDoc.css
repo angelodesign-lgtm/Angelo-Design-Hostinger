@@ -89,12 +89,23 @@ body {
 /* Numeração de páginas fica sempre grudada no rodapé da folha. */
 .doc-page-number {
   position: absolute;
-  bottom: 8mm;
+  bottom: 3mm;
   left: 0;
   right: 0;
   text-align: center;
   font-size: 10px;
   color: #a3a3a3;
+}
+
+/* Rodapé fixo da folha ("assinatura"): QR Code Pix + informações do site,
+ * presos à base de CADA página — fora do fluxo de conteúdo (a paginação
+ * reserva a altura medida da peça via docFooterRef em DocumentPrintPages). */
+.doc-footer-bar {
+  position: absolute;
+  left: 15mm;
+  right: 15mm;
+  bottom: 10mm;
+  z-index: 10;
 }
 
 /* Botão de copiar Pix: visível só na tela do modal, nunca na folha. */

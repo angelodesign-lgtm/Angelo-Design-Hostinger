@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { money } from '@/lib/format'
 import type { DocumentAssets } from './useDocumentAssets'
 import type { DocPayloadData } from './DocumentPrintView'
-import { DocHeader, PixBlock } from './docShared'
+import { DocHeader, DocFooterBar } from './docShared'
 
 /**
  * Documento de impressão PAGINADO POR MEDIDA: renderiza primeiro uma árvore de
@@ -22,6 +22,9 @@ const MM_TO_PX = 96 / 25.4
 const SHEET_INNER_PX = (296 - 2 * 12) * MM_TO_PX
 /** Folga de segurança para absorver diferenças de fonte/reflow. */
 const BUFFER_PX = 12
+/** Reserva para o rodapé fixo (QR + infos do site, ancorado a 10mm da base):
+ * faixa livre até a base da folha + altura da peça medida (docFooterRef). */
+const DOC_FOOTER_RESERVE = (h: number) => h + 24 * MM_TO_PX
 
 type Items = DocPayloadData['items']
 
@@ -38,6 +41,7 @@ export function DocumentPrintPages({
   const clientRef = useRef<HTMLDivElement>(null)
   const theadRef = useRef<HTMLTableSectionElement>(null)
   const footerRef = useRef<HTMLDivElement>(null)
+  const docFooterRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<Array<HTMLTableRowElement | null>>([])
 
   // Medição: espera as fontes do documento de impressão carregarem, mede cada
@@ -54,9 +58,10 @@ export function DocumentPrintPages({
       const clientH = clientRef.current?.offsetHeight ?? 0
       const theadH = theadRef.current?.offsetHeight ?? 0
       const footerH = footerRef.current?.offsetHeight ?? 0
+      const docFooterH = docFooterRef.current?.offsetHeight ?? 0
       const valid =
         data.items.length === 0 ||
-        (rows.every((h) => h > 0) && headerH > 0 && theadH > 0 && footerH > 0)
+        (rows.every((h) => h > 0) && headerH > 0 && theadH > 0 && footerH > 0 && docFooterH > 0)
       if (!valid && attempts++ < 40) {
         setTimeout(measure, 50)
         return
@@ -69,6 +74,7 @@ export function DocumentPrintPages({
           clientH,
           theadH,
           footerH,
+          docFooterH,
           itemCount: data.items.length,
         }),
       )
@@ -98,6 +104,7 @@ export function DocumentPrintPages({
           clientRef={clientRef}
           theadRef={theadRef}
           footerRef={footerRef}
+          docFooterRef={docFooterRef}
           rowRefs={rowRefs}
         />
       </div>
@@ -134,6 +141,7 @@ function computePages({
   clientH,
   theadH,
   footerH,
+  docFooterH,
   itemCount,
 }: {
   rows: number[]
@@ -141,13 +149,18 @@ function computePages({
   clientH: number
   theadH: number
   footerH: number
+  docFooterH: number
   itemCount: number
 }): Array<number[]> {
   // Nota "Continua na página X..." nas páginas intermediárias (~20px + margem).
   const continueNote = 32
-  const capFirst = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - (clientH + 16)
-  const capOther = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - continueNote
-  const footerReserve = footerH + 8
+  // Rodapé fixo (QR + infos do site) fica ancorado à base de TODAS as páginas:
+  // toda página reserva a altura dele (faixa livre até a base + peça medida).
+  const docFooterReserve = DOC_FOOTER_RESERVE(docFooterH)
+  const capFirst = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - (clientH + 16) - docFooterReserve
+  const capOther = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - continueNote - docFooterReserve
+  // Na última página ainda cabem os totais/observações (FooterBlock).
+  const footerReserve = footerH
 
   const groups: Array<number[]> = []
   let current: number[] = []
@@ -188,6 +201,7 @@ function MeasuringTree({
   clientRef,
   theadRef,
   footerRef,
+  docFooterRef,
   rowRefs,
 }: {
   data: DocPayloadData
@@ -196,6 +210,7 @@ function MeasuringTree({
   clientRef: React.RefObject<HTMLDivElement>
   theadRef: React.RefObject<HTMLTableSectionElement>
   footerRef: React.RefObject<HTMLDivElement>
+  docFooterRef: React.RefObject<HTMLDivElement>
   rowRefs: React.MutableRefObject<Array<HTMLTableRowElement | null>>
 }) {
   return (
@@ -212,6 +227,10 @@ function MeasuringTree({
         </div>
         <div ref={clientRef} className="mt-4 flow-root">
           <ClientBlock data={data} />
+        </div>
+        {/* Rodapé fixo também medido (reserva de altura por página). */}
+        <div ref={docFooterRef} className="flow-root">
+          <DocFooterBar lines={assets.companyLines} total={data.total} assets={assets} />
         </div>
         <table className="mt-5 w-full border-collapse text-left">
           <thead ref={theadRef}>
@@ -235,7 +254,7 @@ function MeasuringTree({
           </tbody>
         </table>
         <div ref={footerRef} className="flow-root">
-          <FooterBlock data={data} assets={assets} />
+          <FooterBlock data={data} />
         </div>
       </div>
     </div>
@@ -292,10 +311,11 @@ function ClientBlock({ data }: { data: DocPayloadData }) {
   )
 }
 
-/** Rodapé do documento (só na última página): totais + observações/recibo +
- * QR Code Pix + linha final. As margens internas (mt-4/mt-6) fazem parte da
- * altura reservada no cálculo de páginas. */
-function FooterBlock({ data, assets }: { data: DocPayloadData; assets: DocumentAssets }) {
+/** Fim do documento (só na última página): totais + observações/recibo. O QR
+ * Code Pix e as informações do site vivem no rodapé fixo (.doc-footer-bar).
+ * As margens internas (mt-4/mt-6) fazem parte da altura reservada no cálculo
+ * de páginas (footerH). */
+function FooterBlock({ data }: { data: DocPayloadData }) {
   return (
     <>
       {/* Totais */}
@@ -314,30 +334,23 @@ function FooterBlock({ data, assets }: { data: DocPayloadData; assets: DocumentA
         </p>
       </div>
 
-      {/* Observações + QR Code Pix */}
-      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
-        <div className="flex-1">
-          {data.notes ? (
-            <>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                Observações
-              </p>
-              <p className="mt-1 whitespace-pre-wrap">{data.notes}</p>
-            </>
-          ) : null}
-          {data.docType === 'recibo' ? (
-            <p className="mt-3">
-              Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
-              <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos acima,
-              dando plena e geral quitação.
+      {/* Observações / texto do recibo */}
+      <div className="mt-6">
+        {data.notes ? (
+          <>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+              Observações
             </p>
-          ) : null}
-        </div>
-        <PixBlock total={data.total} assets={assets} />
-      </div>
-
-      <div className="mt-6 border-t border-neutral-200 pt-2 text-center text-[10px] text-neutral-400">
-        Angelo Design — Serviços Gráficos e Personalizados · Documento gerado eletronicamente
+            <p className="mt-1 whitespace-pre-wrap">{data.notes}</p>
+          </>
+        ) : null}
+        {data.docType === 'recibo' ? (
+          <p className="mt-3">
+            Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
+            <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos acima,
+            dando plena e geral quitação.
+          </p>
+        ) : null}
       </div>
     </>
   )
@@ -364,6 +377,14 @@ function PrintPage({
       {assets.watermarkUrl ? (
         <img src={assets.watermarkUrl} alt="" aria-hidden="true" className="doc-watermark" />
       ) : null}
+
+      {/* Rodapé fixo ("assinatura" da página): QR Code Pix + informações do
+          site, presos à base da folha em TODAS as páginas, fora do fluxo de
+          conteúdo (não entra na paginação, que reserva a sua altura). */}
+      <div className="doc-footer-bar">
+        <DocFooterBar lines={assets.companyLines} total={data.total} assets={assets} />
+      </div>
+      {/* Nada além do rodapé fixo — a numeração também é absolute, sem fluxo. */}
 
       {/* O padding da folha (12mm 15mm) já vem do .doc-sheet em printDoc.css —
           igual à árvore de medição, para que as alturas medidas sejam as reais. */}
@@ -396,10 +417,10 @@ function PrintPage({
           </tbody>
         </table>
 
-        {/* Continuação do documento / rodapé completo na última página */}
+        {/* Continuação do documento / totais + observações na última página */}
         {isLast ? (
           <div className="flow-root">
-            <FooterBlock data={data} assets={assets} />
+            <FooterBlock data={data} />
           </div>
         ) : (
           <p className="mt-3 text-right text-[11px] italic text-neutral-400">

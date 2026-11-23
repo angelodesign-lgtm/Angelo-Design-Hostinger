@@ -1,7 +1,7 @@
 import { Copy } from 'lucide-react'
 import { money } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { DocumentAssets } from './useDocumentAssets'
-import { pixKeyType, formatPixKey } from './DocumentPrintView'
 
 /**
  * Peças visuais compartilhadas entre a visualização em modal e a janela
@@ -27,6 +27,36 @@ export function padNumber(value: number) {
 }
 
 export type DocType = keyof typeof DOC_LABEL
+
+/** Detecta o tipo de uma chave Pix a partir do seu formato (CPF, CNPJ, e-mail,
+ * telefone, aleatória). Espelha as regras de normalizePixKey (pixPayload.ts). */
+export function pixKeyType(raw: string): string {
+  const value = raw.trim()
+  if (/^[\d.\-\s]+$/.test(value)) {
+    const digits = value.replace(/\D/g, '')
+    if (digits.length === 11) return 'CPF'
+    if (digits.length === 14) return 'CNPJ'
+  }
+  if (value.includes('@')) return 'E-mail'
+  if (/\+?\d[\d\s().-]{7,}$/.test(value)) return 'Telefone'
+  if (/^[0-9a-fA-F-]{36}$/.test(value)) return 'Chave aleatória'
+  return 'Outro'
+}
+
+/** Formata uma chave Pix para leitura humana (CPF/CNPJ/telefone pontuados). */
+export function formatPixKey(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (/^[\d.\-\s]+$/.test(raw.trim())) {
+    if (digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+    if (digits.length === 14)
+      return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+    return raw.trim()
+  }
+  if (digits.length === 13 && digits.startsWith('55')) {
+    return `+55 (${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`
+  }
+  return raw.trim()
+}
 
 /** Cabeçalho repetido em cada página: logo + dados da empresa + nº do doc. */
 export function DocHeader({
@@ -90,52 +120,79 @@ export function LogoStatic({ assets }: { assets: DocumentAssets }) {
   )
 }
 
-/** Bloco de Pix: QR Code + tipo de chave + chave. O botão "copiar" leva a
- * classe no-print: visível na tela, nunca sai na folha. */
-export function PixBlock({
+/** Rodapé do documento ("assinatura de rodapé"): informações do site (dados da
+ * empresa/contato) de um lado, QR Code Pix do outro, tudo alinhado à base. Na
+ * folha impressa é empurrado para o rodapé da página (PrintPage usa mt-auto);
+ * no modal de preview entra em fluxo, no fim do documento. O botão "copiar"
+ * leva a classe no-print: visível na tela, nunca sai na folha. */
+export function DocFooterBar({
+  lines,
   total,
   assets,
   onCopy,
+  className,
 }: {
+  lines: Array<{ label: string; value: string }>
   total: number
-  assets: DocumentAssets
+  assets: Pick<DocumentAssets, 'qrUrl' | 'pix' | 'payload'>
   onCopy?: () => void
+  className?: string
 }) {
   return (
-    <div className="shrink-0 space-y-2 text-center">
-      {assets.qrUrl ? (
-        <img src={assets.qrUrl} alt="QR Code Pix do documento" className="mx-auto h-32 w-32" />
-      ) : (
-        <div className="mx-auto grid h-32 w-32 place-items-center rounded border border-dashed border-neutral-300 text-[10px] text-neutral-400">
-          Pix não configurado
+    <div className={cn('border-t border-neutral-300 pt-3', className)}>
+      <div className="flex items-end justify-between gap-6">
+        {/* Informações do site (lado esquerdo) */}
+        <div className="min-w-0 space-y-0.5 text-[10px] leading-snug text-neutral-600">
+          {lines.length > 0 ? (
+            lines.map((line) => (
+              <p key={line.label} className="break-all">
+                <span className="font-semibold text-neutral-800">{line.label}:</span> {line.value}
+              </p>
+            ))
+          ) : (
+            <p>Angelo Design — Serviços Gráficos e Personalizados</p>
+          )}
         </div>
-      )}
-      <p className="text-[10px] text-neutral-500">Escaneie para pagar {money(total)} via Pix</p>
-      {assets.pix?.key ? (
-        <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-left text-[11px]">
-          <p>
-            <span className="font-bold uppercase tracking-wide text-neutral-500">
-              Tipo de Chave Pix:
-            </span>{' '}
-            <span className="font-semibold">{pixKeyType(assets.pix.key)}</span>
-          </p>
-          <p className="mt-0.5">
-            <span className="font-bold uppercase tracking-wide text-neutral-500">Chave:</span>{' '}
-            <span className="break-all font-semibold">{formatPixKey(assets.pix.key)}</span>
-          </p>
+        {/* QR Code Pix (lado direito), alinhado à base */}
+        <div className="flex shrink-0 items-end gap-3">
+          <div className="space-y-1 text-right text-[10px] leading-snug text-neutral-600">
+            {assets.pix?.key ? (
+              <>
+                <p className="font-bold uppercase tracking-wide text-neutral-500">Chave Pix</p>
+                <p className="max-w-[170px] break-all">{formatPixKey(assets.pix.key)}</p>
+              </>
+            ) : (
+              <p className="text-neutral-400">Pix não configurado</p>
+            )}
+            {assets.payload && onCopy ? (
+              <button
+                type="button"
+                aria-label="Copiar código Pix copia e cola"
+                onClick={onCopy}
+                className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 no-print"
+              >
+                <Copy className="h-2.5 w-2.5" />
+                Copiar código Pix
+              </button>
+            ) : null}
+          </div>
+          <div className="text-center">
+            {assets.qrUrl ? (
+              <img src={assets.qrUrl} alt="QR Code Pix do documento" className="h-24 w-24" />
+            ) : (
+              <div className="grid h-24 w-24 place-items-center rounded border border-dashed border-neutral-300 text-[9px] text-neutral-400">
+                Sem QR
+              </div>
+            )}
+            <p className="mt-1 text-[9px] text-neutral-500">
+              Escaneie para pagar {money(total)} via Pix
+            </p>
+          </div>
         </div>
-      ) : null}
-      {assets.payload ? (
-        <button
-          type="button"
-          aria-label="Copiar código Pix copia e cola"
-          onClick={onCopy}
-          className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900 no-print"
-        >
-          <Copy className="h-3 w-3" />
-          Copiar código Pix copia e cola
-        </button>
-      ) : null}
+      </div>
+      <p className="mt-2 text-center text-[9px] text-neutral-400">
+        Documento gerado eletronicamente
+      </p>
     </div>
   )
 }

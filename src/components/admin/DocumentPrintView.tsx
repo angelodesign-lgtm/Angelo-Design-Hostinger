@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import QRCode from 'qrcode'
-import { Copy } from 'lucide-react'
 import { buildPixPayload, normalizePixKey } from '@/lib/pixPayload'
 import { money } from '@/lib/format'
 import { paymentMethodsService, settingsService } from '@/services/store'
 import { getSiteLogo } from '@/services/siteLogo'
 import { Logo } from '@/components/Logo'
+import { DocFooterBar } from './docShared'
 
 /**
  * Corpo do documento do painel (Ordem de Serviço, Recibo, Orçamento): logo do
@@ -55,36 +55,6 @@ const DOC_PREFIX: Record<DocPayloadData['docType'], string> = {
 
 function padNumber(value: number) {
   return String(value).padStart(4, '0')
-}
-
-/** Detecta o tipo de uma chave Pix a partir do seu formato (CPF, CNPJ, e-mail,
- * telefone, aleatória). Espelha as regras de normalizePixKey (pixPayload.ts). */
-export function pixKeyType(raw: string): string {
-  const value = raw.trim()
-  if (/^[\d.\-\s]+$/.test(value)) {
-    const digits = value.replace(/\D/g, '')
-    if (digits.length === 11) return 'CPF'
-    if (digits.length === 14) return 'CNPJ'
-  }
-  if (value.includes('@')) return 'E-mail'
-  if (/\+?\d[\d\s().-]{7,}$/.test(value)) return 'Telefone'
-  if (/^[0-9a-fA-F-]{36}$/.test(value)) return 'Chave aleatória'
-  return 'Outro'
-}
-
-/** Formata uma chave Pix para leitura humana (CPF/CNPJ/telefone pontuados). */
-export function formatPixKey(raw: string): string {
-  const digits = raw.replace(/\D/g, '')
-  if (/^[\d.\-\s]+$/.test(raw.trim())) {
-    if (digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
-    if (digits.length === 14)
-      return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
-    return raw.trim()
-  }
-  if (digits.length === 13 && digits.startsWith('55')) {
-    return `+55 (${digits.slice(2, 4)}) ${digits.slice(4, 9)}-${digits.slice(9)}`
-  }
-  return raw.trim()
 }
 
 export function DocumentPrintView({ data }: { data: DocPayloadData }) {
@@ -196,7 +166,7 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
   return (
     <div
       id="documento-imprimivel"
-      className="relative isolate mx-auto w-full max-w-[820px] overflow-hidden bg-white px-8 py-7 text-[13px] leading-relaxed text-neutral-900 shadow-sm"
+      className="relative isolate mx-auto flex min-h-[1118px] w-full max-w-[820px] flex-col overflow-hidden bg-white px-8 py-7 text-[13px] leading-relaxed text-neutral-900 shadow-sm"
     >
       {/* Marca d'água: logo ao fundo, atrás de todo o conteúdo (ver main.css). */}
       {watermarkUrl ? (
@@ -209,7 +179,7 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
         />
       ) : null}
 
-      <div className="relative z-10">
+      <div className="relative z-10 flex flex-1 flex-col">
         {/* Cabeçalho: logo + identificação do documento */}
         <div className="flex items-start justify-between gap-4 border-b-2 border-neutral-900 pb-4">
           <div className="space-y-1.5">
@@ -296,66 +266,34 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
           </p>
         </div>
 
-        {/* Observações + QR Code Pix */}
-        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
-          <div className="flex-1">
-            {data.notes ? (
-              <>
-                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                  Observações
-                </p>
-                <p className="mt-1 whitespace-pre-wrap">{data.notes}</p>
-              </>
-            ) : null}
-            {data.docType === 'recibo' ? (
-              <p className="mt-3">
-                Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
-                <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos
-                acima, dando plena e geral quitação.
+        {/* Observações / texto do recibo */}
+        <div className="mt-6">
+          {data.notes ? (
+            <>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                Observações
               </p>
-            ) : null}
-          </div>
-          <div className="shrink-0 space-y-2 text-center">
-            {qrUrl ? (
-              <img src={qrUrl} alt="QR Code Pix do documento" className="mx-auto h-32 w-32" />
-            ) : (
-              <div className="mx-auto grid h-32 w-32 place-items-center rounded border border-dashed border-neutral-300 text-[10px] text-neutral-400">
-                Pix não configurado
-              </div>
-            )}
-            <p className="text-[10px] text-neutral-500">
-              Escaneie para pagar {money(data.total)} via Pix
+              <p className="mt-1 whitespace-pre-wrap">{data.notes}</p>
+            </>
+          ) : null}
+          {data.docType === 'recibo' ? (
+            <p className="mt-3">
+              Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
+              <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos acima,
+              dando plena e geral quitação.
             </p>
-            {pix?.key ? (
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-left text-[11px]">
-                <p>
-                  <span className="font-bold uppercase tracking-wide text-neutral-500">
-                    Tipo de Chave Pix:
-                  </span>{' '}
-                  <span className="font-semibold">{pixKeyType(pix.key)}</span>
-                </p>
-                <p className="mt-0.5">
-                  <span className="font-bold uppercase tracking-wide text-neutral-500">Chave:</span>{' '}
-                  <span className="break-all font-semibold">{formatPixKey(pix.key)}</span>
-                </p>
-              </div>
-            ) : null}
-            {payload ? (
-              <button
-                type="button"
-                aria-label="Copiar código Pix copia e cola"
-                onClick={() => navigator.clipboard?.writeText(payload)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-3 py-1 text-[11px] font-semibold text-neutral-700 transition hover:border-neutral-900 hover:text-neutral-900"
-              >
-                <Copy className="h-3 w-3" />
-                Copiar código Pix copia e cola
-              </button>
-            ) : null}
-          </div>
+          ) : null}
         </div>
 
-        <div className="mt-6 border-t border-neutral-200 pt-2 text-center text-[10px] text-neutral-400">
-          Angelo Design — Serviços Gráficos e Personalizados · Documento gerado eletronicamente
+        {/* Rodapé: QR Code Pix + informações do site, empurrados para a base
+            da folha (mt-auto num contêiner flex com altura de A4). */}
+        <div className="mt-6 mt-auto pt-6">
+          <DocFooterBar
+            lines={companyLines}
+            total={data.total}
+            assets={{ qrUrl, pix, payload }}
+            onCopy={() => navigator.clipboard?.writeText(payload)}
+          />
         </div>
       </div>
     </div>
