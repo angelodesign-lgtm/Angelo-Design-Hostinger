@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import printCss from './printDoc.css?raw'
 import { normalizeWhatsApp } from '@/lib/format'
+import { CDN_HTML2CANVAS, CDN_JSPDF, loadHtml2Canvas, loadJsPDF } from './documentPdfLibs'
 
 /**
  * Geração do PDF do documento do painel client-side e envio pelo WhatsApp.
@@ -24,10 +25,6 @@ import { normalizeWhatsApp } from '@/lib/format'
  *     instruindo a anexar o arquivo baixado.
  */
 
-// URLs versionadas das libs via CDN (esm.sh resolve as dependências entre si).
-const CDN_HTML2CANVAS = 'https://esm.sh/html2canvas-pro@1.5.8'
-const CDN_JSPDF = 'https://esm.sh/jspdf@2.5.2'
-
 const ROOT_ID = 'angelo-doc-pdf-root'
 
 /** Número da loja, usado quando o documento não tem telefone do cliente. */
@@ -38,14 +35,7 @@ export const STORE_WHATSAPP = '(64) 9 9264-2950'
  * O contêiner de captura é montado fora da tela e destruído ao final.
  */
 export async function buildDocumentPdf(content: ReactElement): Promise<Blob> {
-  const [html2canvasMod, jspdfMod] = await Promise.all([
-    import(/* @vite-ignore */ CDN_HTML2CANVAS),
-    import(/* @vite-ignore */ CDN_JSPDF),
-  ])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const html2canvas: any = html2canvasMod.default ?? html2canvasMod
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { jsPDF }: any = jspdfMod.default ?? jspdfMod
+  const [html2canvas, jsPDF] = await Promise.all([loadHtml2Canvas(), loadJsPDF()])
 
   const host = document.createElement('div')
   host.id = ROOT_ID
