@@ -365,8 +365,31 @@ export interface StoreSettings {
   payment_mercadopago_enabled: boolean
   payment_infinitepay_enabled: boolean
   site_favicon?: string
+  // Frete e entrega (Configurações → Frete e Entrega)
+  shipping_pickup_enabled?: boolean
+  shipping_melhor_envio_enabled?: boolean
+  shipping_local_enabled?: boolean
+  shipping_pickup_address?: string
+  shipping_local_price?: number
   created: string
   updated: string
+}
+
+// Regra de frete grátis por localidade (coleção shipping_zones): atende uma
+// região por CEP (faixa início/fim), bairro e/ou cidade, com preço próprio
+// (0 = sempre grátis) e pedido mínimo para o frete ficar grátis nela.
+export interface ShippingZone {
+  id: string
+  name: string
+  cep_start?: string
+  cep_end?: string
+  district?: string
+  city?: string
+  price: number
+  free_from?: number
+  active?: boolean
+  created?: string
+  updated?: string
 }
 
 // Credenciais do Mercado Pago conforme devolvidas pelas rotas server-side

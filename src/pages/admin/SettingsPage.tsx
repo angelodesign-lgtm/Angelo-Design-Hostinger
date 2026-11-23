@@ -22,6 +22,7 @@ import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
 import { PaymentMethodCards } from '@/components/admin/PaymentMethodCards'
 import { SaveCompanyButton } from '@/components/admin/SaveCompanyButton'
+import { ShippingSettingsCard } from '@/components/admin/ShippingSettingsCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -622,6 +623,8 @@ export default function SettingsPage() {
             {/* Os campos desta seção também são gravados pelo botão dentro de
                 "Dados da empresa"; os meios de pagamento ficam em cards separados. */}
           </section>
+          {/* Frete e entrega: opções de entrega, valor local e regras de frete grátis */}
+          <ShippingSettingsCard settings={settings} onSaved={setSettings} />
           {/* Meios de pagamento: um card por meio (Pix, Mercado Pago, InfinitePay) */}
           <PaymentMethodCards
             settings={settings}

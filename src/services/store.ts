@@ -20,6 +20,7 @@ import type {
   ProductCategory,
   PaymentMethodsConfig,
   PublicStoreConfig,
+  ShippingZone,
   StoreSettings,
   UserProfile,
 } from '@/lib/types'
@@ -388,6 +389,34 @@ export const paymentMethodsService = {
       method: 'POST',
       body: data,
     }),
+}
+
+export const shippingService = {
+  // Frete e entrega. settings.saveSettings grava os toggles das 3 opções, o
+  // endereço de retirada e o preço da entrega local em store_settings (painel).
+  // A rota pública GET /angelo/shipping (leitura pelo checkout) e a de cálculo
+  // server-side ficam em angelo_shipping.pb.js — não duplicar aqui.
+  saveSettings: (
+    id: string,
+    data: {
+      shipping_pickup_enabled?: boolean
+      shipping_melhor_envio_enabled?: boolean
+      shipping_local_enabled?: boolean
+      shipping_pickup_address?: string
+      shipping_local_price?: number
+    },
+  ) => pb.collection('store_settings').update<StoreSettings>(id, data),
+  // Regras de frete grátis por localidade (coleção shipping_zones): escrita
+  // admin pela própria coleção; leitura pública pela API de records (regra
+  // list pública da migração).
+  zones: {
+    list: () => pb.collection('shipping_zones').getFullList<ShippingZone>({ sort: 'created' }),
+    create: (data: Partial<ShippingZone>) =>
+      pb.collection('shipping_zones').create<ShippingZone>(data),
+    update: (id: string, data: Partial<ShippingZone>) =>
+      pb.collection('shipping_zones').update<ShippingZone>(id, data),
+    remove: (id: string) => pb.collection('shipping_zones').delete(id),
+  },
 }
 
 export const publicApi = {

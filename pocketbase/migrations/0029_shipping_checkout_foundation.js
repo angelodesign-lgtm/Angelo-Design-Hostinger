@@ -82,7 +82,7 @@ migrate(
     if (!orders.fields.getByName('shipping_price'))
       orders.fields.add(new NumberField({ name: 'shipping_price', onlyInt: false, min: 0 }))
     if (!orders.fields.getByName('shipping_quote'))
-      orders.fields.add(new JsonField({ name: 'shipping_quote', max: 2000 }))
+      orders.fields.add(new JSONField({ name: 'shipping_quote', maxSize: 2000 }))
     app.save(orders)
   },
   (app) => {
