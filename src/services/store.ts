@@ -26,8 +26,21 @@ import type {
 
 // URL pública de uma foto enviada ao campo file `photos` do produto (padrão
 // PocketBase files — o SDK não devolve collectionId, então usamos o nome).
-export const productFileUrl = (recordId: string, filename: string) =>
-  pb.buildURL(`/api/files/products/${recordId}/${filename}`)
+export const productFileUrl = (recordId: string, filename: string) => {
+  const url = pb.buildURL(`/api/files/products/${recordId}/${filename}`)
+  // O campo url do PocketBase (products.image_url) exige URL absoluta: quando
+  // o base do cliente é relativo (VITE_POCKETBASE_URL vazio), o buildURL
+  // devolve um caminho "/api/files/..." e o save falha com
+  // "Must be a valid url." — completa com a origem da página nesses casos.
+  if (!/^https?:\/\//i.test(url) && typeof window !== 'undefined') {
+    try {
+      return new URL(url, window.location.origin).toString()
+    } catch {
+      return url
+    }
+  }
+  return url
+}
 
 export const productsService = {
   list: () => pb.collection('products').getFullList<Product>({ sort: '-featured,name' }),
