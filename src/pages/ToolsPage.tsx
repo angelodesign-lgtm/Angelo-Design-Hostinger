@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
+  Maximize2,
   Palette,
   Printer,
   QrCode,
@@ -56,6 +57,13 @@ const TOOLS: ToolDefinition[] = [
     title: 'Gerador de Paletas de Cores',
     subtitle:
       'Crie paletas harmoniosas a partir de uma cor base, veja os valores em RGB ou CMYK, copie com um clique e baixe em PNG.',
+  },
+  {
+    to: '/ferramentas/upscale-imagens',
+    icon: Maximize2,
+    title: 'Upscale de Imagens',
+    subtitle:
+      'Aumente a resolução de fotos e logotipos em 2x ou 4x com máxima nitidez e baixe em PNG sem perdas, direto no navegador.',
   },
 ]
 
