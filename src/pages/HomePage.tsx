@@ -43,16 +43,34 @@ const categories = [
   },
 ]
 
+// Embaralhamento Fisher-Yates: o preview de anúncios da home muda a cada visita.
+function shuffled<T>(list: T[]): T[] {
+  const arr = [...list]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+const PREVIEW_LIMIT = 8
+
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [preview, setPreview] = useState<Product[]>([])
   const [slides, setSlides] = useState<HeroCarouselSlide[]>([])
   const hasSlides = slides.length > 0
 
   useEffect(() => {
     productsService
       .list()
-      .then(setProducts)
+      .then((records) => {
+        setProducts(records)
+        // Amostra aleatória de produtos da loja (muda a cada visita);
+        // sem produtos cadastrados o preview simplesmente não renderiza.
+        setPreview(shuffled(records.filter((p) => p.active)).slice(0, PREVIEW_LIMIT))
+      })
       .finally(() => setLoading(false))
     // Slides ativos do carrossel; sem nenhum, o hero mantém o visual atual.
     heroSlidesService
@@ -255,6 +273,36 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      {preview.length > 0 && (
+        <section className="container-page py-20">
+          <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="eyebrow">Do catálogo da loja</p>
+              <h2 className="section-title">Uma amostra do que temos</h2>
+              <p className="mt-3 text-muted-foreground">
+                Uma seleção diferente a cada visita — passe pelo catálogo e encontre o seu produto.
+              </p>
+            </div>
+            <Button asChild variant="outline" className="self-start rounded-full">
+              <Link to="/loja">
+                Ver loja completa <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+          {/* Mobile: carrossel com scroll horizontal; desktop: grid com os cards da loja */}
+          <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {preview.map((product) => (
+              <div
+                key={product.id}
+                className="w-[74%] max-w-[300px] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              >
+                <ProductCard product={product} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="container-page py-20">
         <div className="overflow-hidden rounded-[2.25rem] bg-brand-gradient p-8 text-white shadow-2xl shadow-primary/20 sm:p-12 lg:flex lg:items-center lg:justify-between lg:gap-12">
