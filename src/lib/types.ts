@@ -324,6 +324,7 @@ export interface StoreSettings {
   payment_pix_city: string
   payment_mercadopago_enabled: boolean
   payment_infinitepay_enabled: boolean
+  site_favicon?: string
   created: string
   updated: string
 }
@@ -362,6 +363,7 @@ export interface PublicStoreConfig {
   minimumOrder: number
   paymentConfigured: boolean
   whatsapp: string
+  siteFavicon?: string
 }
 
 // Meios de pagamento da loja conforme devolvidos pelas rotas server-side

@@ -245,6 +245,23 @@ export const settingsService = {
   // URL pública da logo salva (padrão PocketBase files). Sem logo, ''.
   getLogoUrl: (settings: StoreSettings | null) =>
     settings && settings.site_logo ? storeSettingsFileUrl('', settings.id, settings.site_logo) : '',
+  // Favicon do site: mesmo mecanismo da logo (upload FormData + remoção por
+  // campo vazio). A URL pública fica em settingsService.getFaviconUrl().
+  uploadFavicon: (id: string, file: File) => {
+    const form = new FormData()
+    form.append('site_favicon', file)
+    return pb.collection('store_settings').update<StoreSettings>(id, form)
+  },
+  removeFavicon: async (id: string) => {
+    const form = new FormData()
+    form.append('site_favicon', '')
+    return pb.collection('store_settings').update<StoreSettings>(id, form)
+  },
+  // URL pública do favicon salvo. Sem favicon, ''.
+  getFaviconUrl: (settings: StoreSettings | null) =>
+    settings && settings.site_favicon
+      ? storeSettingsFileUrl('', settings.id, settings.site_favicon)
+      : '',
 }
 
 export const credentialsService = {

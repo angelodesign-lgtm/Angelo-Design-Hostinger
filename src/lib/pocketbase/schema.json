@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T14:20:46.148Z",
+  "generatedAt": "2026-11-23T14:32:40.957Z",
   "collections": [
     {
       "name": "users",
@@ -1009,6 +1009,12 @@
         {
           "name": "company_instagram",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "site_favicon",
+          "type": "file",
           "required": false,
           "system": false
         }

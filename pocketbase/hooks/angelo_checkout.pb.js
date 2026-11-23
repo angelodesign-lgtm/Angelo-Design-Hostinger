@@ -197,21 +197,22 @@ routerAdd('GET', '/backend/v1/angelo/config', (e) => {
   const rows = e.app.findRecordsByFilter('store_settings', "id != ''", 'created', 1, 0)
   if (rows.length === 0) throw new Error('Configurações da loja não encontradas')
   const settings = rows[0]
-  const logoFile = settings.getString('site_logo')
   // No JSVM records não têm .collectionId como propriedade (vinha "undefined"
   // e a URL do arquivo ficava /api/files/undefined/... com 404). O id da
   // coleção vem de record.collection().id.
-  const logoUrl =
-    logoFile === ''
-      ? ''
-      : '/api/files/' + settings.collection().id + '/' + settings.id + '/' + logoFile
+  const fileUrl = function (fieldName) {
+    const file = settings.getString(fieldName)
+    if (file === '') return ''
+    return '/api/files/' + settings.collection().id + '/' + settings.id + '/' + file
+  }
   return e.json(200, {
     cashbackPercent: settings.getFloat('cashback_percent'),
     cashbackMaxUsePercent: settings.getFloat('cashback_max_use_percent'),
     minimumOrder: settings.getFloat('minimum_order'),
     paymentConfigured: settings.getString('mercadopago_access_token') !== '',
     whatsapp: settings.getString('whatsapp'),
-    siteLogo: logoUrl,
+    siteLogo: fileUrl('site_logo'),
+    siteFavicon: fileUrl('site_favicon'),
   })
 })
 

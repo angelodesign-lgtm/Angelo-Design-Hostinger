@@ -12,9 +12,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
+import { AppWindow } from 'lucide-react'
 import type { InfinitePayCredentials, MpCredentials, StoreSettings } from '@/lib/types'
 import { credentialsService, infinitePayService, settingsService } from '@/services/store'
 import { setSiteLogoCache, storeSettingsFileUrl } from '@/services/siteLogo'
+import { bootstrapFavicon } from '@/services/siteFavicon'
 import { errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -65,12 +67,20 @@ export default function SettingsPage() {
   const [savingLogo, setSavingLogo] = useState(false)
   const logoInputRef = useRef<HTMLInputElement>(null)
 
+  // Favicon do site: mesmo padrão da logo — arquivo selecionado, preview,
+  // salvar (settingsService.uploadFavicon) e remover.
+  const [faviconFile, setFaviconFile] = useState<File | null>(null)
+  const [faviconPreview, setFaviconPreview] = useState<string>('')
+  const [savingFavicon, setSavingFavicon] = useState(false)
+  const faviconInputRef = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     const load = async () => {
       try {
         const store = await settingsService.get()
         setSettings(store)
         setLogoPreview(settingsService.getLogoUrl(store))
+        setFaviconPreview(settingsService.getFaviconUrl(store))
       } catch (error) {
         toast({
           variant: 'destructive',
@@ -85,8 +95,9 @@ export default function SettingsPage() {
   useEffect(
     () => () => {
       if (logoPreview.startsWith('blob:')) URL.revokeObjectURL(logoPreview)
+      if (faviconPreview.startsWith('blob:')) URL.revokeObjectURL(faviconPreview)
     },
-    [logoPreview],
+    [logoPreview, faviconPreview],
   )
 
   const handleLogoSelect = (file: File | null) => {
@@ -119,6 +130,67 @@ export default function SettingsPage() {
       })
     } finally {
       setSavingLogo(false)
+    }
+  }
+
+  const handleFaviconSelect = (file: File | null) => {
+    if (faviconPreview.startsWith('blob:')) URL.revokeObjectURL(faviconPreview)
+    setFaviconFile(file)
+    setFaviconPreview(
+      file ? URL.createObjectURL(file) : settings ? settingsService.getFaviconUrl(settings) : '',
+    )
+  }
+
+  const handleFaviconSave = async () => {
+    if (!settings || !faviconFile) return
+    setSavingFavicon(true)
+    try {
+      const updated = await settingsService.uploadFavicon(settings.id, faviconFile)
+      setSettings(updated)
+      setFaviconFile(null)
+      if (faviconPreview.startsWith('blob:')) URL.revokeObjectURL(faviconPreview)
+      const url = settingsService.getFaviconUrl(updated)
+      setFaviconPreview(url)
+      // Atualiza o ícone da aba imediatamente (sem esperar recarregar).
+      void bootstrapFavicon()
+      // Logo e favicon compartilham o evento global de identidade do site:
+      // o cache da logo é invalidado junto (uploadFavicon não toca nela).
+      setSiteLogoCache('')
+      window.dispatchEvent(new CustomEvent('angelo:site-logo-changed'))
+      toast({
+        title: 'Favicon salvo!',
+        description: 'O ícone da aba do navegador foi atualizado.',
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao salvar o favicon',
+        description: errorMessage(error),
+      })
+    } finally {
+      setSavingFavicon(false)
+    }
+  }
+
+  const handleFaviconRemove = async () => {
+    if (!settings) return
+    setSavingFavicon(true)
+    try {
+      const updated = await settingsService.removeFavicon(settings.id)
+      setSettings(updated)
+      setFaviconFile(null)
+      if (faviconPreview.startsWith('blob:')) URL.revokeObjectURL(faviconPreview)
+      setFaviconPreview('')
+      void bootstrapFavicon()
+      toast({ title: 'Favicon removido', description: 'O site volta a usar o ícone padrão.' })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao remover o favicon',
+        description: errorMessage(error),
+      })
+    } finally {
+      setSavingFavicon(false)
     }
   }
 
@@ -329,6 +401,16 @@ export default function SettingsPage() {
                     e.target.value = ''
                   }}
                 />
+                <input
+                  ref={faviconInputRef}
+                  type="file"
+                  accept=".png,.ico,.svg,.jpg,.jpeg,image/png,image/x-icon,image/vnd.microsoft.icon,image/svg+xml,image/jpeg"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleFaviconSelect(e.target.files?.[0] ?? null)
+                    e.target.value = ''
+                  }}
+                />
                 <Button
                   type="button"
                   variant="outline"
@@ -360,6 +442,68 @@ export default function SettingsPage() {
                   <Trash2 className="mr-2 h-4 w-4" />
                   Remover
                 </Button>
+              </div>
+            </div>
+            <div className="mt-6 border-t border-border/70 pt-6">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <AppWindow className="h-4 w-4" />
+                </span>
+                <div>
+                  <h3 className="font-display font-bold">Favicon do site</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Ícone exibido na aba do navegador. PNG (32×32 ou 180×180), ICO, SVG ou JPG de
+                    até 2 MB.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
+                <div className="grid h-20 w-40 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/30">
+                  {faviconPreview ? (
+                    <img
+                      src={faviconPreview}
+                      alt="Favicon do site"
+                      className="max-h-16 max-w-full object-contain"
+                    />
+                  ) : (
+                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
+                      <AppWindow className="h-5 w-5" />
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => faviconInputRef.current?.click()}
+                    disabled={savingFavicon}
+                  >
+                    <Upload className="mr-2 h-4 w-4" />
+                    {faviconPreview ? 'Trocar imagem' : 'Enviar imagem'}
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => void handleFaviconSave()}
+                    disabled={savingFavicon || !faviconFile}
+                  >
+                    {savingFavicon ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                    )}
+                    Salvar favicon
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => void handleFaviconRemove()}
+                    disabled={savingFavicon || (!settings?.site_favicon && !faviconPreview)}
+                    className="text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Remover
+                  </Button>
+                </div>
               </div>
             </div>
           </section>
