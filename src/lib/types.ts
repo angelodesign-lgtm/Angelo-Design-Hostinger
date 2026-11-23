@@ -57,6 +57,9 @@ export interface ProductVariantOption {
 export interface ProductVariantOptionType {
   label: string
   options: ProductVariantOption[]
+  // Quando true, a loja exige ao menos uma opção deste tipo escolhida antes de
+  // adicionar ao carrinho (validação no cliente; sem migrar dados).
+  required?: boolean
 }
 
 // Aceita o formato legado (array de strings, v0.0.60) e normaliza para o atual
@@ -64,10 +67,11 @@ export interface ProductVariantOptionType {
 export function normalizeVariantOptions(value: unknown): ProductVariantOptionType[] {
   if (!Array.isArray(value)) return []
   return value.map((type) => {
-    const raw = (type ?? {}) as { label?: unknown; options?: unknown }
+    const raw = (type ?? {}) as { label?: unknown; options?: unknown; required?: unknown }
     const rawOptions = Array.isArray(raw.options) ? raw.options : []
     return {
       label: String(raw.label ?? ''),
+      required: raw.required === true,
       options: rawOptions.map((option) => {
         if (typeof option === 'string') return { label: option, price: 0 }
         const obj = (option ?? {}) as { label?: unknown; price?: unknown }

@@ -276,8 +276,27 @@ export default function ProductPage() {
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
 
+  // Tipos de variação marcados como obrigatórios no cadastro e ainda sem nenhuma
+  // opção escolhida — a adição ao carrinho é bloqueada até o cliente escolher.
+  const missingRequired = customOptions
+    .filter((type) => type.required === true && (chosenOptions[type.label] ?? []).length === 0)
+    .map((type) => type.label)
+
   const add = async () => {
     if (!product) return
+    if (missingRequired.length > 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Escolha a variação obrigatória',
+        description:
+          missingRequired.length === 1
+            ? `Selecione ao menos uma opção de "${missingRequired[0]}" antes de adicionar ao carrinho.`
+            : `Selecione ao menos uma opção de: ${missingRequired
+                .map((label) => `"${label}"`)
+                .join(', ')}.`,
+      })
+      return
+    }
     if (quantity <= 0) {
       toast({
         variant: 'destructive',
@@ -409,7 +428,14 @@ export default function ProductPage() {
                     return (
                       <div key={type.label} className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <Label className="text-xs font-semibold">{type.label}</Label>
+                          <Label className="text-xs font-semibold">
+                            {type.label}
+                            {type.required === true && (
+                              <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wide text-destructive">
+                                obrigatória
+                              </span>
+                            )}
+                          </Label>
                           {chosen.length > 0 && (
                             <button
                               type="button"
@@ -442,8 +468,11 @@ export default function ProductPage() {
                     )
                   })}
                   <p className="text-[11px] text-muted-foreground">
-                    Opcional — marque quantas opções quiser (inclusive várias do mesmo tipo); os
-                    valores de todas as marcadas são somados no total. Clicar de novo desmarca.
+                    {missingRequired.length > 0
+                      ? `Atenção: você precisa escolher ao menos uma opção de ${missingRequired
+                          .map((label) => `"${label}"`)
+                          .join(', ')} antes de adicionar ao carrinho.`
+                      : 'Opcional — marque quantas opções quiser (inclusive várias do mesmo tipo); os valores de todas as marcadas são somados no total. Clicar de novo desmarca.'}
                   </p>
                 </div>
               )}

@@ -4,6 +4,7 @@ import type { Product, ProductVariantOptionType } from '@/lib/types'
 import { normalizeVariantOptions } from '@/lib/types'
 import { money } from '@/lib/format'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -61,6 +62,11 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
 
   const updateLabel = (index: number, label: string) =>
     onChange(options.map((item, current) => (current === index ? { ...item, label } : item)))
+
+  // Liga/desliga a exigência de escolha deste tipo na loja: marcado, o cliente
+  // precisa marcar ao menos uma opção antes de adicionar ao carrinho.
+  const updateRequired = (index: number, required: boolean) =>
+    onChange(options.map((item, current) => (current === index ? { ...item, required } : item)))
 
   const addOption = (index: number) =>
     onChange(
@@ -149,6 +155,14 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
               <Plus className="mr-1.5 h-4 w-4" />
               Adicionar opção
             </Button>
+            <label className="flex cursor-pointer items-center gap-2 pb-1.5">
+              <Checkbox
+                checked={type.required === true}
+                onCheckedChange={(checked) => updateRequired(index, checked === true)}
+                aria-label={`Obrigar escolha de ${type.label || 'variação'}`}
+              />
+              <span className="text-xs font-semibold text-foreground">Obrigar escolha</span>
+            </label>
             <Button
               size="icon"
               variant="ghost"
