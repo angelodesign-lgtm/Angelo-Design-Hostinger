@@ -277,6 +277,8 @@ export function DocumentPrintView({ data }: { data: DocPayloadData }) {
             </>
           ) : null}
           {data.docType === 'recibo' ? (
+            // O texto do recibo cita sempre o CLIENTE (quem pagou) — nunca o nome
+            // da loja/empresa emitente.
             <p className="mt-3">
               Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
               <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos acima,

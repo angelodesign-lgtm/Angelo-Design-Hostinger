@@ -8,9 +8,15 @@ import { DocHeader, DocFooterBar } from './docShared'
  * Documento de impressão PAGINADO POR MEDIDA: renderiza primeiro uma árvore de
  * medição invisível com TODOS os itens, mede a altura real de cada linha (as
  * fontes e o CSS já aplicados), e só então distribui as linhas em folhas A4
- * fixas (272mm úteis) — nenhuma linha é cortada na quebra de página. Cada
- * página repete logo + dados da empresa + título/nº + marca d'água e traz a
- * numeração "Página X de N" no rodapé.
+ * fixas (272mm úteis) — nenhuma linha é cortada na quebra de página. Os itens
+ * ficam TODOS na mesma página enquanto couberem; somente as linhas que não
+ * couberem mais passam para a folha seguinte. Cada página repete logo + dados
+ * da empresa + título/nº + marca d'água e traz a numeração "Página X de N" no
+ * rodapé.
+ *
+ * A única exceção à regra "tudo na mesma página" é o bloco final (totais +
+ * observações/recibo), que precisa caber inteiro: se os itens já preencheram a
+ * página, o bloco vai para a folha seguinte — sem nunca cortar o texto.
  *
  * É renderizado dentro da janela dedicada de impressão (printWindow.tsx), que
  * abre uma aba limpa só com o documento e dispara window.print() de lá. O
@@ -75,7 +81,6 @@ export function DocumentPrintPages({
           theadH,
           footerH,
           docFooterH,
-          itemCount: data.items.length,
         }),
       )
     }
@@ -133,8 +138,18 @@ export function DocumentPrintPages({
   )
 }
 
-/** Distribui as linhas medidas em páginas: capacidade da 1ª (com os dados do
- * cliente) é menor; a última reserva espaço para o rodapé (totais + Pix). */
+/**
+ * Distribui as linhas medidas em páginas. O usuário pediu FLUXO NATURAL: os
+ * itens ficam TODOS na mesma página enquanto couberem — a quebra acontece
+ * somente quando a próxima linha não cabe mais, e ela inteira passa para a
+ * folha seguinte (nenhuma linha é cortada ao meio). A capacidade da 1ª página
+ * é menor (leva também os dados do cliente); as demais repetem cabeçalho +
+ * thead e reservam a nota "Continua na página X..." e o rodapé fixo (QR Pix).
+ *
+ * O bloco final (totais + observações/recibo) precisa caber INTEIRO: se os
+ * itens já consumiram a página, o bloco vai para a folha seguinte — é a única
+ * exceção à regra do fluxo contínuo (um texto jamais é cortado no fim).
+ */
 function computePages({
   rows,
   headerH,
@@ -142,7 +157,6 @@ function computePages({
   theadH,
   footerH,
   docFooterH,
-  itemCount,
 }: {
   rows: number[]
   headerH: number
@@ -150,7 +164,6 @@ function computePages({
   theadH: number
   footerH: number
   docFooterH: number
-  itemCount: number
 }): Array<number[]> {
   // Nota "Continua na página X..." nas páginas intermediárias (~20px + margem).
   const continueNote = 32
@@ -159,9 +172,8 @@ function computePages({
   const docFooterReserve = DOC_FOOTER_RESERVE(docFooterH)
   const capFirst = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - (clientH + 16) - docFooterReserve
   const capOther = SHEET_INNER_PX - BUFFER_PX - headerH - theadH - continueNote - docFooterReserve
-  // Na última página ainda cabem os totais/observações (FooterBlock).
-  const footerReserve = footerH
 
+  // Passo 1 — fluxo contínuo: enche cada página até a próxima linha não caber.
   const groups: Array<number[]> = []
   let current: number[] = []
   let used = 0
@@ -178,17 +190,23 @@ function computePages({
   })
   if (current.length > 0) groups.push(current)
 
-  // Garante que o rodapé caiba na última página (empurra linhas excedentes).
-  for (let guard = 0; guard < itemCount + 2; guard++) {
+  // Passo 2 — o bloco final (totais + observações/recibo) precisa caber INTEIRO
+  // na última página: enquanto não couber, move a última linha de itens para uma
+  // "cauda" que vira a folha seguinte (acumulando as linhas movidas — footerH
+  // pode valer mais de uma linha). Quando todas as linhas acabam na cauda, o
+  // documento inteiro vive numa única folha (regra do fluxo contínuo).
+  const tail: number[] = []
+  for (let guard = 0; guard < rows.length + 2; guard++) {
     if (groups.length === 0) break
     const lastIdx = groups.length - 1
     const lastCap = lastIdx === 0 ? capFirst : capOther
     const usedLast = groups[lastIdx].reduce((sum, i) => sum + rows[i], 0)
-    if (usedLast + footerReserve <= lastCap) break
+    if (usedLast + footerH <= lastCap) break
     const moved = groups[lastIdx].pop()!
+    tail.unshift(moved)
     if (groups[lastIdx].length === 0) groups.pop()
-    groups.push([moved])
   }
+  if (tail.length > 0) groups.push(tail)
 
   return groups.length > 0 ? groups : [[]]
 }
@@ -345,6 +363,8 @@ function FooterBlock({ data }: { data: DocPayloadData }) {
           </>
         ) : null}
         {data.docType === 'recibo' ? (
+          // O texto do recibo cita sempre o CLIENTE (quem pagou) — nunca o nome
+          // da loja/empresa emitente.
           <p className="mt-3">
             Recebi(emos) de <strong>{data.customerName || '—'}</strong> a quantia de{' '}
             <strong>{money(data.total)}</strong>, referente aos serviços/produtos descritos acima,

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Printer, Receipt, ScrollText, Trash2, Wrench } from 'lucide-react'
+import { MessageCircle, Printer, Receipt, ScrollText, Trash2, Wrench } from 'lucide-react'
 import type { Order } from '@/lib/types'
 import { money, errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
 import { DocumentPrintView, type DocPayloadData } from '@/components/admin/DocumentPrintView'
+import { DocumentPrintPages } from '@/components/admin/DocumentPrintPages'
 import { openPrintWindow } from '@/components/admin/printWindow'
+import { buildDocumentPdf, shareDocumentPdf, STORE_WHATSAPP } from '@/components/admin/documentPdf'
 import { useDocumentAssets } from '@/components/admin/useDocumentAssets'
 import {
   documentsService,
@@ -82,6 +84,8 @@ export default function DocumentsPage() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [viewing, setViewing] = useState<DocPayloadData | null>(null)
   const [deleting, setDeleting] = useState<StoreDocument | null>(null)
+  // Geração/envio do PDF por WhatsApp (botão do modal de visualização).
+  const [sendingWhats, setSendingWhats] = useState(false)
   // Assets do documento (empresa, logo/marca d'água, QR Pix) — mesmas fontes do
   // preview; o total acompanha o documento em visualização.
   const printAssets = useDocumentAssets({ total: viewing?.total ?? 0 })
@@ -178,6 +182,61 @@ export default function DocumentsPage() {
       notes: doc.notes,
       issueDate: doc.created,
     })
+  }
+
+  /** Nome de arquivo ASCII e seguro para o PDF (sem acentos/espaços). */
+  const pdfFileName = (data: DocPayloadData) => {
+    const prefix = PREFIX[data.docType]
+    const slug = data.customerName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase()
+    return `${prefix}-${String(data.docNumber).padStart(4, '0')}${slug ? `-${slug}` : ''}.pdf`
+  }
+
+  /** Envia o documento em PDF pelo WhatsApp: Web Share com arquivo (celular)
+   * ou download + wa.me com mensagem pronta (desktop). */
+  const sendByWhatsApp = async () => {
+    if (!viewing || sendingWhats) return
+    setSendingWhats(true)
+    try {
+      // A MESMA peça da janela de impressão (DocumentPrintPages): o PDF sai
+      // idêntico ao que sai na impressora, com paginação medida e rodapé Pix.
+      const blob = await buildDocumentPdf(
+        <DocumentPrintPages data={viewing} assets={printAssets} />,
+      )
+      const result = await shareDocumentPdf({
+        blob,
+        fileName: pdfFileName(viewing),
+        customerPhone: viewing.customerPhone,
+        fallbackPhone: STORE_WHATSAPP,
+        docLabel:
+          DOC_OPTIONS.find((option) => option.value === viewing.docType)?.label ?? 'Documento',
+        docNumberLabel: `${PREFIX[viewing.docType]}-${String(viewing.docNumber).padStart(4, '0')}`,
+        totalLabel: money(viewing.total),
+      })
+      toast(
+        result === 'shared'
+          ? {
+              title: 'PDF pronto para enviar',
+              description: 'Escolha o WhatsApp na janela de compartilhamento.',
+            }
+          : {
+              title: 'PDF baixado',
+              description: 'Anexe o arquivo baixado na conversa do WhatsApp que acabou de abrir.',
+            },
+      )
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao gerar o PDF',
+        description: errorMessage(error),
+      })
+    } finally {
+      setSendingWhats(false)
+    }
   }
 
   const generate = async () => {
@@ -551,9 +610,18 @@ export default function DocumentsPage() {
             </DialogDescription>
           </DialogHeader>
           {viewing ? <DocumentPrintView data={viewing} /> : null}
-          <DialogFooter>
+          <DialogFooter className="sm:justify-end">
             <Button variant="outline" onClick={() => setViewing(null)}>
               Fechar
+            </Button>
+            <Button
+              variant="outline"
+              onClick={sendByWhatsApp}
+              disabled={sendingWhats}
+              className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              <MessageCircle className="mr-2 h-4 w-4" />
+              {sendingWhats ? 'Gerando PDF...' : 'Enviar por WhatsApp'}
             </Button>
             <Button
               onClick={() => {
