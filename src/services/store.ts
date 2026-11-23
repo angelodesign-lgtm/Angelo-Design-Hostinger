@@ -20,6 +20,10 @@ import type {
   ProductCategory,
   PaymentMethodsConfig,
   PublicStoreConfig,
+  CheckoutShippingPayload,
+  ShippingMethod,
+  ShippingOptionsConfig,
+  ShippingQuoteResult,
   ShippingZone,
   StoreSettings,
   UserProfile,
@@ -356,6 +360,7 @@ export const infinitePayService = {
     customerName: string
     customerPhone: string
     notes?: string
+    shipping?: CheckoutShippingPayload
   }) =>
     pb.send<CheckoutResult>('/backend/v1/angelo/infinitepay/checkout', {
       method: 'POST',
@@ -406,6 +411,30 @@ export const shippingService = {
       shipping_local_price?: number
     },
   ) => pb.collection('store_settings').update<StoreSettings>(id, data),
+  // Opções ATIVAS de frete (rota pública GET /angelo/shipping): o checkout usa
+  // para exibir somente o que está ligado no painel.
+  options: () => pb.send<ShippingOptionsConfig>('/backend/v1/angelo/shipping', { method: 'GET' }),
+  // Cálculo server-side do frete para uma opção (fonte única de verdade —
+  // os gateways recalculem de novo no POST do pedido).
+  calculate: (data: {
+    method: ShippingMethod
+    cep?: string
+    district?: string
+    city?: string
+    address?: string
+    quoteId?: string
+    subtotal: number
+    products?: Array<{
+      price: number
+      quantity: number
+      width?: number
+      height?: number
+    }>
+  }) =>
+    pb.send<ShippingQuoteResult>('/backend/v1/angelo/shipping/calculate', {
+      method: 'POST',
+      body: data,
+    }),
   // Regras de frete grátis por localidade (coleção shipping_zones): escrita
   // admin pela própria coleção; leitura pública pela API de records (regra
   // list pública da migração).
@@ -442,5 +471,6 @@ export const publicApi = {
     customerName: string
     customerPhone: string
     notes?: string
+    shipping?: CheckoutShippingPayload
   }) => pb.send<CheckoutResult>('/backend/v1/angelo/checkout', { method: 'POST', body: data }),
 }

@@ -10,6 +10,7 @@ import {
   orderStatusLabel,
   paymentStatusLabel,
   qty,
+  shippingMethodLabel,
 } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -427,6 +428,32 @@ export default function OrdersPage() {
                   Total: <strong className="text-primary">{money(selected.total)}</strong>
                 </p>
               </div>
+              {selected.shipping_method ? (
+                <div className="rounded-2xl border border-border/70 bg-muted/40 p-4 text-sm">
+                  <p className="text-xs font-bold uppercase text-muted-foreground">Entrega</p>
+                  <p className="mt-1 font-semibold">
+                    {selected.shipping_label || shippingMethodLabel(selected.shipping_method)}
+                    {selected.shipping_price != null && selected.shipping_price > 0 && (
+                      <span className="ml-2 text-primary">{money(selected.shipping_price)}</span>
+                    )}
+                    {selected.shipping_price === 0 && (
+                      <span className="ml-2 text-emerald-700">Grátis</span>
+                    )}
+                  </p>
+                  {(selected.shipping_address || selected.shipping_cep) && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {[selected.shipping_address, selected.shipping_cep]
+                        .filter(Boolean)
+                        .join(' — CEP ')}
+                    </p>
+                  )}
+                  {selected.shipping_zone && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Faixa: {selected.shipping_zone}
+                    </p>
+                  )}
+                </div>
+              ) : null}
               {selected.notes && (
                 <div>
                   <p className="text-xs font-bold uppercase text-muted-foreground">Observações</p>

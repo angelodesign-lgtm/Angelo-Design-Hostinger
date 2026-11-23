@@ -13,14 +13,24 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { itemKey, useCart } from '@/contexts/CartContext'
-import { money, qty, errorMessage } from '@/lib/format'
-import { infinitePayService, paymentMethodsService, publicApi } from '@/services/store'
+import { Store, MapPin, Truck } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { money, qty, errorMessage, shippingMethodLabel } from '@/lib/format'
+import {
+  infinitePayService,
+  paymentMethodsService,
+  publicApi,
+  shippingService,
+} from '@/services/store'
 import type {
   CheckoutResult,
   CouponValidation,
   CheckoutMethod,
   PaymentMethodsConfig,
   PublicStoreConfig,
+  ShippingMethod,
+  ShippingOptionsConfig,
+  ShippingQuoteResult,
 } from '@/lib/types'
 import { PixPaymentPanel } from '@/components/checkout/PixPaymentPanel'
 import { PageIntro } from '@/components/PageIntro'
@@ -62,6 +72,22 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<CheckoutResult | null>(null)
 
+  // ===== Passo de Entrega ================================================
+  // Mostra SOMENTE as opções ativas no painel (rota pública GET /angelo/shipping)
+  // com o preço de cada uma já calculado pela rota de cálculo do servidor. O
+  // frete escolhido é REENVIADO no POST do pedido e o gateway RECALCULA de novo
+  // server-side — o valor exibido aqui é só o que o cliente vê.
+  const [shippingOptions, setShippingOptions] = useState<ShippingOptionsConfig | null>(null)
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>('')
+  const [shippingAddress, setShippingAddress] = useState('')
+  const [shippingDistrict, setShippingDistrict] = useState('')
+  const [shippingCity, setShippingCity] = useState('')
+  const [shippingCep, setShippingCep] = useState('')
+  const [shippingQuotes, setShippingQuotes] = useState<ShippingQuoteResult[]>([])
+  const [shippingQuote, setShippingQuote] = useState<ShippingQuoteResult | null>(null)
+  const [loadingShipping, setLoadingShipping] = useState(false)
+  const [shippingError, setShippingError] = useState('')
+
   useEffect(() => {
     publicApi
       .config()
@@ -83,6 +109,10 @@ export default function CheckoutPage() {
           description: errorMessage(error),
         }),
       )
+    shippingService
+      .options()
+      .then(setShippingOptions)
+      .catch((error) => console.error('Falha ao carregar opções de frete', error))
   }, [toast])
 
   // Cards visíveis no passo de pagamento: apenas os meios ativos no painel.
@@ -164,12 +194,153 @@ export default function CheckoutPage() {
   const total = Math.max(0, afterCoupon - (useCashback ? cashback : 0))
   const earned = (total * Number(config?.cashbackPercent || 0)) / 100
 
+  // Carrinho no formato que a rota de cotação do Melhor Envio espera (dimensões
+  // e peso aproximados por item).
+  const cartProductsForQuote = useMemo(
+    () =>
+      items.map((item) => ({
+        price: item.unitPrice * item.quantity,
+        quantity: item.quantity,
+        width: item.width && item.width > 0 ? item.width * 100 : 10,
+        height: item.height && item.height > 0 ? item.height * 100 : 10,
+        length: 15,
+        weight: 0.3,
+      })),
+    [items],
+  )
+
+  const cepDigits = shippingCep.replace(/\D/g, '')
+
+  // Cartões da etapa de Entrega: apenas as opções ativas no painel.
+  const hasShippingOptions = Boolean(
+    shippingOptions &&
+    (shippingOptions.pickupEnabled ||
+      shippingOptions.localEnabled ||
+      shippingOptions.melhorEnvioEnabled),
+  )
+  const shippingMethodCards = useMemo(() => {
+    if (!shippingOptions) return []
+    const cards: Array<{ method: ShippingMethod; title: string; text: string; icon: LucideIcon }> =
+      []
+    if (shippingOptions.pickupEnabled)
+      cards.push({
+        method: 'pickup',
+        title: 'Retirada na loja',
+        text: 'Retire seu pedido no endereço abaixo, sem custo de frete.',
+        icon: Store,
+      })
+    if (shippingOptions.localEnabled)
+      cards.push({
+        method: 'local',
+        title: 'Entrega local',
+        text: 'Entregamos no seu endereço. Informe CEP e endereço para o preço.',
+        icon: MapPin,
+      })
+    if (shippingOptions.melhorEnvioEnabled)
+      cards.push({
+        method: 'melhor_envio',
+        title: 'Melhor Envio',
+        text: 'Cotação real de transportadoras pelo seu CEP.',
+        icon: Truck,
+      })
+    return cards
+  }, [shippingOptions])
+
+  // Recalcula o frete na rota do SERVIDOR sempre que a opção/CEP/endereço muda
+  // (ou o subtotal, para acertar o frete grátis). A rota devolve o preço real
+  // de CADA opção; guardamos a última resposta da opção escolhida.
+  useEffect(() => {
+    if (!shippingOptions || !shippingMethod) return
+    if (shippingMethod !== 'pickup' && cepDigits.length !== 8) {
+      setShippingQuotes([])
+      setShippingQuote(null)
+      return
+    }
+    let alive = true
+    setLoadingShipping(true)
+    setShippingError('')
+    const run = async () => {
+      try {
+        const result = await shippingService.calculate({
+          method: shippingMethod,
+          cep: cepDigits,
+          district: shippingDistrict,
+          city: shippingCity,
+          address: shippingAddress,
+          quoteId: shippingQuote?.quote?.id,
+          subtotal: afterCoupon,
+          products: cartProductsForQuote,
+        })
+        if (!alive) return
+        if (!result.ok) {
+          setShippingError(result.message || 'Não foi possível calcular o frete.')
+          setShippingQuote(null)
+          return
+        }
+        setShippingError('')
+        setShippingQuotes((previous) => {
+          const others = previous.filter((item) => item.method !== result.method)
+          return [...others, result]
+        })
+        setShippingQuote(result)
+      } catch (error) {
+        if (!alive) return
+        setShippingError(errorMessage(error))
+        setShippingQuote(null)
+      } finally {
+        if (alive) setLoadingShipping(false)
+      }
+    }
+    void run()
+    return () => {
+      alive = false
+    }
+  }, [
+    shippingOptions,
+    shippingMethod,
+    cepDigits,
+    shippingDistrict,
+    shippingCity,
+    shippingAddress,
+    afterCoupon,
+    cartProductsForQuote,
+  ])
+
+  // Escolhe uma cotação do Melhor Envio (recalcula com quoteId escolhido).
+  const chooseMelhorEnvioQuote = (quoteId: string) => {
+    const chosen = shippingQuotes.find((item) => item.quote?.id === quoteId)
+    if (chosen) setShippingQuote(chosen)
+  }
+
+  // Frete do resumo: o valor DEVOLVIDO pelo servidor para a opção escolhida.
+  const shippingTotal = shippingQuote ? shippingQuote.price : 0
+  const shippingFree = Boolean(shippingQuote?.free)
+  const grandTotal = Math.max(0, total + shippingTotal)
+
   const submit = async () => {
     if (!name.trim() || phone.replace(/\D/g, '').length < 10) {
       toast({
         variant: 'destructive',
         title: 'Revise seus dados',
         description: 'Informe seu nome e um telefone válido.',
+      })
+      return
+    }
+    // A entrega é obrigatória quando há qualquer opção ativa: sem escolha, não
+    // sai o pedido (o gateway recusa método vazio).
+    const shippingActive =
+      Boolean(
+        shippingOptions &&
+        (shippingOptions.pickupEnabled ||
+          shippingOptions.localEnabled ||
+          shippingOptions.melhorEnvioEnabled),
+      ) && shippingMethod !== ''
+    if (shippingActive && !shippingQuote) {
+      toast({
+        variant: 'destructive',
+        title: 'Escolha a entrega',
+        description:
+          'Selecione uma opção de entrega (ou informe o CEP quando a opção pedir) antes de pagar.',
       })
       return
     }
@@ -190,6 +361,22 @@ export default function CheckoutPage() {
         customerName: name,
         customerPhone: phone,
         notes,
+        // O gateway RECALCULA o frete no servidor — aqui vai só a ESCOLHA.
+        shipping: shippingQuote
+          ? {
+              method: shippingQuote.method,
+              cep: cepDigits,
+              address:
+                shippingMethod === 'local'
+                  ? [shippingAddress, shippingDistrict, shippingCity].filter(Boolean).join(', ')
+                  : shippingMethod === 'pickup'
+                    ? shippingOptions?.pickupAddress || ''
+                    : shippingAddress,
+              district: shippingDistrict,
+              city: shippingCity,
+              quoteId: shippingQuote.quote?.id || '',
+            }
+          : undefined,
       }
       // Roteamento por meio escolhido: InfinitePay tem rota própria (cria o
       // pedido e o link de pagamento na InfinitePay); 'pix' é o Pix DIRETO do
@@ -357,10 +544,129 @@ export default function CheckoutPage() {
               </div>
             )}
 
+            {hasShippingOptions && (
+              <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-7">
+                <div className="mb-6 flex items-center gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-bold text-white">
+                    2
+                  </span>
+                  <h2 className="font-display text-xl font-bold">Entrega</h2>
+                </div>
+                <div className="grid gap-3">
+                  {shippingMethodCards.map((option) => {
+                    const result = shippingQuotes.find((item) => item.method === option.method)
+                    const price = result ? result.price : null
+                    const active = shippingMethod === option.method
+                    return (
+                      <button
+                        key={option.method}
+                        onClick={() => {
+                          setShippingMethod(option.method)
+                          setShippingQuote(null)
+                          setShippingQuotes([])
+                        }}
+                        className={cn(
+                          'flex items-center gap-4 rounded-2xl border p-5 text-left transition',
+                          active
+                            ? 'border-primary bg-primary/[.045] ring-2 ring-primary/15'
+                            : 'border-border hover:border-primary/40',
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'grid h-11 w-11 place-items-center rounded-xl',
+                            active ? 'bg-primary text-white' : 'bg-muted text-muted-foreground',
+                          )}
+                        >
+                          <option.icon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold">{option.title}</p>
+                          <p className="text-xs text-muted-foreground">{option.text}</p>
+                          {option.method === 'pickup' &&
+                            shippingOptions?.pickupAddress &&
+                            active && (
+                              <p className="mt-1 text-xs font-medium text-muted-foreground">
+                                Retirar em: {shippingOptions.pickupAddress}
+                              </p>
+                            )}
+                        </div>
+                        <div className="text-right">
+                          {loadingShipping && active ? (
+                            <p className="text-xs font-semibold text-muted-foreground">
+                              Calculando...
+                            </p>
+                          ) : price != null ? (
+                            price === 0 ? (
+                              <span className="text-sm font-bold text-emerald-700">Grátis</span>
+                            ) : (
+                              <span className="text-sm font-bold text-primary">{money(price)}</span>
+                            )
+                          ) : null}
+                        </div>
+                        {active && <CheckCircle2 className="ml-1 h-5 w-5 shrink-0 text-primary" />}
+                      </button>
+                    )
+                  })}
+                </div>
+                {shippingMethod !== '' && shippingMethod !== 'pickup' && (
+                  <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="shipping-cep">CEP de entrega</Label>
+                      <Input
+                        id="shipping-cep"
+                        value={shippingCep}
+                        onChange={(event) => setShippingCep(event.target.value)}
+                        placeholder="00000-000"
+                        inputMode="numeric"
+                      />
+                    </div>
+                    {shippingMethod === 'local' && (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="shipping-address">Endereço de entrega</Label>
+                          <Input
+                            id="shipping-address"
+                            value={shippingAddress}
+                            onChange={(event) => setShippingAddress(event.target.value)}
+                            placeholder="Rua, número, complemento"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="shipping-district">Bairro</Label>
+                          <Input
+                            id="shipping-district"
+                            value={shippingDistrict}
+                            onChange={(event) => setShippingDistrict(event.target.value)}
+                            placeholder="Bairro"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="shipping-city">Cidade</Label>
+                          <Input
+                            id="shipping-city"
+                            value={shippingCity}
+                            onChange={(event) => setShippingCity(event.target.value)}
+                            placeholder="Cidade"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+                {shippingError && (
+                  <Alert className="mt-4 border-amber-300 bg-amber-50 text-amber-950">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertDescription>{shippingError}</AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            )}
+
             <div className="rounded-3xl border border-border/70 bg-white p-6 shadow-sm sm:p-7">
               <div className="mb-6 flex items-center gap-3">
                 <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-bold text-white">
-                  2
+                  3
                 </span>
                 <h2 className="font-display text-xl font-bold">Pagamento</h2>
               </div>
@@ -478,9 +784,27 @@ export default function CheckoutPage() {
                   <span>− {money(cashback)}</span>
                 </div>
               )}
+              {hasShippingOptions && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">
+                    Frete
+                    {shippingMethod !== '' && (
+                      <span className="block text-xs">
+                        {shippingMethodLabel(shippingMethod)}
+                        {loadingShipping && ' (calculando...)'}
+                      </span>
+                    )}
+                  </span>
+                  {shippingFree ? (
+                    <span className="font-semibold text-emerald-700">Grátis</span>
+                  ) : (
+                    <span className="font-semibold">{money(shippingTotal)}</span>
+                  )}
+                </div>
+              )}
               <div className="flex justify-between border-t border-border pt-4">
                 <strong>Total</strong>
-                <strong className="font-display text-2xl text-primary">{money(total)}</strong>
+                <strong className="font-display text-2xl text-primary">{money(grandTotal)}</strong>
               </div>
             </div>
             <div className="mt-5 rounded-2xl bg-emerald-50 p-4 text-xs leading-relaxed text-emerald-900">
@@ -497,9 +821,9 @@ export default function CheckoutPage() {
               {submitting
                 ? 'Registrando pedido...'
                 : method === 'pix'
-                  ? `Gerar Pix de ${money(total)}`
+                  ? `Gerar Pix de ${money(grandTotal)}`
                   : config.paymentConfigured
-                    ? `Pagar ${money(total)}`
+                    ? `Pagar ${money(grandTotal)}`
                     : 'Registrar pedido demonstrativo'}
             </Button>
           </aside>

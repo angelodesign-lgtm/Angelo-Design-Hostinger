@@ -221,6 +221,61 @@ export interface CartRecord {
 }
 
 export type PaymentMethod = 'pix' | 'card' | 'infinitepay'
+
+// Opção de entrega escolhida no checkout (etapa de Entrega): 'pickup' = retirada
+// na loja (frete zero); 'local' = entrega local (preço fixo ou faixa de CEP/
+// bairro/cidade); 'melhor_envio' = cotação real pelo CEP (serviço escolhido).
+export type ShippingMethod = '' | 'pickup' | 'local' | 'melhor_envio'
+
+// Payload de frete enviado pelos serviços de checkout ao servidor: o servidor
+// RECALCULA o frete (fonte única) e grava no pedido — o valor do navegador
+// nunca é confiado.
+export interface CheckoutShippingPayload {
+  method: ShippingMethod
+  cep?: string
+  address?: string
+  district?: string
+  city?: string
+  quoteId?: string
+}
+
+// Resposta da rota de cálculo de frete do servidor (POST
+// /backend/v1/angelo/shipping/calculate): o checkout usa para exibir o preço de
+// cada opção; os gateways recalculem de novo no POST do pedido (fonte única).
+export interface ShippingQuoteResult {
+  ok: boolean
+  method: ShippingMethod
+  label: string
+  price: number
+  free: boolean
+  zone: string
+  cep?: string
+  quote: { id: string; label: string; price: number; days: number } | null
+  message?: string
+  configured?: boolean
+}
+
+// Opções ATIVAS de frete da loja (rota pública GET /backend/v1/angelo/shipping):
+// o checkout usa para exibir SOMENTE o que está ligado no painel.
+export interface ShippingOptionsConfig {
+  pickupEnabled: boolean
+  localEnabled: boolean
+  melhorEnvioEnabled: boolean
+  melhorEnvioConfigured: boolean
+  pickupAddress: string
+  localPrice: number
+  zones: Array<{
+    id: string
+    name: string
+    cepStart: string
+    cepEnd: string
+    district: string
+    city: string
+    price: number
+    freeFrom: number
+  }>
+}
+
 export type PaymentStatus =
   | 'demonstracao'
   | 'pendente'
@@ -249,6 +304,14 @@ export interface OrderItem {
 export interface Order {
   id: string
   order_number: string
+  // Frete e entrega escolhidos no checkout (gravados pelo gateway server-side)
+  shipping_method?: ShippingMethod
+  shipping_label?: string
+  shipping_price?: number
+  shipping_address?: string
+  shipping_cep?: string
+  shipping_zone?: string
+  shipping_quote?: { id: string; label: string; price: number; days: number } | null
   customer: string
   customer_name: string
   customer_email: string

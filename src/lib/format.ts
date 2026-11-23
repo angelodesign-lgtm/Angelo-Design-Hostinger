@@ -1,4 +1,4 @@
-import type { OrderStatus, PaymentStatus } from './types'
+import type { OrderStatus, PaymentStatus, ShippingMethod } from './types'
 
 export const money = (value: number | string | null | undefined) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0))
@@ -87,4 +87,18 @@ export const errorMessage = (error: unknown, fallback = 'Não foi possível conc
 export const normalizeWhatsApp = (phone: string) => {
   const digits = phone.replace(/\D/g, '')
   return digits.startsWith('55') ? digits : `55${digits}`
+}
+
+// Rótulo curto da opção de entrega escolhida no pedido (painel e comprovantes).
+export const shippingMethodLabel = (method: ShippingMethod | string | null | undefined) => {
+  switch (method) {
+    case 'pickup':
+      return 'Retirada na loja'
+    case 'local':
+      return 'Entrega local'
+    case 'melhor_envio':
+      return 'Melhor Envio'
+    default:
+      return '—'
+  }
 }
