@@ -219,6 +219,34 @@ routerAdd(
           chosenOptions.push({ label: label, value: value, price: price })
         }
       }
+      // Variação OBRIGATÓRIA: tipo com required = true exige ao menos uma opção
+      // escolhida. A loja valida no cliente, mas chamadas diretas à API passam
+      // sem o bloqueio da UI — aqui a regra é aplicada no servidor também.
+      for (let t = 0; t < variantOptions.length; t++) {
+        const type = variantOptions[t] || {}
+        if (type.required !== true) continue
+        const typeLabel = String(type.label || '').trim()
+        if (!typeLabel) continue
+        let chosen = false
+        for (let c = 0; c < chosenOptions.length; c++) {
+          if (
+            String(chosenOptions[c].label || '')
+              .trim()
+              .toLowerCase() === typeLabel.toLowerCase()
+          ) {
+            chosen = true
+            break
+          }
+        }
+        if (!chosen)
+          throw new BadRequestError(
+            'Escolha uma opção de ' +
+              typeLabel +
+              ' em ' +
+              product.getString('name') +
+              ' para continuar.',
+          )
+      }
       optionExtras = Math.round((optionExtras + Number.EPSILON) * 100) / 100
 
       // O adicional por opção é um valor fixo POR PEÇA (não multiplicado pela
