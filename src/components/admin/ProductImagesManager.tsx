@@ -137,7 +137,7 @@ export function ProductImagesManager({
         </div>
       ) : (
         <p className="mt-3 rounded-xl border border-dashed border-border bg-white px-4 py-6 text-center text-xs text-muted-foreground">
-          Nenhuma foto enviada ainda — sem fotos, o produto usa a URL da foto abaixo.
+          Nenhuma foto enviada ainda — sem fotos, o card da loja fica sem imagem.
         </p>
       )}
     </div>

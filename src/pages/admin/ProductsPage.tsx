@@ -198,6 +198,11 @@ export default function ProductsPage() {
       payload.main_image = imageNames[0]
       if (editing.id) payload.image_url = productFileUrl(editing.id, imageNames[0])
     }
+    // O campo url do PocketBase rejeita string vazia ("Must be a valid url."):
+    // produto que só tem fotos chega aqui com image_url '' (do spread de
+    // editing). Omitimos a chave — em update o PocketBase preserva o valor
+    // antigo, mantendo o fallback de imagem dos produtos antigos.
+    if (!payload.image_url) delete payload.image_url
     try {
       if (editing.id) {
         await productsService.saveWithPhotos(

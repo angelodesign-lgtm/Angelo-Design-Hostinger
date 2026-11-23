@@ -78,11 +78,16 @@ export const productsService = {
   ) => {
     const form = new FormData()
     // images (JSON) e demais campos texto; images só entra quando definido.
-    const { images, ...rest } = data
+    // image_url ('') é omitido: o campo url do PocketBase rejeita string vazia
+    // ("Must be a valid url."). Omitir a chave preserva o valor antigo em
+    // update — produtos antigos continuam com o fallback de imagem.
+    const { images, image_url, ...rest } = data
+    const imageUrl = typeof image_url === 'string' ? image_url.trim() : ''
     Object.entries(rest).forEach(([key, value]) => {
       if (value === undefined || value === null) return
       form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
     })
+    if (imageUrl) form.append('image_url', imageUrl)
     if (Array.isArray(images)) {
       form.append('images', JSON.stringify(images))
     }
