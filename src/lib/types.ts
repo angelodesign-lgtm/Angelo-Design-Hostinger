@@ -1,3 +1,5 @@
+import { fileNamesOf, productFileUrl } from '@/lib/productFileUrl'
+
 export type UserRole = 'cliente' | 'admin'
 
 export interface HeroSlide {
@@ -114,10 +116,59 @@ export function sumOptionExtras(
 export type ProductUnitType = 'unidade' | 'metro'
 export type ProductPricingType = 'unitario' | 'metragem_linear' | 'metro_quadrado'
 
-// Fotos do produto (até 5): `images` é o array JSON de URLs — a primeira é a
-// principal (card da loja, galeria e preview de compartilhamento). `photos`
-// guarda só os nomes dos arquivos enviados ao storage (campo de arquivos).
-// Produtos antigos continuam funcionando via image_url (fallback).
+// Fotos do produto (até 10): `photos` é o campo FILE real — os nomes que o
+// PocketBase devolve nele são os arquivos que existem no storage, e é a fonte
+// de verdade das fotos (card da loja, galeria e preview de compartilhamento).
+// `images` é um campo json legado de nomes; só vale como fallback quando um
+// nome tem correspondência em `photos`. Produtos antigos sem fotos continuam
+// funcionando via image_url (último fallback).
+export interface ProductPhotosSource {
+  id: string
+  photos?: unknown
+  images?: unknown
+  image_url?: string
+}
+
+// Lista normalizada de fotos do produto, em URLs prontas para <img>:
+// 1. `photos` (campo file): cada nome vira URL /api/files/products/<id>/<nome>;
+// 2. `images` (json legado): só usada se NENHUMA foto existir em `photos` e os
+//    nomes dela tiverem correspondência (nunca monta URL de nome órfão —
+//    era isso que dava 404 e galeria vazia);
+// 3. `image_url` (legado): último fallback, para os produtos antigos.
+export function normalizeProductImages(product: ProductPhotosSource | null | undefined): string[] {
+  if (!product?.id) return []
+  const storageNames = productPhotoNames(product)
+  if (storageNames.length > 0) return storageNames.map((name) => productFileUrl(product.id, name))
+
+  const jsonNames = productImageNames(product)
+  const usable = jsonNames.filter((name) => !name.startsWith('http'))
+  if (usable.length > 0) return usable.map((name) => productFileUrl(product.id, name))
+
+  return product.image_url ? [product.image_url] : []
+}
+
+// Nomes das fotos gravadas no campo file `photos` — a fonte de verdade. Ordem:
+// json `images` reordena os nomes quando TODOS existirem em `photos`
+// (mantém a ordem escolhida no painel); nomes que não existem são ignorados.
+export function productPhotoNames(product: Partial<ProductPhotosSource>): string[] {
+  const stored = fileNamesOf(product.photos)
+  if (stored.length === 0) return []
+  const jsonNames = productImageNames(product)
+  const ordered =
+    jsonNames.length > 0 && jsonNames.every((name) => stored.includes(name))
+      ? jsonNames.filter((name) => stored.includes(name))
+      : []
+  const extras = stored.filter((name) => !ordered.includes(name))
+  return [...ordered, ...extras]
+}
+
+// Nomes gravados no json legado `images` (string "a,b" ou array).
+export function productImageNames(product: Partial<ProductPhotosSource>): string[] {
+  return fileNamesOf(product.images)
+}
+
+// Produto da loja. Fotos: `photos` (file) é a fonte de verdade; `images` (json)
+// e `image_url` são legados (ver normalizeProductImages).
 export interface Product {
   id: string
   name: string
@@ -126,10 +177,8 @@ export interface Product {
   description: string
   category: string
   image_url: string
-  images?: string[]
-  photos?: string[]
-  // Nome do arquivo da foto principal (a primeira de `images`).
-  main_image?: string
+  images?: unknown
+  photos?: unknown
   base_price: number
   cost_price: number
   featured: boolean
@@ -145,16 +194,6 @@ export interface Product {
   min_measurement?: number
   created: string
   updated: string
-}
-
-// Lista normalizada de fotos do produto: prioriza `images` (nova lista) e cai
-// para a `image_url` legada quando a lista está vazia.
-export function normalizeProductImages(
-  product: Pick<Product, 'images' | 'image_url'> | null | undefined,
-): string[] {
-  const list = Array.isArray(product?.images) ? product.images.filter(Boolean).map(String) : []
-  if (list.length > 0) return list
-  return product?.image_url ? [product.image_url] : []
 }
 
 export interface CartItem {

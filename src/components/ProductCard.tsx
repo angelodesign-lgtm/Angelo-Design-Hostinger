@@ -1,24 +1,34 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ShoppingBag, Sparkles } from 'lucide-react'
 import type { Product } from '@/lib/types'
+import { normalizeProductImages } from '@/lib/types'
 import { money } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 
 export function ProductCard({ product }: { product: Product }) {
   // Sem sistema legado de variações: o card anuncia o preço base ("a partir de").
   const lowest = product.base_price
+  // Foto principal vem de `photos` (campo file, fonte de verdade) com
+  // fallback para image_url dos produtos antigos.
+  const cover = normalizeProductImages(product)[0] ?? ''
   return (
     <article className="product-card group overflow-hidden rounded-[1.75rem] border border-border/70 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-primary/10">
       <Link
         to={`/produto/${product.slug}`}
         className="relative block aspect-[4/5] overflow-hidden bg-muted"
       >
-        <img
-          src={product.image_url}
-          alt={product.name}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
+        {cover ? (
+          <img
+            src={cover}
+            alt={product.name}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <span className="grid h-full w-full place-items-center text-xs text-muted-foreground">
+            Sem foto
+          </span>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#120826]/45 via-transparent to-transparent" />
         <div className="absolute left-4 top-4 flex flex-col items-start gap-1.5">
           {product.featured && (

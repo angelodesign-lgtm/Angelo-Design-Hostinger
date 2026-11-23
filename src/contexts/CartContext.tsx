@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { cartService } from '@/services/store'
 import type { CartItem, ChosenVariantOption, Product } from '@/lib/types'
-import { sumOptionExtras } from '@/lib/types'
+import { normalizeProductImages, sumOptionExtras } from '@/lib/types'
 import { useAuth } from './AuthContext'
 
 interface CartContextValue {
@@ -201,7 +201,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
               productId: product.id,
               name: product.name,
               slug: product.slug,
-              imageUrl: product.image_url,
+              // Foto principal vinda de `photos` (file); image_url é fallback.
+              imageUrl: normalizeProductImages(product)[0] ?? product.image_url,
               unitPrice: effectivePricePerUnit,
               quantity: product.unlimited_stock
                 ? safeQuantity

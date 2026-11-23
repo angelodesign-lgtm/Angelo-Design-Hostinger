@@ -24,23 +24,10 @@ import type {
   UserProfile,
 } from '@/lib/types'
 
-// URL pública de uma foto enviada ao campo file `photos` do produto (padrão
-// PocketBase files — o SDK não devolve collectionId, então usamos o nome).
-export const productFileUrl = (recordId: string, filename: string) => {
-  const url = pb.buildURL(`/api/files/products/${recordId}/${filename}`)
-  // O campo url do PocketBase (products.image_url) exige URL absoluta: quando
-  // o base do cliente é relativo (VITE_POCKETBASE_URL vazio), o buildURL
-  // devolve um caminho "/api/files/..." e o save falha com
-  // "Must be a valid url." — completa com a origem da página nesses casos.
-  if (!/^https?:\/\//i.test(url) && typeof window !== 'undefined') {
-    try {
-      return new URL(url, window.location.origin).toString()
-    } catch {
-      return url
-    }
-  }
-  return url
-}
+// productFileUrl mudou para src/lib/productFileUrl.ts (types.ts também usa —
+// evita ciclo de módulos); reexportado aqui para os importadores antigos.
+import { productFileUrl } from '@/lib/productFileUrl'
+export { productFileUrl }
 
 export const productsService = {
   list: () => pb.collection('products').getFullList<Product>({ sort: '-featured,name' }),
@@ -68,8 +55,10 @@ export const productsService = {
   update: (id: string, data: Partial<Product>) =>
     pb.collection('products').update<Product>(id, data),
   // Salva o produto enviando fotos junto (FormData): `photos` recebe os
-  // arquivos novos e `images` guarda as URLs na ordem escolhida, com a
-  // principal primeiro. Fotos antigas (novas = []) são removidas do campo file.
+  // arquivos novos + os nomes já salvos a manter; ao final o json `images` é
+  // regravado com EXATAMENTE os nomes que o PocketBase devolveu em `photos`
+  // (na ordem escolhida), para as duas listas nunca mais divergirem.
+  // Fotos antigas removidas da fila saem do campo file.
   saveWithPhotos: async (
     id: string | null,
     data: Record<string, unknown>,
@@ -77,24 +66,20 @@ export const productsService = {
     photosToKeep: string[],
   ) => {
     const form = new FormData()
-    // images (JSON) e demais campos texto; images só entra quando definido.
+    // images/image_url saem do spread (tratados abaixo) e `photos` também: é
+    // campo file e o formulário o espalha como array ([] / nomes) — no FormData
+    // viraria um value part com o texto "[]", que o PocketBase trata como
+    // "manter arquivo chamado []" e recusa o PATCH ("Failed to update record").
     // image_url ('') é omitido: o campo url do PocketBase rejeita string vazia
-    // ("Must be a valid url."). Omitir a chave preserva o valor antigo em
-    // update — produtos antigos continuam com o fallback de imagem.
-    // `photos` também sai do spread: é campo file e o formulário o espalha como
-    // array ([] / nomes) — no FormData viraria um value part com o texto "[]",
-    // que o PocketBase trata como "manter arquivo chamado []" e recusa o PATCH
-    // ("Failed to update record").
+    // ("Must be a valid url.") — omitir preserva o valor antigo em update.
     const { images, image_url, photos, ...rest } = data
     const imageUrl = typeof image_url === 'string' ? image_url.trim() : ''
+    const imagesSent = Array.isArray(images) ? (images as unknown[]).map(String) : null
     Object.entries(rest).forEach(([key, value]) => {
       if (value === undefined || value === null) return
       form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
     })
     if (imageUrl) form.append('image_url', imageUrl)
-    if (Array.isArray(images)) {
-      form.append('images', JSON.stringify(images))
-    }
     if (newPhotos.length > 0) {
       // Arquivos novos primeiro; a lista de "arquivos a manter" (nomes de fotos
       // já salvas) preserva as antigas junto das novas. Nomes que ainda não
@@ -108,8 +93,34 @@ export const productsService = {
       // só as fotos já salvas: lista de nomes a manter
       photosToKeep.forEach((name) => form.append('photos', name))
     }
-    if (id) return pb.collection('products').update<Product>(id, form)
-    return pb.collection('products').create<Product>(form)
+    const saved = id
+      ? await pb.collection('products').update<Product>(id, form)
+      : await pb.collection('products').create<Product>(form)
+    // Sincroniza o json legado `images` com os nomes REAIS devolvidos em
+    // `photos` (o upload pode renomear arquivos duplicados): a lista gravada é
+    // exatamente o conjunto de nomes do campo `photos`, na ordem escolhida no
+    // painel (a principal primeiro). Só faz o segundo PATCH quando algo mudou.
+    const storedNames = Array.isArray(saved.photos) ? (saved.photos as string[]) : []
+    if (storedNames.length === 0) return saved
+    const wantedOrder = imagesSent ?? photosToKeep
+    const ordered = [
+      ...wantedOrder.filter((name) => storedNames.includes(name)),
+      ...storedNames.filter((name) => !wantedOrder.includes(name)),
+    ]
+    const imagesDiverged = imagesSent !== null && imagesSent.join(',') !== ordered.join(',')
+    // image_url (campo url, legado mas ainda lido como fallback e og:image):
+    // aponta para a foto principal. Só grava quando mudou — omitir a chave
+    // preserva o valor antigo (o campo url rejeita string vazia).
+    const mainUrl = productFileUrl(saved.id, ordered[0])
+    const urlDiverged = saved.image_url !== mainUrl
+    if (imagesDiverged || urlDiverged) {
+      const synced = await pb.collection('products').update<Product>(saved.id, {
+        ...(imagesDiverged ? { images: ordered } : {}),
+        ...(urlDiverged ? { image_url: mainUrl } : {}),
+      })
+      return { ...saved, ...synced }
+    }
+    return saved
   },
   remove: (id: string) => pb.collection('products').delete(id),
 }

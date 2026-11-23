@@ -8,6 +8,8 @@ import type {
   ProductVariantOptionType,
 } from '@/lib/types'
 import { productCategoriesService, productsService } from '@/services/store'
+import { productFileUrl } from '@/lib/productFileUrl'
+import { normalizeProductImages, productPhotoNames } from '@/lib/types'
 import { errorMessage, money } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -53,7 +55,6 @@ import {
   ProductImagesManager,
   type ProductPhotoEntry,
 } from '@/components/admin/ProductImagesManager'
-import { productFileUrl } from '@/services/store'
 import { VariantOptionsManager } from '@/components/admin/VariantOptionsManager'
 import { safePhotoName } from '@/components/admin/ProductImagesManager'
 import { useToast } from '@/hooks/use-toast'
@@ -124,19 +125,14 @@ export default function ProductsPage() {
     setEditing((item) => (item ? { ...item, [key]: value } : item))
 
   // Ao abrir o formulário: carrega as fotos já salvas do produto (campo file
-  // `photos`, ordem em `images`), ou zera a fila em produto novo.
+  // `photos` — fonte de verdade; `images` só reordena), ou zera a fila em
+  // produto novo.
   useEffect(() => {
     if (!editing) {
       setPhotoEntries([])
       return
     }
-    const saved: string[] = Array.isArray(editing.images) ? editing.images : []
-    const files: string[] = (editing.photos as unknown as string[] | undefined) ?? []
-    const ordered = [
-      ...saved.filter((name) => files.includes(name)),
-      ...files.filter((f) => !saved.includes(f)),
-    ]
-    setPhotoEntries(ordered.map((name) => ({ name })))
+    setPhotoEntries(productPhotoNames(editing).map((name) => ({ name })))
   }, [editing])
 
   const save = async () => {
@@ -190,14 +186,11 @@ export default function ProductsPage() {
         }))
         .filter((type) => type.label && type.options.length > 0),
     }
-    // Fotos: array `images` = nomes das fotos na ordem final (a principal
-    // primeiro); `main_image` = nome da foto principal. Só grava com fotos.
-    const hasPhotos = photoEntries.length > 0
-    const imageNames = photoEntries.map((entry) => entry.name)
-    if (hasPhotos) {
-      payload.images = imageNames
-      payload.main_image = imageNames[0]
-      if (editing.id) payload.image_url = productFileUrl(editing.id, imageNames[0])
+    // Fotos: array `images` = ordem desejada (a principal primeiro). O
+    // saveWithPhotos regrava `images` com os nomes REAIS devolvidos em `photos`
+    // e atualiza `image_url` para a principal (og:image e fallback dos antigos).
+    if (photoEntries.length > 0) {
+      payload.images = photoEntries.map((entry) => entry.name)
     }
     // O campo url do PocketBase rejeita string vazia ("Must be a valid url."):
     // produto que só tem fotos chega aqui com image_url '' (do spread de
@@ -216,22 +209,15 @@ export default function ProductsPage() {
           photoEntries.filter((entry) => !entry.file).map((entry) => entry.name),
         )
       } else {
-        // Produto novo: cria primeiro (FormData leva os arquivos), e usa o id
-        // devolvido para gravar images/main_image com os nomes finais.
-        const created = await productsService.saveWithPhotos(
+        // Produto novo: cria primeiro (FormData leva os arquivos); o
+        // saveWithPhotos já regrava `images` com os nomes finais de `photos`
+        // e grava `image_url` apontando para a principal (og:image/fallback).
+        await productsService.saveWithPhotos(
           null,
           payload,
           photoEntries.filter((entry) => entry.file).map((entry) => entry.file as File),
           [],
         )
-        if (hasPhotos) {
-          await productsService.update(created.id, {
-            images: imageNames,
-            main_image: imageNames[0],
-            // Card da loja e og:image usam image_url: aponta para a principal.
-            image_url: productFileUrl(created.id, imageNames[0]),
-          })
-        }
       }
       await load()
       setEditing(null)
@@ -298,7 +284,7 @@ export default function ProductsPage() {
                 >
                   <div className="relative aspect-[2/1] overflow-hidden">
                     <img
-                      src={product.image_url}
+                      src={normalizeProductImages(product)[0] || ''}
                       alt={product.name}
                       className="h-full w-full object-cover"
                     />
@@ -662,8 +648,8 @@ export default function ProductsPage() {
                     setPhotoEntries((current) => [
                       ...current,
                       // nome já sanitizado (ASCII, sem espaços): o PocketBase
-                      // grava exatamente esse nome e images/main_image/image_url
-                      // o referenciam sem %20/%C3%A3 na URL.
+                      // grava exatamente esse nome e images/image_url o
+                      // referenciam sem %20/%C3%A3 na URL.
                       ...files.map((file) => ({ name: safePhotoName(file), file })),
                     ])
                   }
