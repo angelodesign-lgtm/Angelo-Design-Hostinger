@@ -24,8 +24,9 @@
       name="twitter:image"
       content="https://img.usecurling.com/p/1200/900?q=graphic-printing&amp;color=purple"
     />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <!-- O favicon é injetado por src/services/siteFavicon.ts (site_favicon das
+         Configurações, com fallback /favicon.svg). NÃO declarar <link rel="icon">
+         aqui: tags estáticas no head vencem as dinâmicas no navegador. -->
     <title>Angelo design</title>
     <meta name="keywords" content="gráfica, impressão, personalizados, adesivos, placas," />
   </head>

@@ -205,7 +205,11 @@ routerAdd('GET', '/backend/v1/angelo/config', (e) => {
     if (file === '') return ''
     return '/api/files/' + settings.collection().id + '/' + settings.id + '/' + file
   }
+  // Versão do arquivo de identidade: o updated do registro muda a cada save e
+  // vira ?v= nas URLs de logo/favicon, derrotando o cache teimoso do navegador.
+  const version = settings.getString('updated')
   return e.json(200, {
+    version: version,
     cashbackPercent: settings.getFloat('cashback_percent'),
     cashbackMaxUsePercent: settings.getFloat('cashback_max_use_percent'),
     minimumOrder: settings.getFloat('minimum_order'),
