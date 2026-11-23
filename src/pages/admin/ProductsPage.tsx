@@ -57,6 +57,11 @@ import {
 } from '@/components/admin/ProductImagesManager'
 import { VariantOptionsManager } from '@/components/admin/VariantOptionsManager'
 import { safePhotoName } from '@/components/admin/ProductImagesManager'
+import {
+  CategorySidebarDesktop,
+  CategorySidebarDrawer,
+  useCategoryTree,
+} from '@/components/shop/CategorySidebar'
 import { useToast } from '@/hooks/use-toast'
 
 const blankProduct = (): Partial<Product> => ({
@@ -83,6 +88,10 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  // Categoria selecionada na barra lateral ("Todos" = sem filtro). Só filtra a
+  // listagem: não altera nada no banco.
+  const [category, setCategory] = useState('Todos')
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [editing, setEditing] = useState<Partial<Product> | null>(null)
   const [deleting, setDeleting] = useState<Product | null>(null)
   const [saving, setSaving] = useState(false)
@@ -113,13 +122,29 @@ export default function ProductsPage() {
     if (editing?.category && !names.includes(editing.category)) names.push(editing.category)
     return names
   }, [categories, products, editing?.category])
+  // Mesma árvore da loja: categoria pai -> subcategorias.
+  const categoryTree = useCategoryTree(products)
+  // Selecionar a categoria pai inclui os produtos das subcategorias (regra da loja).
+  const matchedCategories = useMemo(() => {
+    if (category === 'Todos') return null
+    const parent = categoryTree.find((item) => item.name === category)
+    return parent ? [parent.name, ...parent.children.map((child) => child.name)] : [category]
+  }, [categoryTree, category])
   const filtered = useMemo(
     () =>
-      products.filter((product) =>
-        `${product.name} ${product.category}`.toLowerCase().includes(search.toLowerCase()),
+      products.filter(
+        (product) =>
+          (!matchedCategories || matchedCategories.includes(product.category)) &&
+          `${product.name} ${product.category}`.toLowerCase().includes(search.toLowerCase()),
       ),
-    [products, search],
+    [products, matchedCategories, search],
   )
+  const pickCategory = (value?: string, dismissed?: boolean) => {
+    if (dismissed) return // fechar o drawer não troca o filtro
+    setCategory(value ?? 'Todos')
+    setDrawerOpen(false)
+  }
+  const sidebarProps = { tree: categoryTree, selected: category, onSelect: pickCategory }
 
   const updateField = <K extends keyof Product>(key: K, value: Product[K]) =>
     setEditing((item) => (item ? { ...item, [key]: value } : item))
@@ -264,102 +289,120 @@ export default function ProductsPage() {
           <TabsTrigger value="categorias">Categorias</TabsTrigger>
         </TabsList>
         <TabsContent value="produtos" className="mt-4">
-          <div className="relative mb-5 max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar produto..."
-              className="bg-white pl-9"
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <div className="relative max-w-md flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar produto..."
+                className="bg-white pl-9"
+              />
+            </div>
+            {/* Mobile: categorias em drawer lateral (o botão some no desktop). */}
+            <CategorySidebarDrawer
+              {...sidebarProps}
+              open={drawerOpen}
+              onOpenChange={setDrawerOpen}
             />
           </div>
-          {loading ? (
-            <LoadingState />
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((product) => (
-                <article
-                  key={product.id}
-                  className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm"
-                >
-                  <div className="relative aspect-[2/1] overflow-hidden">
-                    <img
-                      src={normalizeProductImages(product)[0] || ''}
-                      alt={product.name}
-                      className="h-full w-full object-cover"
-                    />
-                    <span
-                      className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${product.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}
+          <div className="flex flex-col gap-8 lg:flex-row">
+            {/* Desktop: barra lateral fixa de categorias à esquerda. */}
+            <CategorySidebarDesktop {...sidebarProps} />
+            <div className="min-w-0 flex-1">
+              {loading ? (
+                <LoadingState />
+              ) : filtered.length === 0 ? (
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado com esse filtro.
+                </p>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {filtered.map((product) => (
+                    <article
+                      key={product.id}
+                      className="overflow-hidden rounded-2xl border border-border/70 bg-white shadow-sm"
                     >
-                      {product.active ? 'Ativo' : 'Inativo'}
-                    </span>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          size="icon"
-                          variant="secondary"
-                          className="absolute right-3 top-3 h-8 w-8 rounded-full"
+                      <div className="relative aspect-[2/1] overflow-hidden">
+                        <img
+                          src={normalizeProductImages(product)[0] || ''}
+                          alt={product.name}
+                          className="h-full w-full object-cover"
+                        />
+                        <span
+                          className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold ${product.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}
                         >
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEditing(product)}>
-                          <Pencil className="mr-2 h-4 w-4" />
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive"
-                          onClick={() => setDeleting(product)}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                  <div className="p-5">
-                    <p className="text-xs font-bold uppercase tracking-wide text-primary">
-                      {product.category}
-                    </p>
-                    <h2 className="mt-1 font-display text-lg font-bold">{product.name}</h2>
-                    <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                      {product.short_description}
-                    </p>
-                    <div className="mt-4 flex items-end justify-between border-t border-border pt-4">
-                      <div>
-                        <span className="block text-xs text-muted-foreground">
-                          {product.unit_type === 'metro'
-                            ? product.pricing_type === 'metro_quadrado'
-                              ? 'Preço por m²'
-                              : 'Preço por metro'
-                            : 'Preço base'}
+                          {product.active ? 'Ativo' : 'Inativo'}
                         </span>
-                        <strong className="text-lg">
-                          {money(product.base_price)}
-                          {product.unit_type === 'metro' && (
-                            <span className="text-xs font-normal text-muted-foreground">
-                              /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              size="icon"
+                              variant="secondary"
+                              className="absolute right-3 top-3 h-8 w-8 rounded-full"
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setEditing(product)}>
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={() => setDeleting(product)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                      <div className="p-5">
+                        <p className="text-xs font-bold uppercase tracking-wide text-primary">
+                          {product.category}
+                        </p>
+                        <h2 className="mt-1 font-display text-lg font-bold">{product.name}</h2>
+                        <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+                          {product.short_description}
+                        </p>
+                        <div className="mt-4 flex items-end justify-between border-t border-border pt-4">
+                          <div>
+                            <span className="block text-xs text-muted-foreground">
+                              {product.unit_type === 'metro'
+                                ? product.pricing_type === 'metro_quadrado'
+                                  ? 'Preço por m²'
+                                  : 'Preço por metro'
+                                : 'Preço base'}
                             </span>
-                          )}
-                        </strong>
+                            <strong className="text-lg">
+                              {money(product.base_price)}
+                              {product.unit_type === 'metro' && (
+                                <span className="text-xs font-normal text-muted-foreground">
+                                  /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
+                                </span>
+                              )}
+                            </strong>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-xs text-muted-foreground">Tipo</span>
+                            <strong className="text-xs font-semibold text-primary">
+                              {product.unit_type === 'metro'
+                                ? product.pricing_type === 'metro_quadrado'
+                                  ? 'Metragem (m²)'
+                                  : 'Metragem (m)'
+                                : 'Unidade'}
+                            </strong>
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <span className="block text-xs text-muted-foreground">Tipo</span>
-                        <strong className="text-xs font-semibold text-primary">
-                          {product.unit_type === 'metro'
-                            ? product.pricing_type === 'metro_quadrado'
-                              ? 'Metragem (m²)'
-                              : 'Metragem (m)'
-                            : 'Unidade'}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </TabsContent>
         <TabsContent value="categorias" className="mt-4">
           <ProductCategoriesTab
