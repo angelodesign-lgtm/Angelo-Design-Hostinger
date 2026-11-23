@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ListFilter, Search, SlidersHorizontal, X } from 'lucide-react'
-import type { Product, ProductCategory } from '@/lib/types'
-import { productCategoriesService, productsService } from '@/services/store'
+import { Search, SlidersHorizontal, X } from 'lucide-react'
+import type { Product } from '@/lib/types'
+import { productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
 import { LoadingState } from '@/components/LoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { PageIntro } from '@/components/PageIntro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import {
   Select,
   SelectContent,
@@ -17,14 +16,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { cn } from '@/lib/utils'
+import {
+  CategorySidebarDesktop,
+  CategorySidebarDrawer,
+  useCategoryTree,
+} from '@/components/shop/CategorySidebar'
 
 export default function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState('featured')
-  const [dbCategories, setDbCategories] = useState<ProductCategory[]>([])
   const [drawerOpen, setDrawerOpen] = useState(false)
   const search = searchParams.get('busca') ?? ''
   const category = searchParams.get('categoria') ?? 'Todos'
@@ -34,47 +36,9 @@ export default function ShopPage() {
       .list()
       .then(setProducts)
       .finally(() => setLoading(false))
-    // Filtros: categorias ativas cadastradas no painel. Se não houver nenhuma
-    // (ou a consulta falhar), usa as categorias presentes nos produtos.
-    productCategoriesService
-      .listActive()
-      .then(setDbCategories)
-      .catch(() => setDbCategories([]))
   }, [])
 
-  // Hierarquia pai -> subcategorias (campo `parent` guarda o NOME da pai).
-  const categoryTree = useMemo(() => {
-    const source: Array<{ name: string; children: ProductCategory[] }> = []
-    const fallbackNames = Array.from(
-      new Set(products.map((product) => product.category).filter(Boolean)),
-    )
-    const items =
-      dbCategories.length > 0
-        ? dbCategories.map((item) => ({ id: item.id, name: item.name, parent: item.parent }))
-        : fallbackNames.map((name, index) => ({
-            id: `fallback-${index}`,
-            name,
-            parent: undefined as string | undefined,
-          }))
-    for (const item of items) {
-      if (item.parent) continue
-      source.push({
-        name: item.name,
-        children: items
-          .filter((child) => child.parent === item.id)
-          .map((child) => ({
-            id: child.id,
-            name: child.name,
-            parent: child.parent,
-            active: true,
-            sort: 0,
-            created: '',
-            updated: '',
-          })),
-      })
-    }
-    return source
-  }, [products, dbCategories])
+  const categoryTree = useCategoryTree(products)
 
   // Selecionar a categoria pai na loja inclui os produtos das subcategorias.
   const matchedCategories = useMemo(() => {
@@ -113,64 +77,14 @@ export default function ShopPage() {
     setDrawerOpen(false)
   }
 
-  const sidebarContent = (
-    <nav aria-label="Categorias" className="space-y-1">
-      <button
-        onClick={() => pickCategory()}
-        className={cn(
-          'flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition',
-          category === 'Todos'
-            ? 'bg-primary text-white hover:bg-primary/90'
-            : 'text-foreground hover:bg-muted',
-        )}
-      >
-        Todas as categorias
-      </button>
-      {categoryTree.map((item) => (
-        <div key={item.name}>
-          <button
-            onClick={() => pickCategory(item.name)}
-            className={cn(
-              'flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition',
-              category === item.name
-                ? 'bg-primary text-white hover:bg-primary/90'
-                : 'text-foreground hover:bg-muted',
-            )}
-          >
-            {item.name}
-            {item.children.length > 0 && (
-              <span
-                className={cn(
-                  'text-[10px] font-bold',
-                  category === item.name ? 'text-white/70' : 'text-muted-foreground',
-                )}
-              >
-                {item.children.length}
-              </span>
-            )}
-          </button>
-          {item.children.length > 0 && (
-            <div className="ml-4 border-l border-border pl-3">
-              {item.children.map((child) => (
-                <button
-                  key={child.id}
-                  onClick={() => pickCategory(child.name)}
-                  className={cn(
-                    'block w-full rounded-xl px-3 py-2 text-left text-sm transition',
-                    category === child.name
-                      ? 'bg-primary/10 font-semibold text-primary'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  {child.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </nav>
-  )
+  const sidebarProps = {
+    tree: categoryTree,
+    selected: category,
+    onSelect: (value?: string, dismissed?: boolean) => {
+      if (dismissed) return // fechamento do drawer não troca o filtro
+      pickCategory(value)
+    },
+  }
 
   return (
     <>
@@ -200,21 +114,11 @@ export default function ShopPage() {
               )}
             </div>
             {/* Mobile: barra retrátil de categorias em drawer lateral. */}
-            <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-              <SheetTrigger asChild>
-                <Button variant="outline" className="h-12 rounded-2xl lg:hidden">
-                  <ListFilter className="mr-2 h-4 w-4" />
-                  Categorias
-                  <ChevronDown className="ml-1 h-4 w-4" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72 overflow-y-auto">
-                <SheetHeader>
-                  <SheetTitle className="font-display text-lg font-bold">Categorias</SheetTitle>
-                </SheetHeader>
-                <div className="px-4 pb-6">{sidebarContent}</div>
-              </SheetContent>
-            </Sheet>
+            <CategorySidebarDrawer
+              {...sidebarProps}
+              open={drawerOpen}
+              onOpenChange={setDrawerOpen}
+            />
             <Select value={sort} onValueChange={setSort}>
               <SelectTrigger className="h-12 w-full rounded-2xl lg:w-[220px]">
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
@@ -232,14 +136,7 @@ export default function ShopPage() {
 
         <div className="flex flex-col gap-8 lg:flex-row">
           {/* Desktop: barra lateral fixa de categorias à esquerda. */}
-          <aside className="hidden w-60 shrink-0 lg:block">
-            <div className="sticky top-24 rounded-3xl border border-border/70 bg-white p-3 shadow-sm">
-              <p className="px-4 pb-2 pt-2 font-display text-sm font-bold uppercase tracking-wider text-muted-foreground">
-                Categorias
-              </p>
-              {sidebarContent}
-            </div>
-          </aside>
+          <CategorySidebarDesktop {...sidebarProps} />
 
           <div className="min-w-0 flex-1">
             {loading ? (

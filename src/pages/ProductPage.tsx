@@ -19,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import type { ChosenVariantOption, Product } from '@/lib/types'
 import { normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
 import { productsService } from '@/services/store'
+import { CategorySidebar, useCategoryTree } from '@/components/shop/CategorySidebar'
 import { useCart } from '@/contexts/CartContext'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -83,6 +84,8 @@ export default function ProductPage() {
   const [loading, setLoading] = useState(true)
   const [adding, setAdding] = useState(false)
   const [copied, setCopied] = useState(false)
+  // Mesma sidebar de categorias da loja: clicar leva à loja já filtrada.
+  const categoryTree = useCategoryTree()
 
   useEffect(() => {
     if (!slug) {
@@ -335,399 +338,422 @@ export default function ProductPage() {
         Voltar ao catálogo
       </Link>
 
-      <div className="grid gap-10 lg:grid-cols-[1.03fr_.97fr] lg:gap-14">
-        <ProductGallery
-          images={normalizeProductImages(product)}
-          alt={product.name}
-          category={product.category}
+      <div className="flex flex-col gap-10 lg:flex-row lg:gap-12">
+        {/* Atalho de navegação: categorias/subcategorias levam à loja filtrada. */}
+        <CategorySidebar
+          tree={categoryTree}
+          selected={product.category}
+          triggerClassName="mb-2 lg:hidden"
+          onSelect={(value) => {
+            const next = new URLSearchParams()
+            if (value) next.set('categoria', value)
+            navigate(`/loja?${next.toString()}`)
+          }}
         />
 
-        <div>
-          <p className="eyebrow">Feito para sua marca</p>
-          <h1 className="mt-3 font-display text-4xl font-black tracking-tight sm:text-5xl">
-            {product.name}
-          </h1>
-          <p className="mt-5 text-base leading-relaxed text-muted-foreground">
-            {product.short_description}
-          </p>
-          <div className="mt-7 flex items-end gap-3">
-            <span className="text-sm text-muted-foreground">
-              {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
-            </span>
-            <strong className="font-display text-3xl font-black text-primary">
-              {money(isMeterProduct ? ratePerMeter : itemPrice)}
-            </strong>
-            {isMeterProduct && (
-              <span className="text-xs font-semibold text-muted-foreground">
-                / {isSqm ? 'm²' : 'metro linear'}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {isMeterProduct
-              ? 'O valor final do item é calculado pela metragem informada abaixo'
-              : optionExtras > 0
-                ? 'Preço base + adicionais das opções escolhidas'
-                : 'Preço base — adicionais das opções entram no valor final'}
-          </p>
+        <div className="min-w-0 flex-1">
+          <div className="grid gap-10 lg:grid-cols-[1.03fr_.97fr] lg:gap-14">
+            <ProductGallery
+              images={normalizeProductImages(product)}
+              alt={product.name}
+              category={product.category}
+            />
 
-          {/* Seleção das variações personalizadas cadastradas no produto */}
-          {customOptions.length > 0 && (
-            <div className="mt-7 space-y-3 rounded-3xl border border-border/70 bg-muted/40 p-5">
-              {customOptions.map((type) => (
-                <div key={type.label} className="space-y-1.5">
-                  <Label htmlFor={`variant-option-${type.label}`} className="text-xs font-semibold">
-                    {type.label}
-                  </Label>
-                  <Select
-                    value={chosenOptions[type.label] ?? ''}
-                    onValueChange={(value) =>
-                      setChosenOptions((current) => ({ ...current, [type.label]: value }))
-                    }
-                  >
-                    <SelectTrigger id={`variant-option-${type.label}`} className="bg-white">
-                      <SelectValue placeholder={`Escolha ${type.label.toLowerCase()}`} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {type.options.map((option) => (
-                        <SelectItem key={option.label} value={option.label}>
-                          {option.label}
-                          {option.price ? ` (+${money(option.price)})` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-              {optionExtras > 0 && (
-                <p className="text-xs font-semibold text-primary">
-                  Adicional das opções: +{money(optionExtras)}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Seção de cálculo de metragem quando produto for por metro */}
-          {isMeterProduct && (
-            <div className="mt-7 rounded-3xl border-2 border-primary/25 bg-gradient-to-br from-primary/[.04] to-purple-500/[.03] p-5 shadow-sm">
-              <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-white">
-                    <Ruler className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="font-display text-base font-bold text-foreground">
-                      {isSqm ? 'Informe as dimensões (m²)' : 'Informe a metragem (m)'}
-                    </h2>
-                    <p className="text-[11px] text-muted-foreground">
-                      Cálculo automático do valor por metro
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
-                  {currentMeasurement} {isSqm ? 'm²' : 'm'}
+            <div>
+              <p className="eyebrow">Feito para sua marca</p>
+              <h1 className="mt-3 font-display text-4xl font-black tracking-tight sm:text-5xl">
+                {product.name}
+              </h1>
+              <p className="mt-5 text-base leading-relaxed text-muted-foreground">
+                {product.short_description}
+              </p>
+              <div className="mt-7 flex items-end gap-3">
+                <span className="text-sm text-muted-foreground">
+                  {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
                 </span>
+                <strong className="font-display text-3xl font-black text-primary">
+                  {money(isMeterProduct ? ratePerMeter : itemPrice)}
+                </strong>
+                {isMeterProduct && (
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    / {isSqm ? 'm²' : 'metro linear'}
+                  </span>
+                )}
               </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {isMeterProduct
+                  ? 'O valor final do item é calculado pela metragem informada abaixo'
+                  : optionExtras > 0
+                    ? 'Preço base + adicionais das opções escolhidas'
+                    : 'Preço base — adicionais das opções entram no valor final'}
+              </p>
 
-              {isSqm ? (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="width" className="text-xs font-semibold">
-                      Largura em metros (m)
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="width"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="Ex.: 1,5"
-                        value={widthText}
-                        onChange={(e) => setWidthText(e.target.value.replace(/[^\d.,]/g, ''))}
-                        className="bg-white pr-9 font-semibold"
-                      />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-                        m
-                      </span>
+              {/* Seleção das variações personalizadas cadastradas no produto */}
+              {customOptions.length > 0 && (
+                <div className="mt-7 space-y-3 rounded-3xl border border-border/70 bg-muted/40 p-5">
+                  {customOptions.map((type) => (
+                    <div key={type.label} className="space-y-1.5">
+                      <Label
+                        htmlFor={`variant-option-${type.label}`}
+                        className="text-xs font-semibold"
+                      >
+                        {type.label}
+                      </Label>
+                      <Select
+                        value={chosenOptions[type.label] ?? ''}
+                        onValueChange={(value) =>
+                          setChosenOptions((current) => ({ ...current, [type.label]: value }))
+                        }
+                      >
+                        <SelectTrigger id={`variant-option-${type.label}`} className="bg-white">
+                          <SelectValue placeholder={`Escolha ${type.label.toLowerCase()}`} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {type.options.map((option) => (
+                            <SelectItem key={option.label} value={option.label}>
+                              {option.label}
+                              {option.price ? ` (+${money(option.price)})` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="height" className="text-xs font-semibold">
-                      Altura em metros (m)
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="height"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="Ex.: 2"
-                        value={heightText}
-                        onChange={(e) => setHeightText(e.target.value.replace(/[^\d.,]/g, ''))}
-                        className="bg-white pr-9 font-semibold"
-                      />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-                        m
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-4 space-y-1.5">
-                  <Label htmlFor="linearMeters" className="text-xs font-semibold">
-                    Comprimento / metros lineares desejados
-                  </Label>
-                  <div className="relative max-w-xs">
-                    <Input
-                      id="linearMeters"
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="Ex.: 1,5"
-                      value={linearMetersText}
-                      onChange={(e) => setLinearMetersText(e.target.value.replace(/[^\d.,]/g, ''))}
-                      className="bg-white pr-9 font-semibold"
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-                      m
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Prévia do cálculo do metro em tempo real */}
-              <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-muted-foreground">
-                    Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(ratePerMeter)}
-                    {optionExtras > 0 ? ` + ${money(optionExtras)} (opções)` : ''}
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    Valor da peça:{' '}
-                    <strong className="text-primary text-sm">{money(itemPrice)}</strong>
-                  </span>
-                </div>
-                {Number(product?.min_measurement || 0) > 0 &&
-                  currentMeasurement === product?.min_measurement && (
-                    <p className="mt-1 text-[11px] text-muted-foreground">
-                      * Metragem mínima faturada para este produto: {product.min_measurement}{' '}
-                      {isSqm ? 'm²' : 'm'}.
+                  ))}
+                  {optionExtras > 0 && (
+                    <p className="text-xs font-semibold text-primary">
+                      Adicional das opções: +{money(optionExtras)}
                     </p>
                   )}
+                </div>
+              )}
+
+              {/* Seção de cálculo de metragem quando produto for por metro */}
+              {isMeterProduct && (
+                <div className="mt-7 rounded-3xl border-2 border-primary/25 bg-gradient-to-br from-primary/[.04] to-purple-500/[.03] p-5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-white">
+                        <Ruler className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h2 className="font-display text-base font-bold text-foreground">
+                          {isSqm ? 'Informe as dimensões (m²)' : 'Informe a metragem (m)'}
+                        </h2>
+                        <p className="text-[11px] text-muted-foreground">
+                          Cálculo automático do valor por metro
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                      {currentMeasurement} {isSqm ? 'm²' : 'm'}
+                    </span>
+                  </div>
+
+                  {isSqm ? (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="width" className="text-xs font-semibold">
+                          Largura em metros (m)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="width"
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Ex.: 1,5"
+                            value={widthText}
+                            onChange={(e) => setWidthText(e.target.value.replace(/[^\d.,]/g, ''))}
+                            className="bg-white pr-9 font-semibold"
+                          />
+                          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                            m
+                          </span>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="height" className="text-xs font-semibold">
+                          Altura em metros (m)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="height"
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Ex.: 2"
+                            value={heightText}
+                            onChange={(e) => setHeightText(e.target.value.replace(/[^\d.,]/g, ''))}
+                            className="bg-white pr-9 font-semibold"
+                          />
+                          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                            m
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-4 space-y-1.5">
+                      <Label htmlFor="linearMeters" className="text-xs font-semibold">
+                        Comprimento / metros lineares desejados
+                      </Label>
+                      <div className="relative max-w-xs">
+                        <Input
+                          id="linearMeters"
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="Ex.: 1,5"
+                          value={linearMetersText}
+                          onChange={(e) =>
+                            setLinearMetersText(e.target.value.replace(/[^\d.,]/g, ''))
+                          }
+                          className="bg-white pr-9 font-semibold"
+                        />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                          m
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Prévia do cálculo do metro em tempo real */}
+                  <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground">
+                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(ratePerMeter)}
+                        {optionExtras > 0 ? ` + ${money(optionExtras)} (opções)` : ''}
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        Valor da peça:{' '}
+                        <strong className="text-primary text-sm">{money(itemPrice)}</strong>
+                      </span>
+                    </div>
+                    {Number(product?.min_measurement || 0) > 0 &&
+                      currentMeasurement === product?.min_measurement && (
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          * Metragem mínima faturada para este produto: {product.min_measurement}{' '}
+                          {isSqm ? 'm²' : 'm'}.
+                        </p>
+                      )}
+                  </div>
+                </div>
+              )}
+
+              {/* Resumo do total antes de adicionar */}
+              <div className="mt-6 flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Total{' '}
+                  {quantity > 1
+                    ? `(${fmtQty(quantity)} ${isMeterProduct ? (isSqm ? 'm²' : 'm') : 'unidades'})`
+                    : ''}
+                  :
+                </span>
+                <strong className="font-display text-2xl font-black text-primary">
+                  {money(totalPrice)}
+                </strong>
               </div>
-            </div>
-          )}
 
-          {/* Resumo do total antes de adicionar */}
-          <div className="mt-6 flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
-            <span className="text-xs font-medium text-muted-foreground">
-              Total{' '}
-              {quantity > 1
-                ? `(${fmtQty(quantity)} ${isMeterProduct ? (isSqm ? 'm²' : 'm') : 'unidades'})`
-                : ''}
-              :
-            </span>
-            <strong className="font-display text-2xl font-black text-primary">
-              {money(totalPrice)}
-            </strong>
-          </div>
-
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <div className="flex h-13 items-center justify-between rounded-full border border-border bg-white px-2 sm:w-44">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-full"
-                aria-label="Diminuir quantidade"
-                onClick={() =>
-                  setQuantityText(
-                    allowsFractionalQty
-                      ? String(Math.max(0.1, quantity > 0 ? quantity - 1 : 1)).replace('.', ',')
-                      : String(Math.max(0, Math.round(quantity > 0 ? quantity - 1 : 1))),
-                  )
-                }
-              >
-                <Minus className="h-4 w-4" />
-              </Button>
-              <Input
-                type="text"
-                inputMode="decimal"
-                aria-label="Quantidade"
-                placeholder="0"
-                value={quantityText}
-                onChange={(event) => {
-                  // Deixa digitar livre (apagar tudo, vírgula etc.) e apenas
-                  // bloqueia caracteres que não fazem parte de um número.
-                  const raw = event.target.value.replace(/[^\d.,]/g, '')
-                  if (allowsFractionalQty || /^\d+$/.test(raw)) {
-                    setQuantityText(raw)
-                  } else {
-                    // Fora do m², vírgula/ponto vira inteiro imediatamente
-                    // (2,5 -> "3"): produtos que não são vendidos por m² só
-                    // aceitam quantidade inteira.
-                    const rounded = parseQuantityText(raw, false)
-                    setQuantityText(rounded > 0 ? String(rounded) : '')
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <div className="flex h-13 items-center justify-between rounded-full border border-border bg-white px-2 sm:w-44">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 rounded-full"
+                    aria-label="Diminuir quantidade"
+                    onClick={() =>
+                      setQuantityText(
+                        allowsFractionalQty
+                          ? String(Math.max(0.1, quantity > 0 ? quantity - 1 : 1)).replace('.', ',')
+                          : String(Math.max(0, Math.round(quantity > 0 ? quantity - 1 : 1))),
+                      )
+                    }
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Quantidade"
+                    placeholder="0"
+                    value={quantityText}
+                    onChange={(event) => {
+                      // Deixa digitar livre (apagar tudo, vírgula etc.) e apenas
+                      // bloqueia caracteres que não fazem parte de um número.
+                      const raw = event.target.value.replace(/[^\d.,]/g, '')
+                      if (allowsFractionalQty || /^\d+$/.test(raw)) {
+                        setQuantityText(raw)
+                      } else {
+                        // Fora do m², vírgula/ponto vira inteiro imediatamente
+                        // (2,5 -> "3"): produtos que não são vendidos por m² só
+                        // aceitam quantidade inteira.
+                        const rounded = parseQuantityText(raw, false)
+                        setQuantityText(rounded > 0 ? String(rounded) : '')
+                      }
+                    }}
+                    className="h-9 w-12 border-0 bg-transparent p-0 text-center font-bold shadow-none focus-visible:ring-0"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-9 w-9 rounded-full"
+                    aria-label="Aumentar quantidade"
+                    onClick={() => {
+                      const target = quantity > 0 ? quantity + 1 : 1
+                      const capped = Math.min(
+                        unlimitedStock ? Number.MAX_SAFE_INTEGER : (product.stock_quantity ?? 1),
+                        target,
+                      )
+                      setQuantityText(
+                        allowsFractionalQty
+                          ? String(capped).replace('.', ',')
+                          : String(Math.max(0, Math.round(capped))),
+                      )
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Button
+                  size="lg"
+                  className="h-13 flex-1 rounded-full font-bold"
+                  disabled={
+                    adding ||
+                    quantity <= 0 ||
+                    (!unlimitedStock && (product.stock_quantity ?? 0) < 1)
                   }
-                }}
-                className="h-9 w-12 border-0 bg-transparent p-0 text-center font-bold shadow-none focus-visible:ring-0"
-              />
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-full"
-                aria-label="Aumentar quantidade"
-                onClick={() => {
-                  const target = quantity > 0 ? quantity + 1 : 1
-                  const capped = Math.min(
-                    unlimitedStock ? Number.MAX_SAFE_INTEGER : (product.stock_quantity ?? 1),
-                    target,
-                  )
-                  setQuantityText(
-                    allowsFractionalQty
-                      ? String(capped).replace('.', ',')
-                      : String(Math.max(0, Math.round(capped))),
-                  )
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-            <Button
-              size="lg"
-              className="h-13 flex-1 rounded-full font-bold"
-              disabled={
-                adding || quantity <= 0 || (!unlimitedStock && (product.stock_quantity ?? 0) < 1)
-              }
-              onClick={add}
-            >
-              <ShoppingBag className="mr-2 h-5 w-5" />
-              {adding ? 'Adicionando...' : 'Adicionar ao carrinho'}
-            </Button>
-          </div>
-          {quantityText.trim() !== '' && quantity <= 0 && (
-            <p className="mt-2 text-xs font-medium text-destructive">
-              {allowsFractionalQty
-                ? 'Digite uma quantidade válida — você pode usar valores quebrados (ex.: 2,5).'
-                : 'Digite uma quantidade válida — apenas número inteiro.'}
-            </p>
-          )}
-          {!unlimitedStock && quantity > 0 && quantity > (product.stock_quantity ?? 0) && (
-            <p className="mt-2 text-xs font-medium text-amber-600">
-              Temos apenas {fmtQty(product.stock_quantity ?? 0)} em estoque — o carrinho ajustará a
-              quantidade.
-            </p>
-          )}
-
-          {/* Compartilhar produto nas redes e WhatsApp */}
-          <div className="mt-7 rounded-2xl border border-primary/20 bg-primary/[.03] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Share2 className="h-4 w-4 text-primary" />
-                <span className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  Compartilhar este produto
-                </span>
+                  onClick={add}
+                >
+                  <ShoppingBag className="mr-2 h-5 w-5" />
+                  {adding ? 'Adicionando...' : 'Adicionar ao carrinho'}
+                </Button>
               </div>
-              <span className="text-[11px] text-muted-foreground">Link com preview</span>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Envie para clientes ou amigos no WhatsApp e redes sociais com foto e informações.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={shareViaWhatsApp}
-                className="h-9 gap-1.5 rounded-full border-[#25D366]/40 bg-[#25D366]/10 text-xs font-semibold text-[#128C7E] hover:bg-[#25D366]/20 hover:text-[#075E54]"
-              >
-                <MessageCircle className="h-3.5 w-3.5 fill-current" />
-                WhatsApp
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleShare}
-                className="h-9 gap-1.5 rounded-full text-xs font-semibold"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                Compartilhar
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={copyLink}
-                className="h-9 gap-1.5 rounded-full text-xs text-muted-foreground hover:text-foreground"
-              >
-                {copied ? (
-                  <Check className="h-3.5 w-3.5 text-green-600" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                {copied ? 'Copiado!' : 'Copiar link'}
-              </Button>
-            </div>
-          </div>
+              {quantityText.trim() !== '' && quantity <= 0 && (
+                <p className="mt-2 text-xs font-medium text-destructive">
+                  {allowsFractionalQty
+                    ? 'Digite uma quantidade válida — você pode usar valores quebrados (ex.: 2,5).'
+                    : 'Digite uma quantidade válida — apenas número inteiro.'}
+                </p>
+              )}
+              {!unlimitedStock && quantity > 0 && quantity > (product.stock_quantity ?? 0) && (
+                <p className="mt-2 text-xs font-medium text-amber-600">
+                  Temos apenas {fmtQty(product.stock_quantity ?? 0)} em estoque — o carrinho
+                  ajustará a quantidade.
+                </p>
+              )}
 
-          <div className="mt-8 grid gap-3 border-t border-border pt-7 sm:grid-cols-3">
-            {[
-              { icon: ShieldCheck, title: 'Compra segura', text: 'Dados protegidos' },
-              { icon: WalletCards, title: 'Pix ou cartão', text: 'Mercado Pago' },
-              { icon: Sparkles, title: 'Cashback', text: 'Crédito futuro' },
-            ].map(({ icon: Icon, title, text }) => (
-              <div key={title} className="flex items-center gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-xs font-bold">{title}</p>
-                  <p className="text-[11px] text-muted-foreground">{text}</p>
+              {/* Compartilhar produto nas redes e WhatsApp */}
+              <div className="mt-7 rounded-2xl border border-primary/20 bg-primary/[.03] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Share2 className="h-4 w-4 text-primary" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Compartilhar este produto
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">Link com preview</span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Envie para clientes ou amigos no WhatsApp e redes sociais com foto e informações.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={shareViaWhatsApp}
+                    className="h-9 gap-1.5 rounded-full border-[#25D366]/40 bg-[#25D366]/10 text-xs font-semibold text-[#128C7E] hover:bg-[#25D366]/20 hover:text-[#075E54]"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 fill-current" />
+                    WhatsApp
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleShare}
+                    className="h-9 gap-1.5 rounded-full text-xs font-semibold"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Compartilhar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={copyLink}
+                    className="h-9 gap-1.5 rounded-full text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-green-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copied ? 'Copiado!' : 'Copiar link'}
+                  </Button>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
 
-      {/* Detalhes do produto + medidas personalizadas */}
-      <div className="mt-14 grid gap-6 border-t border-border pt-12 lg:grid-cols-[1fr_360px]">
-        <div>
-          <p className="eyebrow">Detalhes</p>
-          <h2 className="mt-2 font-display text-2xl font-bold">Sobre este produto</h2>
-          <div
-            className="prose prose-slate mt-4 max-w-none text-muted-foreground"
-            dangerouslySetInnerHTML={{ __html: product.description }}
-          />
-          <ul className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
-            {[
-              'Impressão em alta definição',
-              'Conferência do arquivo antes da produção',
-              'Acabamento profissional',
-              'Suporte pelo WhatsApp',
-            ].map((item) => (
-              <li key={item} className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-primary" />
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-3xl bg-[#16092f] p-7 text-white">
-          <MessageCircle className="h-7 w-7 text-[#ff4dac]" />
-          <h3 className="mt-4 font-display text-xl font-bold">Precisa de outra medida?</h3>
-          <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Solicite um orçamento personalizado e conte sua ideia para nossa equipe.
-          </p>
-          <Button
-            asChild
-            className="mt-5 w-full rounded-full bg-white text-primary hover:bg-white/90"
-          >
-            <a
-              href={`https://wa.me/5564992642950?text=${encodeURIComponent(`Olá! Gostaria de uma medida personalizada para ${product.name}.`)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Falar com a equipe
-            </a>
-          </Button>
+              <div className="mt-8 grid gap-3 border-t border-border pt-7 sm:grid-cols-3">
+                {[
+                  { icon: ShieldCheck, title: 'Compra segura', text: 'Dados protegidos' },
+                  { icon: WalletCards, title: 'Pix ou cartão', text: 'Mercado Pago' },
+                  { icon: Sparkles, title: 'Cashback', text: 'Crédito futuro' },
+                ].map(({ icon: Icon, title, text }) => (
+                  <div key={title} className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold">{title}</p>
+                      <p className="text-[11px] text-muted-foreground">{text}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Detalhes do produto + medidas personalizadas */}
+          <div className="mt-14 grid gap-6 border-t border-border pt-12 lg:grid-cols-[1fr_360px]">
+            <div>
+              <p className="eyebrow">Detalhes</p>
+              <h2 className="mt-2 font-display text-2xl font-bold">Sobre este produto</h2>
+              <div
+                className="prose prose-slate mt-4 max-w-none text-muted-foreground"
+                dangerouslySetInnerHTML={{ __html: product.description }}
+              />
+              <ul className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
+                {[
+                  'Impressão em alta definição',
+                  'Conferência do arquivo antes da produção',
+                  'Acabamento profissional',
+                  'Suporte pelo WhatsApp',
+                ].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <Check className="h-4 w-4 text-primary" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-3xl bg-[#16092f] p-7 text-white">
+              <MessageCircle className="h-7 w-7 text-[#ff4dac]" />
+              <h3 className="mt-4 font-display text-xl font-bold">Precisa de outra medida?</h3>
+              <p className="mt-2 text-sm leading-relaxed text-white/65">
+                Solicite um orçamento personalizado e conte sua ideia para nossa equipe.
+              </p>
+              <Button
+                asChild
+                className="mt-5 w-full rounded-full bg-white text-primary hover:bg-white/90"
+              >
+                <a
+                  href={`https://wa.me/5564992642950?text=${encodeURIComponent(`Olá! Gostaria de uma medida personalizada para ${product.name}.`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Falar com a equipe
+                </a>
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/toaster'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { CartProvider } from '@/contexts/CartContext'
+import { ScrollToTop } from '@/components/ScrollToTop'
 import { StoreLayout } from '@/components/StoreLayout'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AdminLayout } from '@/components/admin/AdminLayout'
@@ -44,6 +45,7 @@ export default function App() {
         <BrowserRouter>
           <AuthProvider>
             <CartProvider>
+              <ScrollToTop />
               <Routes>
                 <Route element={<StoreLayout />}>
                   <Route index element={<HomePage />} />
