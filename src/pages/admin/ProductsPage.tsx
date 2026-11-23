@@ -55,6 +55,7 @@ import {
 } from '@/components/admin/ProductImagesManager'
 import { productFileUrl } from '@/services/store'
 import { VariantOptionsManager } from '@/components/admin/VariantOptionsManager'
+import { safePhotoName } from '@/components/admin/ProductImagesManager'
 import { useToast } from '@/hooks/use-toast'
 
 const blankProduct = (): Partial<Product> => ({
@@ -209,7 +210,10 @@ export default function ProductsPage() {
           editing.id,
           payload,
           photoEntries.filter((entry) => entry.file).map((entry) => entry.file as File),
-          hasPhotos ? imageNames : [],
+          // Só entram na lista de "manter" as fotos JÁ salvas no PocketBase
+          // (sem File local): o nome de uma foto nova ainda não existe no
+          // storage, e listá-la invalida o campo file (400 no PATCH).
+          photoEntries.filter((entry) => !entry.file).map((entry) => entry.name),
         )
       } else {
         // Produto novo: cria primeiro (FormData leva os arquivos), e usa o id
@@ -657,7 +661,10 @@ export default function ProductsPage() {
                   onAdd={(files) =>
                     setPhotoEntries((current) => [
                       ...current,
-                      ...files.map((file) => ({ name: file.name, file })),
+                      // nome já sanitizado (ASCII, sem espaços): o PocketBase
+                      // grava exatamente esse nome e images/main_image/image_url
+                      // o referenciam sem %20/%C3%A3 na URL.
+                      ...files.map((file) => ({ name: safePhotoName(file), file })),
                     ])
                   }
                   onMakeMain={(index) =>

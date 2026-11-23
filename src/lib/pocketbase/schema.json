@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T15:43:57.343Z",
+  "generatedAt": "2026-11-23T16:20:46.809Z",
   "collections": [
     {
       "name": "users",
@@ -137,7 +137,7 @@
         {
           "name": "variants",
           "type": "json",
-          "required": true,
+          "required": false,
           "system": false
         },
         {

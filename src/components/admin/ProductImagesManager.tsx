@@ -4,6 +4,22 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { productFileUrl } from '@/services/store'
 
+// Nome seguro para storage: ASCII (sem espaços/acentos), lowercase, sufixo
+// randômico. Evita a classe de bug em que o nome original ("Cartao de Visita
+// 01.png") chegava com %20 na URL do arquivo e quebrava images/main_image.
+export const safePhotoName = (file: File) => {
+  const dot = file.name.lastIndexOf('.')
+  const base =
+    (dot > 0 ? file.name.slice(0, dot) : file.name)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40) || 'foto'
+  const ext = (dot > 0 ? file.name.slice(dot + 1) : 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+  return `${base}_${Math.random().toString(36).slice(2, 8)}.${ext || 'jpg'}`
+}
+
 // Uma foto do produto na fila do formulário: as já salvas no PocketBase têm
 // só o `name` do arquivo; as recém-adicionadas trazem o File e um preview local.
 export interface ProductPhotoEntry {

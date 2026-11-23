@@ -81,7 +81,11 @@ export const productsService = {
     // image_url ('') é omitido: o campo url do PocketBase rejeita string vazia
     // ("Must be a valid url."). Omitir a chave preserva o valor antigo em
     // update — produtos antigos continuam com o fallback de imagem.
-    const { images, image_url, ...rest } = data
+    // `photos` também sai do spread: é campo file e o formulário o espalha como
+    // array ([] / nomes) — no FormData viraria um value part com o texto "[]",
+    // que o PocketBase trata como "manter arquivo chamado []" e recusa o PATCH
+    // ("Failed to update record").
+    const { images, image_url, photos, ...rest } = data
     const imageUrl = typeof image_url === 'string' ? image_url.trim() : ''
     Object.entries(rest).forEach(([key, value]) => {
       if (value === undefined || value === null) return
@@ -92,12 +96,17 @@ export const productsService = {
       form.append('images', JSON.stringify(images))
     }
     if (newPhotos.length > 0) {
+      // Arquivos novos primeiro; a lista de "arquivos a manter" (nomes de fotos
+      // já salvas) preserva as antigas junto das novas. Nomes que ainda não
+      // existem no storage (novas) NÃO entram na lista.
       newPhotos.forEach((file) => form.append('photos', file))
-    } else if (photosToKeep.length === 0 && !Array.isArray(images)) {
-      // sem fotos novas e sem lista: limpa o campo de arquivos
-      form.append('photos', '')
+      photosToKeep.forEach((name) => form.append('photos', name))
     } else if (photosToKeep.length === 0) {
+      // sem fotos novas e nenhuma para manter: limpa o campo de arquivos
       form.append('photos', '')
+    } else {
+      // só as fotos já salvas: lista de nomes a manter
+      photosToKeep.forEach((name) => form.append('photos', name))
     }
     if (id) return pb.collection('products').update<Product>(id, form)
     return pb.collection('products').create<Product>(form)
