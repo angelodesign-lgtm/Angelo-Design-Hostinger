@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import {
+  AlertTriangle,
   Box,
   CheckCircle2,
   Eye,
   EyeOff,
   Gift,
   KeyRound,
+  Loader2,
   LockKeyhole,
   LogOut,
   Mail,
@@ -16,6 +18,7 @@ import {
   Save,
   ShoppingBag,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useCart } from '@/contexts/CartContext'
@@ -26,11 +29,13 @@ import {
   errorMessage,
   money,
   orderStatusLabel,
+  paymentStatusClass,
   paymentStatusLabel,
   normalizeWhatsApp,
   qty,
 } from '@/lib/format'
-import { StatusBadge } from '@/components/StatusBadge'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { LoadingState } from '@/components/LoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { PageIntro } from '@/components/PageIntro'
@@ -44,6 +49,16 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
 
 export default function AccountPage() {
@@ -55,6 +70,8 @@ export default function AccountPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [profile, setProfile] = useState({
     name: user?.name ?? '',
     phone: user?.phone ?? '',
@@ -263,6 +280,30 @@ export default function AccountPage() {
     }
   }
 
+  const handleDeleteOrder = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      // Exclusão real do registro no banco (a regra da coleção orders só
+      // permite isso para o dono do pedido e quando status = cancelado).
+      await ordersService.remove(deleteTarget.id)
+      setOrders((current) => current.filter((order) => order.id !== deleteTarget.id))
+      toast({
+        title: 'Pedido excluído',
+        description: `O pedido ${deleteTarget.order_number} foi removido da sua conta.`,
+      })
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Não foi possível excluir o pedido',
+        description: errorMessage(error),
+      })
+    } finally {
+      setDeleting(false)
+      setDeleteTarget(null)
+    }
+  }
+
   const whatsappOrder = (order: Order) => {
     const lines = [
       `Olá, Angelo Design! Gostaria de falar sobre o pedido ${order.order_number}.`,
@@ -364,14 +405,19 @@ export default function AccountPage() {
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <StatusBadge
-                            status={order.status}
-                            label={orderStatusLabel[order.status]}
-                          />
-                          <StatusBadge
-                            status={order.payment_status}
-                            label={paymentStatusLabel[order.payment_status]}
-                          />
+                          {/* Destaque colorido do status de PAGAMENTO (cor por
+                              tipo); o status do pedido vira só um texto simples. */}
+                          <Badge
+                            className={cn(
+                              'border-0 font-semibold',
+                              paymentStatusClass(order.payment_status),
+                            )}
+                          >
+                            {paymentStatusLabel[order.payment_status]}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            Pedido: {orderStatusLabel[order.status]}
+                          </span>
                           <strong className="ml-2">{money(order.total)}</strong>
                         </div>
                       </div>
@@ -418,12 +464,25 @@ export default function AccountPage() {
                             Cashback desta compra:{' '}
                             <strong className="text-primary">{money(order.cashback_earned)}</strong>
                           </div>
-                          <Button asChild size="sm" variant="outline" className="rounded-full">
-                            <a href={whatsappOrder(order)} target="_blank" rel="noreferrer">
-                              <MessageCircle className="mr-2 h-4 w-4" />
-                              Falar sobre o pedido
-                            </a>
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button asChild size="sm" variant="outline" className="rounded-full">
+                              <a href={whatsappOrder(order)} target="_blank" rel="noreferrer">
+                                <MessageCircle className="mr-2 h-4 w-4" />
+                                Falar sobre o pedido
+                              </a>
+                            </Button>
+                            {order.status === 'cancelado' && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="rounded-full text-red-600 hover:bg-red-50 hover:text-red-700"
+                                onClick={() => setDeleteTarget(order)}
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Excluir pedido
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </AccordionContent>
@@ -738,6 +797,51 @@ export default function AccountPage() {
           </TabsContent>
         </Tabs>
       </section>
+
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent className="max-w-md rounded-3xl">
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-red-600" />
+              Excluir pedido {deleteTarget?.order_number}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação é definitiva: o pedido será apagado da sua conta e não poderá ser
+              recuperado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-3 sm:gap-2">
+            <AlertDialogCancel disabled={deleting} className="rounded-full">
+              Manter pedido
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              className="rounded-full bg-red-600 text-white hover:bg-red-700"
+              onClick={(event) => {
+                event.preventDefault()
+                handleDeleteOrder()
+              }}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Excluindo...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Excluir definitivamente
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

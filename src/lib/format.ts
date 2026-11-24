@@ -37,6 +37,18 @@ export const orderStatusLabel: Record<OrderStatus, string> = {
   cancelado: 'Cancelado',
 }
 
+// Cor do badge por TIPO de status de pagamento (área do cliente): pendente =
+// âmbar, aprovado = verde, recusado/cancelado = vermelho, reembolsado = azul e
+// demonstração = violeta. Mantido separado do statusClass para não mudar o
+// painel do dono (reembolsado lá continua vermelho).
+export const paymentStatusClass = (status: PaymentStatus | string) => {
+  if (status === 'aprovado') return 'status-success'
+  if (['recusado', 'cancelado'].includes(status)) return 'status-danger'
+  if (status === 'reembolsado') return 'status-info'
+  if (status === 'demonstracao') return 'status-demo'
+  return 'status-warning'
+}
+
 export const statusClass = (status: string) => {
   if (['aprovado', 'concluido', 'pago', 'realizado'].includes(status)) return 'status-success'
   if (['recusado', 'cancelado', 'atrasado', 'reembolsado'].includes(status)) return 'status-danger'
