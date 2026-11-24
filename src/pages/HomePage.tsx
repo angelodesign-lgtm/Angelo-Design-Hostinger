@@ -60,7 +60,7 @@ export default function HomePage() {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:42px_42px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
           </>
         )}
-        <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24 pt-[0px] pb-[0px] opacity-[1]">
+        <div className="container-page relative grid min-h-[560px] items-center gap-10 py-14 lg:grid-cols-[1.08fr_.92fr] lg:py-16 pt-[0px] pb-[0px] opacity-[1]">
           <div className="pt-[0px] mt-[0px]">
             <h1 className="max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl pt-[0px]">
               Sua marca merece <span className="text-gradient-bright">ser vista.</span>
@@ -69,7 +69,7 @@ export default function HomePage() {
               Soluções gráficas sob medida, da papelaria à comunicação visual. Escolha seu produto,
               personalize e faça seu pedido online.
             </p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Button
                 asChild
                 size="lg"
@@ -96,7 +96,7 @@ export default function HomePage() {
                 </a>
               </Button>
             </div>
-            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-white/60">
+            <div className="mt-8 flex flex-wrap gap-x-7 gap-y-3 text-sm text-white/60">
               <span className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-[#ff4dac]" />
                 Produção personalizada
@@ -123,7 +123,7 @@ export default function HomePage() {
             { icon: BadgePercent, title: 'Cashback de volta', text: 'Economize no próximo pedido' },
             { icon: MessageCircle, title: 'Suporte próximo', text: 'Fale direto com nossa equipe' },
           ].map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex items-center gap-4 px-4 py-7 md:justify-center">
+            <div key={title} className="flex items-center gap-4 px-4 py-5 md:justify-center">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
                 <Icon className="h-5 w-5" />
               </span>
@@ -137,9 +137,9 @@ export default function HomePage() {
       </section>
 
       {!loading && featured.length > 0 && (
-        <section className="bg-muted/45 py-20">
+        <section className="bg-muted/45 py-12 lg:py-14">
           <div className="container-page">
-            <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="eyebrow">Mais pedidos</p>
                 <h2 className="section-title">Produtos em destaque</h2>
@@ -153,7 +153,7 @@ export default function HomePage() {
                 </Link>
               </Button>
             </div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {featured.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -164,8 +164,9 @@ export default function HomePage() {
 
       <PortfolioSection />
 
-      <section className="container-page py-20">
-        <div className="relative overflow-hidden rounded-[2.25rem] bg-brand-gradient p-8 text-white shadow-2xl shadow-primary/20 sm:p-12 lg:flex lg:items-center lg:justify-between lg:gap-12">
+      {/* Margem negativa só nesta página: o rodapé do layout tem mt-20 e aqui o vão fica menor */}
+      <section className="container-page -mb-12 pb-0 pt-12">
+        <div className="relative overflow-hidden rounded-[2.25rem] bg-brand-gradient p-7 text-white shadow-2xl shadow-primary/20 sm:p-10 lg:flex lg:items-center lg:justify-between lg:gap-12">
           {/* Marca d'água: fica atrás do conteúdo, recortada pelos cantos arredondados */}
           <img
             src={ctaWatermark}

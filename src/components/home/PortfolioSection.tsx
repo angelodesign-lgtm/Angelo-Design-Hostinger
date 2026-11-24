@@ -39,8 +39,8 @@ export function PortfolioSection() {
     pb.files.getURL(item as never, item.image, { thumb: '800x600' })
 
   return (
-    <section className="container-page py-20">
-      <div className="mb-10">
+    <section className="container-page py-12 lg:py-14">
+      <div className="mb-8">
         <p className="eyebrow">Nossos trabalhos</p>
         <h2 className="section-title">Portfólio</h2>
         <p className="mt-3 text-muted-foreground">
