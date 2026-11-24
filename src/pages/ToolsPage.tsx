@@ -162,9 +162,9 @@ function ToolImageContent({ tool }: { tool: ToolDefinition }) {
 }
 
 const TEXT_CARD_CLASS =
-  'group flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-3 shadow-sm transition hover:border-primary/40 hover:shadow-md'
+  'group flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-3 shadow-lg shadow-primary/10 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/25'
 const IMAGE_CARD_CLASS =
-  'group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md'
+  'group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-lg shadow-primary/10 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/25'
 
 export default function ToolsPage() {
   const { isAuthenticated } = useAuth()
@@ -178,7 +178,7 @@ export default function ToolsPage() {
         description="Ferramentas práticas e gratuitas para o seu dia a dia — use direto no navegador, sem pagar nada. Exclusivas para clientes cadastrados e logados. Escolha uma ferramenta, personalize como quiser e baixe o resultado na hora."
       />
       <section className="container-page pt-10">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 sm:gap-6 lg:grid-cols-6 lg:gap-8">
           {TOOLS.map((tool) => {
             const className = tool.image ? IMAGE_CARD_CLASS : TEXT_CARD_CLASS
             const content = tool.image ? (
