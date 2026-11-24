@@ -14,7 +14,7 @@ export function BackToToolsButton({ className }: { className?: string }) {
     >
       <Link to="/ferramentas">
         <ArrowLeft className="h-4 w-4" />
-        Voltar para ferramentas
+        Voltar
       </Link>
     </Button>
   )
