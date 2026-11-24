@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { HeroSlide } from '@/lib/types'
 
 export interface HeroCarouselSlide extends HeroSlide {
@@ -9,7 +8,7 @@ export interface HeroCarouselSlide extends HeroSlide {
 const INTERVAL_MS = 5000
 
 /**
- * Carrossel de imagens do hero: troca automática a cada ~5s, setas,
+ * Carrossel de imagens do hero: troca automática a cada ~5s,
  * bolinhas indicadoras e swipe no mobile. Sem slides ativos, o carrossel
  * nem é montado (o hero mantém o visual atual).
  */
@@ -63,58 +62,20 @@ export function HeroCarousel({ slides }: { slides: HeroCarouselSlide[] }) {
       <div className="absolute inset-0 bg-gradient-to-t from-[#16092f]/80 via-transparent to-[#16092f]/40" />
 
       {count > 1 && (
-        <>
-          <button
-            type="button"
-            aria-label="Slide anterior"
-            onClick={() => goTo(index - 1)}
-            className="absolute left-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur transition hover:bg-white/25 sm:grid"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
-            aria-label="Próximo slide"
-            onClick={() => goTo(index + 1)}
-            className="absolute right-3 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur transition hover:bg-white/25 sm:grid"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-
-          <div className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
-            {slides.map((slide, current) => (
-              <button
-                key={slide.id}
-                type="button"
-                aria-label={`Ir para o slide ${current + 1}`}
-                onClick={() => goTo(current)}
-                className={`h-2.5 rounded-full transition-all duration-300 ${
-                  current === index ? 'w-7 bg-white' : 'w-2.5 bg-white/40 hover:bg-white/70'
-                }`}
-              />
-            ))}
-          </div>
-
-          {/* Controles de toque: visíveis apenas em telas touch (hover: none) */}
-          <div className="absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-between px-3 [@media(hover:hover)]:hidden">
+        /* Indicadores (bolinhas) de slide */
+        <div className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+          {slides.map((slide, current) => (
             <button
+              key={slide.id}
               type="button"
-              aria-label="Slide anterior"
-              onClick={() => goTo(index - 1)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-black/30 text-white backdrop-blur"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Próximo slide"
-              onClick={() => goTo(index + 1)}
-              className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-black/30 text-white backdrop-blur"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-        </>
+              aria-label={`Ir para o slide ${current + 1}`}
+              onClick={() => goTo(current)}
+              className={`h-2.5 rounded-full transition-all duration-300 ${
+                current === index ? 'w-7 bg-white' : 'w-2.5 bg-white/40 hover:bg-white/70'
+              }`}
+            />
+          ))}
+        </div>
       )}
     </div>
   )
