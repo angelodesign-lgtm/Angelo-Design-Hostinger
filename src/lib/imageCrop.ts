@@ -8,7 +8,13 @@ export interface CropRect {
 
 /** Canto que está sendo redimensionado, ou "move" para arrastar o retângulo inteiro. */
 export type CornerId = 'nw' | 'ne' | 'sw' | 'se'
-export type DragKind = CornerId | 'move'
+
+/** Meio de lateral (redimensiona em UM eixo) — "n", "s" (altura), "w", "e" (largura). */
+export type EdgeId = 'n' | 's' | 'w' | 'e'
+
+/** O que está sendo arrastado: canto, lateral, mover ou nada. */
+export type DragKind = CornerId | EdgeId | 'move'
+export type HandleId = CornerId | EdgeId
 
 export type AspectId = 'free' | '1-1' | '4-3' | '3-4' | '16-9'
 
@@ -44,9 +50,34 @@ export function centeredCrop(
   }
 }
 
+const CORNER_DIRS: Record<CornerId, { sx: -1 | 1; sy: -1 | 1 }> = {
+  nw: { sx: -1, sy: -1 },
+  ne: { sx: 1, sy: -1 },
+  sw: { sx: -1, sy: 1 },
+  se: { sx: 1, sy: 1 },
+}
+
+/** Aplica a proporção partindo de (w, h) candidatos já limitados pelos limites da imagem. */
+function fitRatio(
+  w: number,
+  h: number,
+  wBound: number,
+  hBound: number,
+  ratio: number,
+): { w: number; h: number } {
+  // O eixo que pede menos limita; o outro acompanha a proporção.
+  w = clamp(Math.min(w, hBound * ratio), MIN_CROP_PX, wBound)
+  h = clamp(w / ratio, MIN_CROP_PX, hBound)
+  w = clamp(h * ratio, MIN_CROP_PX, wBound)
+  h = clamp(w / ratio, MIN_CROP_PX, hBound)
+  return { w, h }
+}
+
 /**
  * Recalcula o retângulo a partir do estado inicial do arraste.
- * Canto: ancora no canto oposto. "move": desloca o retângulo inteiro.
+ * Canto: ancora no canto oposto e redimensiona nos dois eixos.
+ * Lateral (n/s/w/e): redimensiona em UM eixo só; com proporção fixa, acompanha a proporção
+ * estendendo a partir do lado oposto. "move": desloca o retângulo inteiro.
  * dx/dy chegam em px da imagem original.
  */
 export function computeCrop(
@@ -65,8 +96,59 @@ export function computeCrop(
       y: clamp(start.y + dy, 0, H - start.h),
     }
   }
-  const sx = kind === 'nw' || kind === 'sw' ? -1 : 1
-  const sy = kind === 'nw' || kind === 'ne' ? -1 : 1
+
+  // --- Meio de lateral: um eixo só -----------------------------------------
+  if (kind === 'n' || kind === 's') {
+    const anchoredTop = kind === 's' // base fixa, topo se move (n) — ou o contrário (s)
+    const yTop = kind === 'n' ? start.y + start.h : start.y // borda fixa
+    const hBound = kind === 'n' ? start.y + start.h : H - start.y
+    let h = clamp(start.h + dy * (kind === 'n' ? -1 : 1), MIN_CROP_PX, hBound)
+    if (ratio) {
+      // Mantém a proporção estendendo a partir do lado oposto (borda fixa):
+      // a largura acompanha e o retângulo continua centrado horizontalmente.
+      const wBound = Math.min(W, hBound * ratio)
+      let w = clamp(h * ratio, MIN_CROP_PX, wBound)
+      h = clamp(w / ratio, MIN_CROP_PX, hBound)
+      const xCenter = start.x + start.w / 2
+      return {
+        x: clamp(Math.round(xCenter - w / 2), 0, W - w),
+        y: anchoredTop ? yTop - h : yTop,
+        w,
+        h,
+      }
+    }
+    return {
+      ...start,
+      y: kind === 'n' ? yTop - h : start.y,
+      h,
+    }
+  }
+
+  if (kind === 'w' || kind === 'e') {
+    const xEdge = kind === 'w' ? start.x + start.w : start.x // borda vertical fixa
+    const wBound = kind === 'w' ? start.x + start.w : W - start.x
+    let w = clamp(start.w + dx * (kind === 'w' ? -1 : 1), MIN_CROP_PX, wBound)
+    if (ratio) {
+      const fitted = fitRatio(w, start.h, wBound, Math.min(start.h, H), ratio)
+      w = fitted.w
+      const h = fitted.h
+      const yCenter = start.y + start.h / 2
+      return {
+        x: kind === 'w' ? xEdge - w : xEdge,
+        y: clamp(Math.round(yCenter - h / 2), 0, H - h),
+        w,
+        h,
+      }
+    }
+    return {
+      ...start,
+      x: kind === 'w' ? xEdge - w : start.x,
+      w,
+    }
+  }
+
+  // --- Canto: dois eixos ---------------------------------------------------
+  const { sx, sy } = CORNER_DIRS[kind as CornerId]
   // Canto fixo (âncora) — o oposto ao que está sendo arrastado.
   const ax = sx > 0 ? start.x : start.x + start.w
   const ay = sy > 0 ? start.y : start.y + start.h
@@ -75,11 +157,9 @@ export function computeCrop(
   let w = clamp(start.w + dx * sx, MIN_CROP_PX, wBound)
   let h = clamp(start.h + dy * sy, MIN_CROP_PX, hBound)
   if (ratio) {
-    // O eixo que pede menos limita; o outro acompanha a proporção.
-    w = clamp(Math.min(w, hBound * ratio), MIN_CROP_PX, wBound)
-    h = clamp(w / ratio, MIN_CROP_PX, hBound)
-    w = clamp(h * ratio, MIN_CROP_PX, wBound)
-    h = clamp(w / ratio, MIN_CROP_PX, hBound)
+    const fitted = fitRatio(w, h, wBound, hBound, ratio)
+    w = fitted.w
+    h = fitted.h
   }
   return { x: sx > 0 ? ax : ax - w, y: sy > 0 ? ay : ay - h, w, h }
 }

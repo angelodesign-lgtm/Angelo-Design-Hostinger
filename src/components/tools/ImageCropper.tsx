@@ -53,6 +53,7 @@ export function ImageCropper() {
   const [dragActive, setDragActive] = useState(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  // Ref da <img> exibida no Stage — usada para converter px de tela em px da imagem original.
   const imgRef = useRef<HTMLImageElement>(null)
   const dragRef = useRef<DragState | null>(null)
   const focusedField = useRef<'w' | 'h' | null>(null)
@@ -372,6 +373,7 @@ export function ImageCropper() {
                   cropHeight={fmtPx(cropH)}
                   dragging={dragging}
                   onStartDrag={startDrag}
+                  imgRef={imgRef}
                 />
 
                 {/* Tamanho do recorte */}
