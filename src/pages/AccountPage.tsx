@@ -315,14 +315,23 @@ export default function AccountPage() {
         </div>
 
         <Tabs defaultValue="orders">
-          <TabsList className="h-12 rounded-xl">
-            <TabsTrigger value="orders" className="rounded-lg px-5">
+          <TabsList className="h-12 w-full rounded-xl sm:w-auto">
+            <TabsTrigger
+              value="orders"
+              className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
+            >
               Meus pedidos
             </TabsTrigger>
-            <TabsTrigger value="profile" className="rounded-lg px-5">
+            <TabsTrigger
+              value="profile"
+              className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
+            >
               Meus dados
             </TabsTrigger>
-            <TabsTrigger value="security" className="rounded-lg px-5">
+            <TabsTrigger
+              value="security"
+              className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
+            >
               Segurança e acesso
             </TabsTrigger>
           </TabsList>
@@ -582,7 +591,7 @@ export default function AccountPage() {
                     <button
                       type="button"
                       onClick={() => setShowEmailCurrentPassword(!showEmailCurrentPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                       aria-label="Mostrar ou ocultar senha"
                     >
                       {showEmailCurrentPassword ? (
@@ -642,7 +651,7 @@ export default function AccountPage() {
                     <button
                       type="button"
                       onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                       aria-label="Mostrar ou ocultar senha"
                     >
                       {showCurrentPassword ? (
@@ -675,7 +684,7 @@ export default function AccountPage() {
                       <button
                         type="button"
                         onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground"
                         aria-label="Mostrar ou ocultar senha"
                       >
                         {showNewPassword ? (

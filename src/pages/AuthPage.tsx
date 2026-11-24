@@ -248,7 +248,7 @@ export default function AuthPage() {
                       <button
                         type="button"
                         onClick={openForgotPasswordDialog}
-                        className="text-xs font-semibold text-primary hover:underline hover:text-primary/90 transition-colors"
+                        className="-my-2 -mr-1 inline-flex min-h-[40px] items-center px-2 py-2 text-xs font-semibold text-primary hover:underline hover:text-primary/90 transition-colors"
                       >
                         Esqueci minha senha
                       </button>
@@ -270,7 +270,7 @@ export default function AuthPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
                         aria-label="Mostrar ou ocultar senha"
                       >
                         {showPassword ? (

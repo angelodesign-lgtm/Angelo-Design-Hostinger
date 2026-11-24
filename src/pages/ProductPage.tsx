@@ -609,7 +609,7 @@ export default function ProductPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-9 w-9 rounded-full"
+                    className="h-10 w-10 rounded-full sm:h-9 sm:w-9"
                     aria-label="Diminuir quantidade"
                     onClick={() =>
                       setQuantityText(
@@ -646,7 +646,7 @@ export default function ProductPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-9 w-9 rounded-full"
+                    className="h-10 w-10 rounded-full sm:h-9 sm:w-9"
                     aria-label="Aumentar quantidade"
                     onClick={() => {
                       const target = quantity > 0 ? quantity + 1 : 1
