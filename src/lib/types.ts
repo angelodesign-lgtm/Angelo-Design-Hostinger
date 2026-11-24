@@ -137,6 +137,28 @@ export function sumOptionExtras(
   return Math.round(extras * 100) / 100
 }
 
+// Menor preço exibido ao cliente (card da loja, home e destaque da página do
+// produto): o menor valor cadastrado que NÃO seja zero entre o preço base e os
+// preços das opções das variações. Quando o preço base é 0/vazio, vale o menor
+// preço de variação (também ignorando zeros). Se não existir nenhum valor
+// não-zero cadastrado, mantém o preço base (mesmo que 0 — não há o que mostrar).
+export function lowestDisplayPrice(product: {
+  base_price?: number
+  variant_options?: ProductVariantOptionType[]
+}): number {
+  const base = Number(product?.base_price ?? 0) || 0
+  const candidates: number[] = []
+  if (base > 0) candidates.push(base)
+  for (const type of normalizeVariantOptions(product?.variant_options)) {
+    for (const option of type.options) {
+      const price = Number(option.price ?? 0) || 0
+      if (price > 0) candidates.push(price)
+    }
+  }
+  if (candidates.length === 0) return base
+  return Math.round(Math.min(...candidates) * 100) / 100
+}
+
 export type ProductUnitType = 'unidade' | 'metro'
 export type ProductPricingType = 'unitario' | 'metragem_linear' | 'metro_quadrado'
 

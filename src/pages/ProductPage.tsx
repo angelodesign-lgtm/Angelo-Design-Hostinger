@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { ChosenVariantOption, Product } from '@/lib/types'
-import { normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
+import { lowestDisplayPrice, normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { CategorySidebar, useCategoryTree } from '@/components/shop/CategorySidebar'
 import { useCart } from '@/contexts/CartContext'
@@ -208,8 +208,9 @@ export default function ProductPage() {
   }, [isMeterProduct, isSqm, width, height, linearMeters, product?.min_measurement])
 
   // Preço por metro/m² — os adicionais das opções entram como valor fixo por
-  // peça (não multiplicados pela metragem).
-  const ratePerMeter = product?.base_price ?? 0
+  // peça (não multiplicados pela metragem). Usa o menor preço não-zero cadastrado
+  // (base ou variação) — o mesmo valor anunciado no card da loja.
+  const ratePerMeter = product ? lowestDisplayPrice(product) : 0
 
   // Preço unitário da peça = base (× metragem, quando for o caso) + adicionais.
   const itemPrice = useMemo(() => {

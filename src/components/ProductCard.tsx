@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ShoppingBag, Sparkles } from 'lucide-react'
 import type { Product } from '@/lib/types'
-import { normalizeProductImages } from '@/lib/types'
+import { lowestDisplayPrice, normalizeProductImages } from '@/lib/types'
 import { money } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 
 export function ProductCard({ product }: { product: Product }) {
-  // Sem sistema legado de variações: o card anuncia o preço base ("a partir de").
-  const lowest = product.base_price
+  // Menor preço cadastrado não-zero entre base + variações (regra central em
+  // lib/types): base 0/vazio cai para o menor preço de variação.
+  const lowest = lowestDisplayPrice(product)
   // Foto principal vem de `photos` (campo file, fonte de verdade) com
   // fallback para image_url dos produtos antigos.
   const cover = normalizeProductImages(product)[0] ?? ''

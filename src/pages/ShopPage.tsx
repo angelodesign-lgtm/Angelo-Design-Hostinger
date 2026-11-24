@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import type { Product } from '@/lib/types'
+import { lowestDisplayPrice } from '@/lib/types'
 import { productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
 import { LoadingState } from '@/components/LoadingState'
@@ -57,8 +58,8 @@ export default function ShopPage() {
             .includes(term)),
     )
     return [...result].sort((a, b) => {
-      if (sort === 'low') return a.base_price - b.base_price
-      if (sort === 'high') return b.base_price - a.base_price
+      if (sort === 'low') return lowestDisplayPrice(a) - lowestDisplayPrice(b)
+      if (sort === 'high') return lowestDisplayPrice(b) - lowestDisplayPrice(a)
       if (sort === 'name') return a.name.localeCompare(b.name, 'pt-BR')
       return Number(b.featured) - Number(a.featured)
     })
