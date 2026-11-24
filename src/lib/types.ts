@@ -13,6 +13,19 @@ export interface HeroSlide {
   updated: string
 }
 
+// Trabalho realizado exibido no portfólio da home (gerenciado em /painel/portfolio).
+export interface PortfolioItem {
+  id: string
+  image: string
+  title?: string
+  description?: string
+  category?: string
+  sort: number
+  active: boolean
+  created: string
+  updated: string
+}
+
 export interface ProductCategory {
   id: string
   name: string

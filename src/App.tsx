@@ -35,6 +35,7 @@ import PayablesPage from '@/pages/admin/PayablesPage'
 import CustomersPage from '@/pages/admin/CustomersPage'
 import CouponsPage from '@/pages/admin/CouponsPage'
 import HeroSlidesPage from '@/pages/admin/HeroSlidesPage'
+import PortfolioPage from '@/pages/admin/PortfolioPage'
 import DocumentsPage from '@/pages/admin/DocumentsPage'
 import SettingsPage from '@/pages/admin/SettingsPage'
 import NotFound from '@/pages/NotFound'
@@ -88,6 +89,7 @@ export default function App() {
                     <Route path="clientes" element={<CustomersPage />} />
                     <Route path="cupons" element={<CouponsPage />} />
                     <Route path="hero" element={<HeroSlidesPage />} />
+                    <Route path="portfolio" element={<PortfolioPage />} />
                     <Route path="documentos" element={<DocumentsPage />} />
                     <Route path="configuracoes" element={<SettingsPage />} />
                   </Route>

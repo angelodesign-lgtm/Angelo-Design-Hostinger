@@ -8,6 +8,7 @@ import {
   ClipboardList,
   CreditCard,
   FileText,
+  Briefcase,
   Images,
   LayoutDashboard,
   LogOut,
@@ -36,6 +37,7 @@ const links = [
   { to: '/painel/clientes', label: 'Clientes', icon: UsersRound },
   { to: '/painel/cupons', label: 'Cupons', icon: CreditCard },
   { to: '/painel/hero', label: 'Slides do Hero', icon: Images },
+  { to: '/painel/portfolio', label: 'Portfólio', icon: Briefcase },
   { to: '/painel/documentos', label: 'Documentos', icon: FileText },
   { to: '/painel/configuracoes', label: 'Configurações', icon: Settings },
 ]
@@ -51,6 +53,7 @@ const titles: Record<string, string> = {
   '/painel/clientes': 'Clientes',
   '/painel/cupons': 'Cupons de desconto',
   '/painel/hero': 'Slides do Hero',
+  '/painel/portfolio': 'Portfólio',
   '/painel/documentos': 'Documentos',
   '/painel/configuracoes': 'Configurações da loja',
 }

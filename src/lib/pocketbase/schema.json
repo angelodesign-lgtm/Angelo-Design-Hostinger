@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-24T11:42:31.069Z",
+  "generatedAt": "2026-11-24T11:49:20.288Z",
   "collections": [
     {
       "name": "users",
@@ -1395,6 +1395,70 @@
         "CREATE INDEX idx_shipping_zones_cep ON shipping_zones (cep_start)",
         "CREATE INDEX idx_shipping_zones_active ON shipping_zones (active)"
       ]
+    },
+    {
+      "name": "portfolio_items",
+      "type": "base",
+      "apiRules": {
+        "list": "active = true || @request.auth.role = 'admin'",
+        "view": "active = true || @request.auth.role = 'admin'",
+        "create": "@request.auth.role = 'admin'",
+        "update": "@request.auth.role = 'admin'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "image",
+          "type": "file",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sort",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_portfolio_items_sort ON portfolio_items (sort)"]
     }
   ]
 }
