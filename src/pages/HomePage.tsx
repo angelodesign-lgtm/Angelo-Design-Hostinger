@@ -76,7 +76,7 @@ export default function HomePage() {
             <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:42px_42px] [mask-image:linear-gradient(to_bottom,black,transparent)]" />
           </>
         )}
-        <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24">
+        <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24 pt-[0px] pb-[0px] opacity-[1]">
           <div className="pt-[0px] mt-[0px]">
             <h1 className="mt-7 max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl pt-[0px]">
               Sua marca merece <span className="text-gradient-bright">ser vista.</span>
@@ -128,40 +128,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[540px]">
-            <div className="absolute -inset-8 rounded-full bg-primary/20 blur-3xl" />
-            <div className="relative rotate-2 overflow-hidden rounded-[2.5rem] border border-white/15 bg-white/10 p-3 shadow-2xl shadow-black/40 backdrop-blur">
-              <img
-                src="https://img.usecurling.com/p/1000/1100?q=graphic-printing&color=purple"
-                alt="Materiais gráficos coloridos produzidos pela Angelo Design"
-                className="aspect-[.92] w-full rounded-[2rem] object-cover"
-              />
-              <div className="absolute bottom-7 left-7 right-7 rounded-2xl border border-white/20 bg-[#16092f]/80 p-4 backdrop-blur-xl">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[.16em] text-white/50">
-                      Do arquivo ao acabamento
-                    </p>
-                    <p className="mt-1 font-display text-lg font-bold">
-                      Cores vivas. Resultado profissional.
-                    </p>
-                  </div>
-                  <Palette className="h-8 w-8 text-[#ff4dac]" />
-                </div>
-              </div>
-            </div>
-            <div className="absolute -left-7 top-12 hidden rounded-2xl border border-white/15 bg-white/95 p-4 text-foreground shadow-xl sm:block">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-orange-100 text-orange-600">
-                  <Clock3 className="h-5 w-5" />
-                </span>
-                <div>
-                  <strong className="block text-sm">Atendimento ágil</strong>
-                  <span className="text-xs text-muted-foreground">Acompanhamento real</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <div className="relative mx-auto w-full max-w-[540px]"></div>
         </div>
       </section>
 
