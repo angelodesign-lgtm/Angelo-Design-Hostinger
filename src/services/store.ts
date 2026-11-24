@@ -24,6 +24,7 @@ import type {
   ShippingMethod,
   ShippingOptionsConfig,
   ShippingQuoteResult,
+  ShippingQuotesListResult,
   ShippingZone,
   StoreSettings,
   UserProfile,
