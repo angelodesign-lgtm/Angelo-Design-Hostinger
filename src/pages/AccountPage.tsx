@@ -341,16 +341,16 @@ export default function AccountPage() {
           <TabsList className="h-12 w-full rounded-xl sm:w-auto">
             <TabsTrigger
               value="orders"
-              className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
+              className="rounded-lg px-1.5 text-[11px] whitespace-nowrap sm:px-5 sm:text-sm"
             >
               Meus pedidos
             </TabsTrigger>
             <TabsTrigger
               value="archived"
-              className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
+              className="rounded-lg px-1.5 text-[11px] whitespace-nowrap sm:px-5 sm:text-sm"
             >
               <Archive className="mr-1 h-3.5 w-3.5 sm:mr-2 sm:h-4 sm:w-4" />
-              Arquivados
+              Pedidos Arquivados
               {archivedOrders.length > 0 && (
                 <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground sm:ml-2">
                   {archivedOrders.length}
