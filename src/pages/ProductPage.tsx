@@ -229,6 +229,11 @@ export default function ProductPage() {
     return Math.round((basePrice * currentMeasurement + Number.EPSILON) * 100) / 100 + optionExtras
   }, [product, isMeterProduct, basePrice, currentMeasurement, optionExtras])
 
+  // Preço do título (produto por unidade): enquanto nada foi escolhido (ou o
+  // item sai a zero), mostra o menor preço de variação — nunca "R$ 0,00".
+  // Só exibição: a cobrança continua sendo a fórmula real acima.
+  const headlinePrice = itemPrice > 0 ? itemPrice : announcedPrice
+
   // Preço total da seleção atual (preço da peça × quantidade de peças)
   const totalPrice = useMemo(() => {
     if (quantity <= 0) return 0
@@ -418,7 +423,7 @@ export default function ProductPage() {
                   {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
                 </span>
                 <strong className="font-display text-3xl font-black text-primary">
-                  {money(isMeterProduct ? announcedPrice : itemPrice)}
+                  {money(isMeterProduct ? announcedPrice : headlinePrice)}
                 </strong>
                 {isMeterProduct && (
                   <span className="text-xs font-semibold text-muted-foreground">
