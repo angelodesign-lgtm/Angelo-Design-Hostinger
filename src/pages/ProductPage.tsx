@@ -207,19 +207,22 @@ export default function ProductPage() {
     return Math.max(min, Math.round((m + Number.EPSILON) * 1000) / 1000)
   }, [isMeterProduct, isSqm, width, height, linearMeters, product?.min_measurement])
 
-  // Preço por metro/m² — os adicionais das opções entram como valor fixo por
-  // peça (não multiplicados pela metragem). Usa o menor preço não-zero cadastrado
-  // (base ou variação) — o mesmo valor anunciado no card da loja.
-  const ratePerMeter = product ? lowestDisplayPrice(product) : 0
+  // Preço ANUNCIADO no topo da página: o menor valor cadastrado não-zero entre
+  // preço base e preços das opções — o MESMO valor do card da loja. Nunca é
+  // soma: quando o base é 0/vazio, vale apenas o menor preço de variação.
+  const announcedPrice = product ? lowestDisplayPrice(product) : 0
 
-  // Preço unitário da peça = base (× metragem, quando for o caso) + adicionais.
+  // Preço REAL da peça (mesma fórmula da cobrança do carrinho): base +
+  // adicionais das opções escolhidas (× metragem, quando for o caso). O base
+  // 0/vazio NÃO é substituído pelo menor preço de variação aqui — o preço da
+  // variação escolhida entra UMA vez só, via optionExtras (antes, ratePerMeter
+  // já valia o menor preço de variação e somava de novo: preço dobrado).
+  const basePrice = Number(product?.base_price ?? 0) || 0
   const itemPrice = useMemo(() => {
     if (!product) return 0
-    if (!isMeterProduct) return Math.round((ratePerMeter + optionExtras) * 100) / 100
-    return (
-      Math.round((ratePerMeter * currentMeasurement + Number.EPSILON) * 100) / 100 + optionExtras
-    )
-  }, [product, isMeterProduct, ratePerMeter, currentMeasurement, optionExtras])
+    if (!isMeterProduct) return Math.round((basePrice + optionExtras) * 100) / 100
+    return Math.round((basePrice * currentMeasurement + Number.EPSILON) * 100) / 100 + optionExtras
+  }, [product, isMeterProduct, basePrice, currentMeasurement, optionExtras])
 
   // Preço total da seleção atual (preço da peça × quantidade de peças)
   const totalPrice = useMemo(() => {
@@ -410,7 +413,7 @@ export default function ProductPage() {
                   {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
                 </span>
                 <strong className="font-display text-3xl font-black text-primary">
-                  {money(isMeterProduct ? ratePerMeter : itemPrice)}
+                  {money(isMeterProduct ? announcedPrice : itemPrice)}
                 </strong>
                 {isMeterProduct && (
                   <span className="text-xs font-semibold text-muted-foreground">
@@ -518,7 +521,7 @@ export default function ProductPage() {
                   <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="text-muted-foreground">
-                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(ratePerMeter)}
+                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(announcedPrice)}
                         {optionExtras > 0 ? ` + ${money(optionExtras)} (opções)` : ''}
                       </span>
                       <span className="font-semibold text-foreground">
