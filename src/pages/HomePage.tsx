@@ -21,6 +21,7 @@ import { LoadingState } from '@/components/LoadingState'
 import { HeroCarousel, type HeroCarouselSlide } from '@/components/home/HeroCarousel'
 import { PortfolioSection } from '@/components/home/PortfolioSection'
 import { Button } from '@/components/ui/button'
+import ctaWatermark from '@/assets/10-8eb6e.jfif?url'
 
 export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([])
@@ -172,8 +173,20 @@ export default function HomePage() {
       <PortfolioSection />
 
       <section className="container-page py-20">
-        <div className="overflow-hidden rounded-[2.25rem] bg-brand-gradient p-8 text-white shadow-2xl shadow-primary/20 sm:p-12 lg:flex lg:items-center lg:justify-between lg:gap-12">
-          <div className="max-w-2xl">
+        <div className="relative overflow-hidden rounded-[2.25rem] bg-brand-gradient p-8 text-white shadow-2xl shadow-primary/20 sm:p-12 lg:flex lg:items-center lg:justify-between lg:gap-12">
+          {/* Marca d'água: fica atrás do conteúdo, recortada pelos cantos arredondados */}
+          <img
+            src={ctaWatermark}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-90 lg:object-right"
+          />
+          {/* Véu do gradiente por cima da imagem: mantém o texto branco legível */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-brand-gradient opacity-80"
+          />
+          <div className="relative max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[.2em] text-white/70">
               Projeto especial?
             </p>
@@ -187,7 +200,7 @@ export default function HomePage() {
           <Button
             asChild
             size="lg"
-            className="mt-7 h-13 shrink-0 rounded-full bg-white px-7 text-primary hover:bg-white/90 lg:mt-0"
+            className="relative mt-7 h-13 shrink-0 rounded-full bg-white px-7 text-primary hover:bg-white/90 lg:mt-0"
           >
             <a
               href="https://wa.me/5564992642950?text=Ol%C3%A1%21%20Tenho%20um%20projeto%20especial%20e%20gostaria%20de%20um%20or%C3%A7amento."
