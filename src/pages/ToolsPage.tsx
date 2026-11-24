@@ -12,6 +12,7 @@ import {
   Layers3,
   Wand2,
   Crop,
+  Spline,
   type LucideIcon,
 } from 'lucide-react'
 import { PageIntro } from '@/components/PageIntro'
@@ -34,6 +35,7 @@ import upscaleImagemImg from '@/assets/06-upscale-de-imagem-334e2.png'
 import cortarImagemImg from '@/assets/09-cortar-imagem-5aa86.png'
 import correcaoImagemImg from '@/assets/07-correcao-de-imagem-4f3b6.png'
 import mockup3dImg from '@/assets/08-mockup-3d-6083a.png'
+import vetorizacaoImagemImg from '@/assets/vetorizacao-imagem-capa.svg'
 
 /**
  * Catálogo das Ferramentas Grátis. Cada ferramenta é um card que leva à sua própria área.
@@ -121,6 +123,14 @@ const TOOLS: ToolDefinition[] = [
     subtitle:
       'Recorte fotos e artes com as alças dos cantos ou digitando o tamanho exato em pixels, com proporções prontas (1:1, 4:3, 16:9), e baixe em PNG direto no navegador.',
     image: cortarImagemImg,
+  },
+  {
+    to: '/ferramentas/vetorizacao-imagem',
+    icon: Spline,
+    title: 'Vetorização de Imagem',
+    subtitle:
+      'Transforme sua imagem em SVG vetorial, com formas e curvas completas, ou extraia só o contorno para um visual de desenho de linhas.',
+    image: vetorizacaoImagemImg,
   },
 ]
 

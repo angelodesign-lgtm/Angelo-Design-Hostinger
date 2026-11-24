@@ -18,6 +18,7 @@ import { ImageUpscaler } from '@/components/tools/ImageUpscaler'
 import { ImageCorrector } from '@/components/tools/ImageCorrector'
 import Mockup3DGenerator from '@/components/tools/Mockup3DGenerator'
 import { ImageCropper } from '@/components/tools/ImageCropper'
+import { ImageVectorizer } from '@/components/tools/ImageVectorizer'
 import { QrCodeGenerator } from '@/components/QrCodeGenerator'
 import ShopPage from '@/pages/ShopPage'
 import ProductPage from '@/pages/ProductPage'
@@ -69,6 +70,7 @@ export default function App() {
                     <Route path="ferramentas/correcao-imagens" element={<ImageCorrector />} />
                     <Route path="ferramentas/mockup-3d" element={<Mockup3DGenerator />} />
                     <Route path="ferramentas/cortar-imagem" element={<ImageCropper />} />
+                    <Route path="ferramentas/vetorizacao-imagem" element={<ImageVectorizer />} />
                   </Route>
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
