@@ -32,6 +32,8 @@ import conversorImagensImg from '@/assets/04-conversor-de-imagens-b5fbb.png'
 import paletaCoresImg from '@/assets/05-gerador-paleta-de-cores-5fdc1.png'
 import upscaleImagemImg from '@/assets/06-upscale-de-imagem-334e2.png'
 import cortarImagemImg from '@/assets/09-cortar-imagem-5aa86.png'
+import correcaoImagemImg from '@/assets/07-correcao-de-imagem-4f3b6.png'
+import mockup3dImg from '@/assets/08-mockup-3d-6083a.png'
 
 /**
  * Catálogo das Ferramentas Grátis. Cada ferramenta é um card que leva à sua própria área.
@@ -102,6 +104,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Correção de Imagens',
     subtitle:
       'Melhore fotos escuras, amareladas ou sem contraste com um clique (ou ajuste brilho, contraste e saturação) e baixe em PNG sem perdas.',
+    image: correcaoImagemImg,
   },
   {
     to: '/ferramentas/mockup-3d',
@@ -109,6 +112,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Mockup 3D',
     subtitle:
       'Veja sua arte impressa em 3D antes de mandar para produção: cartão de visita, panfleto A5 ou tag 7×7, com acabamento e cenário, direto no navegador.',
+    image: mockup3dImg,
   },
   {
     to: '/ferramentas/cortar-imagem',
