@@ -493,7 +493,7 @@ export default function DocumentsPage() {
               <Label>Itens</Label>
               <div className="space-y-1">
                 {form.items.length > 0 ? (
-                  <div className="grid grid-cols-[1fr_72px_104px_32px] gap-2 px-0.5">
+                  <div className="hidden gap-2 px-0.5 sm:grid sm:grid-cols-[1fr_72px_104px_32px]">
                     <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       Descrição
                     </span>
@@ -507,13 +507,16 @@ export default function DocumentsPage() {
                   </div>
                 ) : null}
                 {form.items.map((line, index) => (
-                  <div key={index} className="grid grid-cols-[1fr_72px_104px_32px] gap-2">
+                  <div
+                    key={index}
+                    className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_72px_104px_32px]"
+                  >
                     <Input
                       value={line.description}
                       onChange={(event) => setItem(index, { description: event.target.value })}
                       placeholder={`Item ${index + 1} — descrição`}
                       aria-label={`Descrição do item ${index + 1}`}
-                      className="bg-white"
+                      className="col-span-2 bg-white sm:col-span-1"
                     />
                     <Input
                       type="number"
@@ -624,6 +627,7 @@ export default function DocumentsPage() {
               {sendingWhats ? 'Gerando PDF...' : 'Enviar por WhatsApp'}
             </Button>
             <Button
+              className="w-full sm:w-auto"
               onClick={() => {
                 if (viewing) openPrintWindow(viewing, printAssets)
               }}
