@@ -24,9 +24,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useAuth } from '@/contexts/AuthContext'
+import { cn } from '@/lib/utils'
+import calculadoraFolhaImg from '@/assets/01-calculadora-aproveitamento-folha-7163b.png'
+import geradorQrImg from '@/assets/02-gerador-qr-code-7c698.png'
+import removedorFundoImg from '@/assets/03-removedor-de-fundo-b31a4.png'
 
 /**
  * Catálogo das Ferramentas Grátis. Cada ferramenta é um card que leva à sua própria área.
+ * Ferramentas com `image` usam a arte completa (título e descrição já estão na imagem):
+ * o card mostra só a imagem + botão "Abrir Ferramenta".
  * Para adicionar uma ferramenta: 1) inclua uma entrada aqui; 2) crie a rota em src/App.tsx.
  */
 interface ToolDefinition {
@@ -34,6 +40,7 @@ interface ToolDefinition {
   icon: LucideIcon
   title: string
   subtitle: string
+  image?: string
 }
 
 const TOOLS: ToolDefinition[] = [
@@ -43,6 +50,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Calculadora de Aproveitamento de Folhas',
     subtitle:
       'Descubra quantas unidades do seu material gráfico cabem em uma folha e aproveite melhor o papel.',
+    image: calculadoraFolhaImg,
   },
   {
     to: '/ferramentas/gerador-qr-code',
@@ -50,6 +58,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Gerador de QR Code',
     subtitle:
       'Crie QR Codes para site, WhatsApp, Wi-Fi, contato e muito mais, personalize as cores e baixe em alta resolução.',
+    image: geradorQrImg,
   },
   {
     to: '/ferramentas/removedor-fundo',
@@ -57,6 +66,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Removedor de Fundo',
     subtitle:
       'Remova o fundo de fotos de produtos e logotipos direto no navegador e baixe em PNG com transparência.',
+    image: removedorFundoImg,
   },
   {
     to: '/ferramentas/conversor-imagens',
@@ -102,6 +112,48 @@ const TOOLS: ToolDefinition[] = [
   },
 ]
 
+/** Card com texto (ferramentas sem imagem): visual atual, sem alterações. */
+function ToolTextContent({ tool }: { tool: ToolDefinition }) {
+  return (
+    <>
+      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
+        <tool.icon className="h-6 w-6" />
+      </span>
+      <h2 className="font-display text-lg font-bold tracking-tight">{tool.title}</h2>
+      <p className="text-sm leading-relaxed text-muted-foreground">{tool.subtitle}</p>
+      <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+        Abrir ferramenta
+        <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+      </span>
+    </>
+  )
+}
+
+/** Card com imagem: a arte preenche o card (object-cover) e o botão fica abaixo. */
+function ToolImageContent({ tool }: { tool: ToolDefinition }) {
+  return (
+    <>
+      <span className="relative block aspect-[367/500] w-full overflow-hidden bg-muted">
+        <img
+          src={tool.image}
+          alt={tool.title}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </span>
+      <span className="flex min-h-12 items-center justify-center gap-2 bg-primary px-4 py-3.5 text-base font-bold text-primary-foreground transition group-hover:bg-primary/90">
+        Abrir Ferramenta
+        <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
+      </span>
+    </>
+  )
+}
+
+const TEXT_CARD_CLASS =
+  'group flex flex-col gap-3 rounded-3xl border border-border bg-card p-6 shadow-sm transition hover:border-primary/40 hover:shadow-md'
+const IMAGE_CARD_CLASS =
+  'group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md'
+
 export default function ToolsPage() {
   const { isAuthenticated } = useAuth()
   const [inviteTool, setInviteTool] = useState<ToolDefinition | null>(null)
@@ -115,42 +167,28 @@ export default function ToolsPage() {
       />
       <section className="container-page pt-10">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {TOOLS.map((tool) =>
-            isAuthenticated ? (
-              <Link
-                key={tool.to}
-                to={tool.to}
-                className="group flex flex-col gap-3 rounded-3xl border border-border bg-card p-6 shadow-sm transition hover:border-primary/40 hover:shadow-md"
-              >
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
-                  <tool.icon className="h-6 w-6" />
-                </span>
-                <h2 className="font-display text-lg font-bold tracking-tight">{tool.title}</h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">{tool.subtitle}</p>
-                <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-primary">
-                  Abrir ferramenta
-                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-                </span>
+          {TOOLS.map((tool) => {
+            const className = tool.image ? IMAGE_CARD_CLASS : TEXT_CARD_CLASS
+            const content = tool.image ? (
+              <ToolImageContent tool={tool} />
+            ) : (
+              <ToolTextContent tool={tool} />
+            )
+            return isAuthenticated ? (
+              <Link key={tool.to} to={tool.to} className={className}>
+                {content}
               </Link>
             ) : (
               <button
                 key={tool.to}
                 type="button"
                 onClick={() => setInviteTool(tool)}
-                className="group flex flex-col gap-3 rounded-3xl border border-border bg-card p-6 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md"
+                className={cn(className, 'text-left')}
               >
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
-                  <tool.icon className="h-6 w-6" />
-                </span>
-                <h2 className="font-display text-lg font-bold tracking-tight">{tool.title}</h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">{tool.subtitle}</p>
-                <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-primary">
-                  Abrir ferramenta
-                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-                </span>
+                {content}
               </button>
-            ),
-          )}
+            )
+          })}
         </div>
       </section>
 
