@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T23:48:34.440Z",
+  "generatedAt": "2026-11-24T00:18:22.593Z",
   "collections": [
     {
       "name": "users",
@@ -1093,6 +1093,12 @@
         },
         {
           "name": "shipping_pickup_address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "melhor_envio_token",
           "type": "text",
           "required": false,
           "system": false

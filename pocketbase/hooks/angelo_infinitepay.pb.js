@@ -462,8 +462,10 @@ routerAdd(
         const quoteIdIn = String(shippingBody.quoteId || '').trim()
         if (!quoteIdIn) throw new BadRequestError('Escolha uma opção de envio do Melhor Envio')
 
+        // Token do banco (colado no painel) tem prioridade; o secret é o fallback.
+        const dbToken = String(settings.getString('melhor_envio_token') || '').trim()
         const envToken = String($os.getenv('MELHOR_ENVIO_TOKEN') || '').trim()
-        const token = envToken || String(settings.getString('melhor_envio_token') || '').trim()
+        const token = dbToken || envToken
         if (!token)
           throw new BadRequestError(
             'O Melhor Envio não está configurado no servidor. Escolha outra opção de entrega.',

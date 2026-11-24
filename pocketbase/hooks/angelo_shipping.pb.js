@@ -170,8 +170,10 @@ routerAdd('POST', '/backend/v1/angelo/shipping/calculate', (e) => {
     const quoteId = String(body.quoteId || '')
     if (!quoteId) throw new BadRequestError('Escolha uma opção de envio do Melhor Envio')
 
+    // Token do banco (colado no painel) tem prioridade; o secret é o fallback.
+    const dbToken = String(settings.getString('melhor_envio_token') || '').trim()
     const envToken = String($os.getenv('MELHOR_ENVIO_TOKEN') || '').trim()
-    const token = envToken || String(settings.getString('melhor_envio_token') || '').trim()
+    const token = dbToken || envToken
     if (!token)
       return e.json(200, {
         ok: false,

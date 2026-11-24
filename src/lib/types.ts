@@ -255,6 +255,25 @@ export interface ShippingQuoteResult {
   configured?: boolean
 }
 
+// Resposta da rota de LISTA de cotações do Melhor Envio (POST
+// /backend/v1/angelo/shipping/quote): o checkout usa para oferecer as
+// transportadoras disponíveis para o CEP; sem token no servidor vem
+// { ok: false, configured: false, quotes: [], message }.
+export interface ShippingQuotesListResult {
+  ok: boolean
+  configured: boolean
+  quotes: Array<{
+    id: string
+    label: string
+    company: string
+    service: string
+    price: number
+    days: number
+    deliveryTime: number
+  }>
+  message: string
+}
+
 // Opções ATIVAS de frete da loja (rota pública GET /backend/v1/angelo/shipping):
 // o checkout usa para exibir SOMENTE o que está ligado no painel.
 export interface ShippingOptionsConfig {
@@ -434,6 +453,9 @@ export interface StoreSettings {
   shipping_local_enabled?: boolean
   shipping_pickup_address?: string
   shipping_local_price?: number
+  // Token de API do Melhor Envio, colado no painel (Configurações → Frete e
+  // Entrega). O servidor o usa antes do secret MELHOR_ENVIO_TOKEN.
+  melhor_envio_token?: string
   created: string
   updated: string
 }

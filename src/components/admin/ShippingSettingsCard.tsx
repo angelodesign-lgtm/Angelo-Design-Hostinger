@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Bike,
   CheckCircle2,
+  Eye,
+  EyeOff,
   MapPin,
   Package,
   Pencil,
@@ -72,8 +74,12 @@ export function ShippingSettingsCard({
     shipping_local_enabled: settings.shipping_local_enabled ?? false,
     shipping_pickup_address: settings.shipping_pickup_address ?? '',
     shipping_local_price: moneyToText(settings.shipping_local_price),
+    melhor_envio_token: settings.melhor_envio_token ?? '',
   })
   const [saving, setSaving] = useState(false)
+  // Token do Melhor Envio vem mascarado por padrão (input de senha) com
+  // alternância para visualizar o valor colado antes de salvar.
+  const [showToken, setShowToken] = useState(false)
 
   const [zones, setZones] = useState<ShippingZone[]>([])
   const [zonesLoading, setZonesLoading] = useState(true)
@@ -115,6 +121,7 @@ export function ShippingSettingsCard({
         shipping_local_enabled: form.shipping_local_enabled,
         shipping_pickup_address: form.shipping_pickup_address.trim(),
         shipping_local_price: Number(form.shipping_local_price) || 0,
+        melhor_envio_token: form.melhor_envio_token.trim(),
       })
       onSaved(updated)
       toast({
@@ -272,6 +279,40 @@ export function ShippingSettingsCard({
           )
         })}
       </div>
+
+      {/* ===== Token do Melhor Envio (obrigatório p/ cotação real) ===== */}
+      {form.shipping_melhor_envio_enabled && (
+        <div className="mt-5 space-y-2 rounded-xl border border-border/60 bg-muted/20 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="melhor-envio-token">Token do Melhor Envio</Label>
+            <button
+              type="button"
+              onClick={() => setShowToken((v) => !v)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-primary"
+              aria-label={showToken ? 'Ocultar token' : 'Mostrar token'}
+            >
+              {showToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              {showToken ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </div>
+          <div className="relative">
+            <Input
+              id="melhor-envio-token"
+              type={showToken ? 'text' : 'password'}
+              autoComplete="off"
+              placeholder="Cole aqui o token de API do Melhor Envio"
+              value={form.melhor_envio_token}
+              onChange={(event) => patch({ melhor_envio_token: event.target.value })}
+              className="pr-10"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Gere o token em{' '}
+            <span className="font-semibold">melhorenvio.com.br → Configurações → Aplicações</span> e
+            cole aqui. Sem ele, a cotação de transportadoras fica indisponível no checkout.
+          </p>
+        </div>
+      )}
 
       {/* ===== Endereço de retirada + valor da entrega local ===== */}
       <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_180px]">

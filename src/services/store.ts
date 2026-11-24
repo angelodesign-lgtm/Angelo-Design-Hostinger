@@ -409,6 +409,7 @@ export const shippingService = {
       shipping_local_enabled?: boolean
       shipping_pickup_address?: string
       shipping_local_price?: number
+      melhor_envio_token?: string
     },
   ) => pb.collection('store_settings').update<StoreSettings>(id, data),
   // Opções ATIVAS de frete (rota pública GET /angelo/shipping): o checkout usa
@@ -432,6 +433,23 @@ export const shippingService = {
     }>
   }) =>
     pb.send<ShippingQuoteResult>('/backend/v1/angelo/shipping/calculate', {
+      method: 'POST',
+      body: data,
+    }),
+  // Lista de cotações do Melhor Envio (rota POST /angelo/shipping/quote, em
+  // angelo_checkout.pb.js): consulta a API server-side; sem token responde
+  // { ok: false, configured: false, quotes: [], message }. Requer login.
+  melhorEnvioQuotes: (data: {
+    cep: string
+    subtotal: number
+    products?: Array<{
+      price: number
+      quantity: number
+      width?: number
+      height?: number
+    }>
+  }) =>
+    pb.send<ShippingQuotesListResult>('/backend/v1/angelo/shipping/quote', {
       method: 'POST',
       body: data,
     }),
