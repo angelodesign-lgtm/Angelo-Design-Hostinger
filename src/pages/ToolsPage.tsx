@@ -31,6 +31,7 @@ import removedorFundoImg from '@/assets/03-removedor-de-fundo-b31a4.png'
 import conversorImagensImg from '@/assets/04-conversor-de-imagens-b5fbb.png'
 import paletaCoresImg from '@/assets/05-gerador-paleta-de-cores-5fdc1.png'
 import upscaleImagemImg from '@/assets/06-upscale-de-imagem-334e2.png'
+import cortarImagemImg from '@/assets/09-cortar-imagem-5aa86.png'
 
 /**
  * Catálogo das Ferramentas Grátis. Cada ferramenta é um card que leva à sua própria área.
@@ -115,6 +116,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Cortar Imagem',
     subtitle:
       'Recorte fotos e artes com as alças dos cantos ou digitando o tamanho exato em pixels, com proporções prontas (1:1, 4:3, 16:9), e baixe em PNG direto no navegador.',
+    image: cortarImagemImg,
   },
 ]
 
