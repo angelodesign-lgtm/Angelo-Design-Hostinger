@@ -128,14 +128,14 @@ const TOOLS: ToolDefinition[] = [
 function ToolTextContent({ tool }: { tool: ToolDefinition }) {
   return (
     <>
-      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
-        <tool.icon className="h-6 w-6" />
+      <span className="grid h-6 w-6 place-items-center rounded-lg bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
+        <tool.icon className="h-3 w-3" />
       </span>
-      <h2 className="font-display text-lg font-bold tracking-tight">{tool.title}</h2>
-      <p className="text-sm leading-relaxed text-muted-foreground">{tool.subtitle}</p>
-      <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+      <h2 className="font-display text-sm font-bold leading-tight tracking-tight">{tool.title}</h2>
+      <p className="text-xs leading-relaxed text-muted-foreground">{tool.subtitle}</p>
+      <span className="mt-auto inline-flex items-center gap-1 text-xs font-bold text-primary">
         Abrir ferramenta
-        <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+        <ArrowRight className="h-3 w-3 transition group-hover:translate-x-1" />
       </span>
     </>
   )
@@ -153,18 +153,18 @@ function ToolImageContent({ tool }: { tool: ToolDefinition }) {
           className="absolute inset-0 h-full w-full object-cover"
         />
       </span>
-      <span className="flex min-h-12 items-center justify-center gap-2 bg-primary px-4 py-3.5 text-base font-bold text-primary-foreground transition group-hover:bg-primary/90">
+      <span className="flex min-h-11 items-center justify-center gap-1 bg-primary px-2 py-2 text-xs font-bold text-primary-foreground transition group-hover:bg-primary/90">
         Abrir Ferramenta
-        <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
+        <ArrowRight className="h-3.5 w-3.5 shrink-0 transition group-hover:translate-x-1" />
       </span>
     </>
   )
 }
 
 const TEXT_CARD_CLASS =
-  'group flex flex-col gap-3 rounded-3xl border border-border bg-card p-6 shadow-sm transition hover:border-primary/40 hover:shadow-md'
+  'group flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-3 shadow-sm transition hover:border-primary/40 hover:shadow-md'
 const IMAGE_CARD_CLASS =
-  'group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md'
+  'group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md'
 
 export default function ToolsPage() {
   const { isAuthenticated } = useAuth()
@@ -178,7 +178,7 @@ export default function ToolsPage() {
         description="Ferramentas práticas e gratuitas para o seu dia a dia — use direto no navegador, sem pagar nada. Exclusivas para clientes cadastrados e logados. Escolha uma ferramenta, personalize como quiser e baixe o resultado na hora."
       />
       <section className="container-page pt-10">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
           {TOOLS.map((tool) => {
             const className = tool.image ? IMAGE_CARD_CLASS : TEXT_CARD_CLASS
             const content = tool.image ? (
