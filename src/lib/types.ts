@@ -66,6 +66,9 @@ export interface UserProfile {
 export interface ProductVariantOption {
   label: string
   price?: number
+  // Marcado no painel ("Grátis"): a opção não custa nada — exibida como
+  // "Grátis" (nunca R$ 0,00) e cobrada a R$ 0,00.
+  free?: boolean
 }
 
 // Tipo de variação personalizado do produto (ex.: Quantidade, Acabamento,
@@ -100,9 +103,13 @@ export function normalizeVariantOptions(value: unknown): ProductVariantOptionTyp
       required: raw.required === true,
       type: raw.type === 'multiple' ? 'multiple' : 'single',
       options: rawOptions.map((option) => {
-        if (typeof option === 'string') return { label: option, price: 0 }
-        const obj = (option ?? {}) as { label?: unknown; price?: unknown }
-        return { label: String(obj.label ?? ''), price: Number(obj.price ?? 0) || 0 }
+        if (typeof option === 'string') return { label: option, price: 0, free: false }
+        const obj = (option ?? {}) as { label?: unknown; price?: unknown; free?: unknown }
+        return {
+          label: String(obj.label ?? ''),
+          price: Number(obj.price ?? 0) || 0,
+          free: obj.free === true,
+        }
       }),
     }
   })
@@ -151,6 +158,16 @@ export function hasPricedVariantOption(product: {
   )
 }
 
+// Alguma opção do produto está marcada como Grátis? Quando sim, o menor preço
+// do produto é 0 — a exibição mostra "Grátis" (badge verde) em vez de R$ 0,00.
+export function hasFreeVariantOption(product: {
+  variant_options?: ProductVariantOptionType[] | unknown
+}): boolean {
+  return normalizeVariantOptions(product?.variant_options).some((type) =>
+    type.options.some((option) => option.free === true),
+  )
+}
+
 // Preço de partida da COBRANÇA do item (antes dos preços das opções escolhidas):
 // se o produto tem QUALQUER variação com preço, cobra-se SOMENTE a variação +
 // adicionais (base_price ignorado — produtos novos são gravados com base 0).
@@ -172,6 +189,8 @@ export function lowestDisplayPrice(product: {
   base_price?: number
   variant_options?: ProductVariantOptionType[] | unknown
 }): number {
+  // Opção Grátis é o menor preço possível (0): participa como tal.
+  if (hasFreeVariantOption(product)) return 0
   const base = Number(product?.base_price ?? 0) || 0
   const prices: number[] = []
   for (const type of normalizeVariantOptions(product?.variant_options)) {
