@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
@@ -13,8 +14,14 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { PageIntro } from '@/components/PageIntro'
-import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useAuth } from '@/contexts/AuthContext'
 
 /**
@@ -88,9 +95,8 @@ const TOOLS: ToolDefinition[] = [
 ]
 
 export default function ToolsPage() {
-  const { isAuthenticated, loading } = useAuth()
-
-  if (loading) return <LoadingState label="Validando seu acesso..." />
+  const { isAuthenticated } = useAuth()
+  const [inviteTool, setInviteTool] = useState<ToolDefinition | null>(null)
 
   return (
     <>
@@ -99,37 +105,10 @@ export default function ToolsPage() {
         title="Ferramentas Grátis"
         description="Ferramentas práticas e gratuitas para o seu dia a dia — use direto no navegador, sem pagar nada. Exclusivas para clientes cadastrados e logados. Escolha uma ferramenta, personalize como quiser e baixe o resultado na hora."
       />
-      {!isAuthenticated ? (
-        <section className="container-page pt-10">
-          <div className="mx-auto flex max-w-2xl flex-col items-center gap-5 rounded-3xl border border-border bg-card p-8 text-center shadow-sm sm:p-12">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
-              <LockKeyhole className="h-7 w-7" />
-            </span>
-            <h2 className="font-display text-2xl font-bold tracking-tight">
-              Ferramentas exclusivas para clientes
-            </h2>
-            <p className="leading-relaxed text-muted-foreground">
-              As Ferramentas Grátis são exclusivas para clientes cadastrados. Entre na sua conta ou
-              crie uma em poucos segundos para usar todas elas.
-            </p>
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-              <Button asChild size="lg" className="rounded-full font-bold">
-                <Link to="/entrar" state={{ from: '/ferramentas' }}>
-                  Entrar
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-full font-bold">
-                <Link to="/entrar" state={{ from: '/ferramentas', tab: 'register' }}>
-                  Criar conta
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="container-page pt-10">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {TOOLS.map((tool) => (
+      <section className="container-page pt-10">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {TOOLS.map((tool) =>
+            isAuthenticated ? (
               <Link
                 key={tool.to}
                 to={tool.to}
@@ -145,10 +124,71 @@ export default function ToolsPage() {
                   <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
                 </span>
               </Link>
-            ))}
+            ) : (
+              <button
+                key={tool.to}
+                type="button"
+                onClick={() => setInviteTool(tool)}
+                className="group flex flex-col gap-3 rounded-3xl border border-border bg-card p-6 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md"
+              >
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white">
+                  <tool.icon className="h-6 w-6" />
+                </span>
+                <h2 className="font-display text-lg font-bold tracking-tight">{tool.title}</h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">{tool.subtitle}</p>
+                <span className="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+                  Abrir ferramenta
+                  <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                </span>
+              </button>
+            ),
+          )}
+        </div>
+      </section>
+
+      <Dialog open={inviteTool !== null} onOpenChange={(open) => !open && setInviteTool(null)}>
+        <DialogContent className="max-w-md rounded-3xl">
+          <DialogHeader>
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+              <LockKeyhole className="h-7 w-7" />
+            </span>
+            <DialogTitle className="text-center font-display text-2xl font-bold tracking-tight">
+              Ferramentas exclusivas para clientes
+            </DialogTitle>
+            <DialogDescription className="text-center leading-relaxed">
+              {inviteTool ? (
+                <>
+                  A ferramenta <strong className="text-foreground">{inviteTool.title}</strong> é
+                  exclusiva para clientes cadastrados. Entre na sua conta ou crie uma em poucos
+                  segundos para usar todas elas.
+                </>
+              ) : (
+                'Entre na sua conta ou crie uma em poucos segundos para usar todas as ferramentas.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-center">
+            <Button asChild size="lg" className="rounded-full font-bold">
+              <Link
+                to="/entrar"
+                state={{ from: inviteTool?.to ?? '/ferramentas' }}
+                onClick={() => setInviteTool(null)}
+              >
+                Entrar
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="rounded-full font-bold">
+              <Link
+                to="/entrar"
+                state={{ from: inviteTool?.to ?? '/ferramentas', tab: 'register' }}
+                onClick={() => setInviteTool(null)}
+              >
+                Criar conta
+              </Link>
+            </Button>
           </div>
-        </section>
-      )}
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
