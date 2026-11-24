@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="367" height="500" viewBox="0 0 367 500" role="img" aria-label="Gerador de QR Code">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d46c5"/>
+      <stop offset="1" stop-color="#241543"/>
+    </linearGradient>
+  </defs>
+  <rect width="367" height="500" fill="url(#fundo)"/>
+  <!-- QR code ilustrado -->
+  <g>
+    <rect x="83" y="230" width="150" height="150" rx="16" fill="#ffffff" fill-opacity="0.12"/>
+    <!-- olho superior esquerdo -->
+    <rect x="101" y="248" width="40" height="40" rx="8" fill="#ffffff"/>
+    <rect x="111" y="258" width="20" height="20" rx="4" fill="#2d46c5"/>
+    <rect x="116" y="263" width="10" height="10" rx="2" fill="#f20b98"/>
+    <!-- olho superior direito -->
+    <rect x="175" y="248" width="40" height="40" rx="8" fill="#ffffff"/>
+    <rect x="185" y="258" width="20" height="20" rx="4" fill="#2d46c5"/>
+    <rect x="190" y="263" width="10" height="10" rx="2" fill="#f20b98"/>
+    <!-- olho inferior esquerdo -->
+    <rect x="101" y="322" width="40" height="40" rx="8" fill="#ffffff"/>
+    <rect x="111" y="332" width="20" height="20" rx="4" fill="#2d46c5"/>
+    <rect x="116" y="337" width="10" height="10" rx="2" fill="#f20b98"/>
+    <!-- módulos de dados -->
+    <g fill="#ffffff" fill-opacity="0.85">
+      <rect x="177" y="322" width="12" height="12" rx="3"/>
+      <rect x="193" y="338" width="12" height="12" rx="3"/>
+      <rect x="177" y="354" width="12" height="12" rx="3"/>
+      <rect x="209" y="322" width="12" height="12" rx="3"/>
+      <rect x="209" y="350" width="12" height="12" rx="3"/>
+    </g>
+  </g>
+  <!-- ondas de leitura -->
+  <path d="M158 415 C 170 400, 190 400, 202 415" fill="none" stroke="#f20b98" stroke-width="8" stroke-linecap="round" stroke-opacity="0.9"/>
+  <text x="183.5" y="120" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">Gerador de</text>
+  <text x="183.5" y="166" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">QR Code</text>
+  <rect x="112" y="186" width="143" height="6" rx="3" fill="#f20b98"/>
+  <text x="183.5" y="460" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#ffffff" fill-opacity="0.9" text-anchor="middle">Site, WhatsApp, Wi-Fi e mais</text>
+</svg>

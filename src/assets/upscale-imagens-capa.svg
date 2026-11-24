@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="367" height="500" viewBox="0 0 367 500" role="img" aria-label="Upscale de Imagens">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d46c5"/>
+      <stop offset="1" stop-color="#241543"/>
+    </linearGradient>
+  </defs>
+  <rect width="367" height="500" fill="url(#fundo)"/>
+  <!-- imagem pequena embaçada -->
+  <rect x="88" y="290" width="90" height="68" rx="10" fill="#ffffff" fill-opacity="0.18"/>
+  <circle cx="116" cy="314" r="10" fill="#ffffff" fill-opacity="0.5"/>
+  <path d="M98 348 Q 126 316, 150 340 T 172 336" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="7" stroke-linecap="round"/>
+  <!-- seta de aumento -->
+  <path d="M186 322 L 218 322 M 218 322 L 206 310 M 218 322 L 206 334" fill="none" stroke="#f20b98" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- imagem grande nítida -->
+  <rect x="228" y="238" width="150" height="170" rx="14" fill="#ffffff" fill-opacity="0.9"/>
+  <circle cx="266" cy="276" r="14" fill="#2d46c5"/>
+  <path d="M244 392 Q 288 320, 330 366 T 372 356" fill="none" stroke="#f20b98" stroke-width="10" stroke-linecap="round"/>
+  <!-- alças de redimensionamento -->
+  <g fill="#ffffff">
+    <rect x="222" y="232" width="12" height="12" rx="3"/>
+    <rect x="372" y="232" width="12" height="12" rx="3"/>
+    <rect x="222" y="402" width="12" height="12" rx="3"/>
+    <rect x="372" y="402" width="12" height="12" rx="3"/>
+  </g>
+  <text x="183.5" y="120" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">Upscale</text>
+  <text x="183.5" y="166" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">de Imagens</text>
+  <rect x="112" y="186" width="143" height="6" rx="3" fill="#f20b98"/>
+  <text x="183.5" y="460" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#ffffff" fill-opacity="0.9" text-anchor="middle">Aumente em 2x ou 4x</text>
+</svg>

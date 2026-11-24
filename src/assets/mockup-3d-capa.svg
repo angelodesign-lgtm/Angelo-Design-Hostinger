@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="367" height="500" viewBox="0 0 367 500" role="img" aria-label="Mockup 3D">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d46c5"/>
+      <stop offset="1" stop-color="#241543"/>
+    </linearGradient>
+  </defs>
+  <rect width="367" height="500" fill="url(#fundo)"/>
+  <!-- cartão de visita em perspectiva (mockup) -->
+  <path d="M96 330 L 190 296 L 190 400 L 96 412 Z" fill="#ffffff" fill-opacity="0.85"/>
+  <path d="M196 296 L 276 328 L 276 410 L 196 400 Z" fill="#ffffff" fill-opacity="0.55"/>
+  <rect x="106" y="316" width="52" height="7" rx="3.5" fill="#2d46c5" transform="rotate(-4 132 319)"/>
+  <rect x="106" y="330" width="36" height="6" rx="3" fill="#f20b98" transform="rotate(-4 124 333)"/>
+  <!-- camisa -->
+  <path d="M132 232 L 160 214 L 184 232 L 196 220 L 172 206 L 184 196 Q 183 208 172 208 Q 161 208 160 196 L 130 214 Z" fill="#f20b98" fill-opacity="0"/>
+  <g fill="#ffffff" fill-opacity="0.9">
+    <path d="M120 250 L 152 224 L 168 238 L 160 250 L 160 300 L 118 300 L 118 250 Z"/>
+    <path d="M152 224 L 176 208 Q 187 208 188 196 L 200 214 L 214 244 L 196 254 L 184 236 L 176 250 Z"/>
+    <rect x="118" y="248" width="44" height="54" rx="4"/>
+    <path d="M152 224 L 168 238 L 160 250 L 146 236 Z" fill="#2d46c5"/>
+  </g>
+  <text x="183.5" y="120" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">Mockup 3D</text>
+  <rect x="112" y="140" width="143" height="6" rx="3" fill="#f20b98"/>
+  <text x="183.5" y="460" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#ffffff" fill-opacity="0.9" text-anchor="middle">Sua arte antes da produção</text>
+</svg>

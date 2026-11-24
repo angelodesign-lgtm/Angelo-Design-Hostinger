@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="367" height="500" viewBox="0 0 367 500" role="img" aria-label="Removedor de Fundo">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d46c5"/>
+      <stop offset="1" stop-color="#241543"/>
+    </linearGradient>
+  </defs>
+  <rect width="367" height="500" fill="url(#fundo)"/>
+  <!-- quadro xadrez de transparência -->
+  <g fill="#ffffff" fill-opacity="0.1">
+    <rect x="90" y="240" width="30" height="30"/>
+    <rect x="150" y="240" width="30" height="30"/>
+    <rect x="210" y="240" width="30" height="30"/>
+    <rect x="120" y="270" width="30" height="30"/>
+    <rect x="180" y="270" width="30" height="30"/>
+    <rect x="90" y="300" width="30" height="30"/>
+    <rect x="150" y="300" width="30" height="30"/>
+    <rect x="210" y="300" width="30" height="30"/>
+  </g>
+  <!-- foto/sujeito sobre o xadrez -->
+  <rect x="82" y="232" width="202" height="130" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="4"/>
+  <path d="M108 345 Q 150 250, 190 300 T 262 285" fill="none" stroke="#f20b98" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="236" cy="264" r="14" fill="#ffffff"/>
+  <!-- borracha mágica -->
+  <g transform="rotate(-20 268 400)">
+    <rect x="238" y="386" width="60" height="30" rx="8" fill="#ffffff"/>
+    <rect x="238" y="386" width="26" height="30" rx="8" fill="#f20b98"/>
+  </g>
+  <text x="183.5" y="120" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">Removedor</text>
+  <text x="183.5" y="166" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">de Fundo</text>
+  <rect x="112" y="186" width="143" height="6" rx="3" fill="#f20b98"/>
+  <text x="183.5" y="460" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#ffffff" fill-opacity="0.9" text-anchor="middle">PNG com transparência</text>
+</svg>

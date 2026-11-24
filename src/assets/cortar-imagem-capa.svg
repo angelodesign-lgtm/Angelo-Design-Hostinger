@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="367" height="500" viewBox="0 0 367 500" role="img" aria-label="Cortar Imagem">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d46c5"/>
+      <stop offset="1" stop-color="#241543"/>
+    </linearGradient>
+  </defs>
+  <rect width="367" height="500" fill="url(#fundo)"/>
+  <!-- foto com área de recorte -->
+  <rect x="76" y="252" width="214" height="160" rx="12" fill="#ffffff" fill-opacity="0.2"/>
+  <circle cx="116" cy="292" r="13" fill="#ffffff" fill-opacity="0.5"/>
+  <path d="M92 396 Q 140 330, 196 372 T 290 362" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="8" stroke-linecap="round"/>
+  <!-- moldura de recorte -->
+  <rect x="104" y="272" width="160" height="112" fill="none" stroke="#f20b98" stroke-width="5" stroke-dasharray="12 8"/>
+  <g fill="#f20b98">
+    <rect x="96" y="264" width="16" height="16" rx="4"/>
+    <rect x="256" y="264" width="16" height="16" rx="4"/>
+    <rect x="96" y="376" width="16" height="16" rx="4"/>
+    <rect x="256" y="376" width="16" height="16" rx="4"/>
+  </g>
+  <!-- tesoura -->
+  <g transform="rotate(18 290 430)">
+    <circle cx="272" cy="446" r="10" fill="none" stroke="#ffffff" stroke-width="6"/>
+    <circle cx="304" cy="446" r="10" fill="none" stroke="#ffffff" stroke-width="6"/>
+    <path d="M278 438 L 312 396 M 298 438 L 264 396" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <text x="183.5" y="120" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">Cortar</text>
+  <text x="183.5" y="166" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="900" fill="#ffffff" text-anchor="middle">Imagem</text>
+  <rect x="112" y="186" width="143" height="6" rx="3" fill="#f20b98"/>
+  <text x="183.5" y="460" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#ffffff" fill-opacity="0.9" text-anchor="middle">Recorte exato em pixels</text>
+</svg>

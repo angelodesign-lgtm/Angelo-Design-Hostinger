@@ -26,15 +26,15 @@ import {
 } from '@/components/ui/dialog'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
-import calculadoraFolhaImg from '@/assets/01-calculadora-aproveitamento-folha-7163b.png'
-import geradorQrImg from '@/assets/02-gerador-qr-code-7c698.png'
-import removedorFundoImg from '@/assets/03-removedor-de-fundo-b31a4.png'
-import conversorImagensImg from '@/assets/04-conversor-de-imagens-b5fbb.png'
-import paletaCoresImg from '@/assets/05-gerador-paleta-de-cores-5fdc1.png'
-import upscaleImagemImg from '@/assets/06-upscale-de-imagem-334e2.png'
-import cortarImagemImg from '@/assets/09-cortar-imagem-5aa86.png'
-import correcaoImagemImg from '@/assets/07-correcao-de-imagem-4f3b6.png'
-import mockup3dImg from '@/assets/08-mockup-3d-6083a.png'
+import calculadoraFolhasCapa from '@/assets/calculadora-folhas-capa.svg'
+import geradorQrCodeCapa from '@/assets/gerador-qr-code-capa.svg'
+import removedorFundoCapa from '@/assets/removedor-fundo-capa.svg'
+import conversorImagensCapa from '@/assets/conversor-imagens-capa.svg'
+import paletaCoresCapa from '@/assets/paleta-cores-capa.svg'
+import upscaleImagensCapa from '@/assets/upscale-imagens-capa.svg'
+import correcaoImagensCapa from '@/assets/correcao-imagens-capa.svg'
+import mockup3dCapa from '@/assets/mockup-3d-capa.svg'
+import cortarImagemCapa from '@/assets/cortar-imagem-capa.svg'
 import vetorizacaoImagemImg from '@/assets/vetorizacao-imagem-capa.svg'
 
 /**
@@ -58,7 +58,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Calculadora de Aproveitamento de Folhas',
     subtitle:
       'Descubra quantas unidades do seu material gráfico cabem em uma folha e aproveite melhor o papel.',
-    image: calculadoraFolhaImg,
+    image: calculadoraFolhasCapa,
   },
   {
     to: '/ferramentas/gerador-qr-code',
@@ -66,7 +66,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Gerador de QR Code',
     subtitle:
       'Crie QR Codes para site, WhatsApp, Wi-Fi, contato e muito mais, personalize as cores e baixe em alta resolução.',
-    image: geradorQrImg,
+    image: geradorQrCodeCapa,
   },
   {
     to: '/ferramentas/removedor-fundo',
@@ -74,7 +74,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Removedor de Fundo',
     subtitle:
       'Remova o fundo de fotos de produtos e logotipos direto no navegador e baixe em PNG com transparência.',
-    image: removedorFundoImg,
+    image: removedorFundoCapa,
   },
   {
     to: '/ferramentas/conversor-imagens',
@@ -82,7 +82,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Conversor de Imagens',
     subtitle:
       'Converta suas imagens para PNG, JPEG, WebP, ICO ou PDF direto no navegador, com ajuste de qualidade e tamanho.',
-    image: conversorImagensImg,
+    image: conversorImagensCapa,
   },
   {
     to: '/ferramentas/paleta-cores',
@@ -90,7 +90,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Gerador de Paletas de Cores',
     subtitle:
       'Crie paletas harmoniosas a partir de uma cor base, veja os valores em RGB ou CMYK, copie com um clique e baixe em PNG.',
-    image: paletaCoresImg,
+    image: paletaCoresCapa,
   },
   {
     to: '/ferramentas/upscale-imagens',
@@ -98,7 +98,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Upscale de Imagens',
     subtitle:
       'Aumente a resolução de fotos e logotipos em 2x ou 4x com máxima nitidez e baixe em PNG sem perdas, direto no navegador.',
-    image: upscaleImagemImg,
+    image: upscaleImagensCapa,
   },
   {
     to: '/ferramentas/correcao-imagens',
@@ -106,7 +106,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Correção de Imagens',
     subtitle:
       'Melhore fotos escuras, amareladas ou sem contraste com um clique (ou ajuste brilho, contraste e saturação) e baixe em PNG sem perdas.',
-    image: correcaoImagemImg,
+    image: correcaoImagensCapa,
   },
   {
     to: '/ferramentas/mockup-3d',
@@ -114,7 +114,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Mockup 3D',
     subtitle:
       'Veja sua arte impressa em 3D antes de mandar para produção: cartão de visita, panfleto A5 ou tag 7×7, com acabamento e cenário, direto no navegador.',
-    image: mockup3dImg,
+    image: mockup3dCapa,
   },
   {
     to: '/ferramentas/cortar-imagem',
@@ -122,7 +122,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Cortar Imagem',
     subtitle:
       'Recorte fotos e artes com as alças dos cantos ou digitando o tamanho exato em pixels, com proporções prontas (1:1, 4:3, 16:9), e baixe em PNG direto no navegador.',
-    image: cortarImagemImg,
+    image: cortarImagemCapa,
   },
   {
     to: '/ferramentas/vetorizacao-imagem',

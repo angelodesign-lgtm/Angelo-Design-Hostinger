@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="367" height="500" viewBox="0 0 367 500" role="img" aria-label="Correção de Imagens">
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2d46c5"/>
+      <stop offset="1" stop-color="#241543"/>
+    </linearGradient>
+  </defs>
+  <rect width="367" height="500" fill="url(#fundo)"/>
+  <!-- foto escura (antes) -->
+  <rect x="70" y="252" width="100" height="120" rx="12" fill="#241543" stroke="#ffffff" stroke-opacity="0.4" stroke-width="3"/>
+  <circle cx="100" cy="284" r="11" fill="#ffffff" fill-opacity="0.25"/>
+  <path d="M82 356 Q 114 312, 142 338 T 164 334" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="7" stroke-linecap="round"/>
+  <!-- varinha -->
+  <g transform="rotate(-35 196 300)">
+    <rect x="190" y="252" width="12" height="86" rx="6" fill="#ffffff"/>
+    <rect x="190" y="252" width="12" height="24" rx="6" fill="#f20b98"/>
+  </g>
+  <g stroke="#f20b98" stroke-width="4" stroke-linecap="round">
+    <line x1="232" y1="244" x2="242" y2="234"/>
+    <line x1="248" y1="266" x2="260" y2="260"/>
+    <line x1="222" y1="270" x2="212" y2="262"/>
+  </g>
+  <!-- foto clara (depois) -->
+  <rect x="240" y="252" width="100" height="120" rx="12" fill="#ffffff"/>
+  <circle cx="270" cy="284" r="11" fill="#2d46c5"/>
+  <path d="M252 356 Q 284 312, 312 338 T 334 334" fill="none" stroke="#2d46c5" stroke-width="7" stroke-linecap="round"/>
+  <text x="183.5" y="120" font-family="Arial, Helvetica, sans-serif" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle">Correção</text>
+  <text x="183.5" y="164" font-family="Arial, Helvetica, sans-serif" font-size="38" font-weight="900" fill="#ffffff" text-anchor="middle">de Imagens</text>
+  <rect x="112" y="184" width="143" height="6" rx="3" fill="#f20b98"/>
+  <text x="183.5" y="460" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" fill="#ffffff" fill-opacity="0.9" text-anchor="middle">Cores e luz com um clique</text>
+</svg>
