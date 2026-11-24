@@ -35,7 +35,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     Promise.all([
-      ordersService.list(),
+      ordersService.listAll(),
       inventoryService.list(),
       payablesService.list(),
       customersService.list(),

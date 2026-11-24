@@ -109,7 +109,7 @@ export default function DocumentsPage() {
   // Importe preguiçoso para evitar ciclo: ordersService vive em services/store.
   async function ordersServiceList(): Promise<Order[]> {
     const { ordersService } = await import('@/services/store')
-    return ordersService.list()
+    return ordersService.listAll()
   }
 
   const selectedOrder = useMemo(

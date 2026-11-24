@@ -22,7 +22,7 @@ export default function CustomersPage() {
   const [selected, setSelected] = useState<UserProfile | null>(null)
   const [search, setSearch] = useState('')
   useEffect(() => {
-    Promise.all([customersService.list(), ordersService.list()])
+    Promise.all([customersService.list(), ordersService.listAll()])
       .then(([users, ordersData]) => {
         setCustomers(users.filter((user) => user.role !== 'admin'))
         setOrders(ordersData)

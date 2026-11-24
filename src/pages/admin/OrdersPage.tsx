@@ -61,8 +61,11 @@ export default function OrdersPage() {
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
+    // O painel lê orders COMPLETO (com e sem arquivados): as abas internas
+    // "Pedidos" e "Arquivados" filtram por order.archived; Dashboard,
+    // Financeiro, Clientes e Documentos também continuam lendo tudo.
     ordersService
-      .list()
+      .listAll()
       .then(setOrders)
       .finally(() => setLoading(false))
   }, [])

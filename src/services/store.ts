@@ -161,7 +161,19 @@ export const cartService = {
 }
 
 export const ordersService = {
-  list: () => pb.collection('orders').getFullList<Order>({ sort: '-created' }),
+  // Área do cliente: sem os arquivados (ficam na aba "Arquivados" de Minha
+  // conta). O painel usa listAll (orders completo) ou listArchived.
+  list: () =>
+    pb.collection('orders').getFullList<Order>({
+      sort: '-created',
+      filter: pb.filter('archived != {:archived}', { archived: true }),
+    }),
+  listAll: () => pb.collection('orders').getFullList<Order>({ sort: '-created' }),
+  listArchived: () =>
+    pb.collection('orders').getFullList<Order>({
+      sort: '-created',
+      filter: pb.filter('archived = {:archived}', { archived: true }),
+    }),
   update: (id: string, data: Partial<Order>) => pb.collection('orders').update<Order>(id, data),
   // Arquivar/desarquivar é só organização visual do painel: muda o campo
   // `archived`, nunca o status de pagamento/produção nem o financeiro.

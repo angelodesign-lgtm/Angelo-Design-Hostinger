@@ -376,6 +376,9 @@ export interface Order {
   created: string
   updated: string
   archived: boolean
+  // Data em que o pedido foi arquivado (rotina automática de 30 dias ou
+  // arquivamento manual do dono); base da exclusão automática de 3 meses.
+  archived_at?: string
 }
 
 export interface Coupon {

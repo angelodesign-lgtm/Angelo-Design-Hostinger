@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
   AlertTriangle,
+  Archive,
   Box,
   CheckCircle2,
   Eye,
@@ -12,7 +13,6 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
-  MessageCircle,
   PackageCheck,
   Pencil,
   Save,
@@ -24,31 +24,15 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useCart } from '@/contexts/CartContext'
 import { ordersService } from '@/services/store'
 import type { Address, Order } from '@/lib/types'
-import {
-  date,
-  errorMessage,
-  money,
-  orderStatusLabel,
-  paymentStatusClass,
-  paymentStatusLabel,
-  normalizeWhatsApp,
-  qty,
-} from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { errorMessage, money } from '@/lib/format'
 import { LoadingState } from '@/components/LoadingState'
 import { EmptyState } from '@/components/EmptyState'
 import { PageIntro } from '@/components/PageIntro'
+import { OrderAccordionList } from '@/components/account/OrderAccordionList'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,6 +51,7 @@ export default function AccountPage() {
   const { toast } = useToast()
   const { clearCart } = useCart()
   const [orders, setOrders] = useState<Order[]>([])
+  const [archivedOrders, setArchivedOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -98,9 +83,13 @@ export default function AccountPage() {
   const [changingEmail, setChangingEmail] = useState(false)
 
   useEffect(() => {
-    ordersService
-      .list()
-      .then(setOrders)
+    // A aba "Meus pedidos" mostra só os não arquivados; os arquivados (rotina
+    // automática de 30 dias) ficam na aba "Arquivados".
+    Promise.all([ordersService.list(), ordersService.listArchived()])
+      .then(([active, archived]) => {
+        setOrders(active)
+        setArchivedOrders(archived)
+      })
       .catch((error) =>
         toast({
           variant: 'destructive',
@@ -244,7 +233,7 @@ export default function AccountPage() {
       toast({
         variant: 'destructive',
         title: 'E-mail idêntico',
-        description: 'O novo e-mail deve ser diferente do seu e-mail atual.',
+        description: 'O novo e-mail de login deve ser diferente do seu e-mail atual.',
       })
       return
     }
@@ -304,14 +293,7 @@ export default function AccountPage() {
     }
   }
 
-  const whatsappOrder = (order: Order) => {
-    const lines = [
-      `Olá, Angelo Design! Gostaria de falar sobre o pedido ${order.order_number}.`,
-      `Total: ${money(order.total)}`,
-      `Status: ${orderStatusLabel[order.status]}`,
-    ]
-    return `https://wa.me/${normalizeWhatsApp('(64) 9 9264-2950')}?text=${encodeURIComponent(lines.join('\n'))}`
-  }
+  const totalOrders = useMemo(() => orders.length + archivedOrders.length, [orders, archivedOrders])
 
   return (
     <>
@@ -342,7 +324,7 @@ export default function AccountPage() {
               <ShoppingBag className="h-5 w-5" />
             </span>
             <p className="mt-4 text-sm text-muted-foreground">Total de pedidos</p>
-            <strong className="font-display text-2xl">{orders.length}</strong>
+            <strong className="font-display text-2xl">{totalOrders}</strong>
           </div>
           <div className="rounded-3xl border border-border/70 bg-white p-5 shadow-sm">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-orange-100 text-orange-600">
@@ -364,6 +346,18 @@ export default function AccountPage() {
               Meus pedidos
             </TabsTrigger>
             <TabsTrigger
+              value="archived"
+              className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
+            >
+              <Archive className="mr-1 h-3.5 w-3.5 sm:mr-2 sm:h-4 sm:w-4" />
+              Arquivados
+              {archivedOrders.length > 0 && (
+                <span className="ml-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground sm:ml-2">
+                  {archivedOrders.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
               value="profile"
               className="rounded-lg px-2 text-xs whitespace-nowrap sm:px-5 sm:text-sm"
             >
@@ -382,113 +376,39 @@ export default function AccountPage() {
             ) : orders.length === 0 ? (
               <EmptyState
                 icon={Box}
-                title="Você ainda não fez nenhum pedido"
+                title="Você ainda fez nenhum pedido"
                 description="Quando fizer sua primeira compra, poderá acompanhar cada etapa aqui."
                 actionLabel="Explorar a loja"
                 onAction={() => window.location.assign('/loja')}
               />
             ) : (
-              <Accordion type="single" collapsible className="space-y-4">
-                {orders.map((order) => (
-                  <AccordionItem
-                    key={order.id}
-                    value={order.id}
-                    className="overflow-hidden rounded-3xl border border-border/70 bg-white px-5 shadow-sm"
-                  >
-                    <AccordionTrigger className="hover:no-underline">
-                      <div className="flex flex-1 flex-col gap-3 text-left sm:flex-row sm:items-center sm:justify-between sm:pr-5">
-                        <div>
-                          <p className="font-display font-bold">{order.order_number}</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {date(order.created, true)} •{' '}
-                            {order.items.reduce((sum, item) => sum + item.quantity, 0)} itens
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Destaque colorido do status de PAGAMENTO (cor por
-                              tipo); o status do pedido vira só um texto simples. */}
-                          <Badge
-                            className={cn(
-                              'border-0 font-semibold',
-                              paymentStatusClass(order.payment_status),
-                            )}
-                          >
-                            {paymentStatusLabel[order.payment_status]}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            Pedido: {orderStatusLabel[order.status]}
-                          </span>
-                          <strong className="ml-2">{money(order.total)}</strong>
-                        </div>
-                      </div>
-                    </AccordionTrigger>
-                    <AccordionContent>
-                      <div className="border-t border-border py-5">
-                        <div className="space-y-3">
-                          {order.items.map((item) => (
-                            <div
-                              key={`${item.product_id}:${item.options?.map((option) => option.value).join('-') ?? ''}`}
-                              className="flex items-center gap-3"
-                            >
-                              <img
-                                src={item.image_url}
-                                alt=""
-                                className="h-14 w-14 rounded-xl object-cover"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold">
-                                  {qty(item.quantity)}x {item.name}
-                                  {item.unit_type === 'metro' && item.measurement && (
-                                    <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
-                                      {item.measurement} {item.unit_label || 'm'}
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="truncate text-xs text-muted-foreground">
-                                  {(item.options ?? [])
-                                    .filter((option) => option.label && option.value)
-                                    .map((option) =>
-                                      option.price
-                                        ? `${option.label}: ${option.value} (+${money(option.price)})`
-                                        : `${option.label}: ${option.value}`,
-                                    )
-                                    .join(' • ')}
-                                </p>
-                              </div>
-                              <span className="text-sm">{money(item.line_total)}</span>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="text-xs text-muted-foreground">
-                            Cashback desta compra:{' '}
-                            <strong className="text-primary">{money(order.cashback_earned)}</strong>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button asChild size="sm" variant="outline" className="rounded-full">
-                              <a href={whatsappOrder(order)} target="_blank" rel="noreferrer">
-                                <MessageCircle className="mr-2 h-4 w-4" />
-                                Falar sobre o pedido
-                              </a>
-                            </Button>
-                            {order.status === 'cancelado' && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="rounded-full text-red-600 hover:bg-red-50 hover:text-red-700"
-                                onClick={() => setDeleteTarget(order)}
-                              >
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Excluir pedido
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
+              <OrderAccordionList
+                orders={orders}
+                allowDelete
+                onRequestDelete={(order) => setDeleteTarget(order)}
+              />
+            )}
+          </TabsContent>
+          <TabsContent value="archived" className="mt-6 space-y-5">
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <p>
+                <strong>
+                  Pedidos arquivados a mais de 3 meses serão excluídos automaticamente
+                </strong>{' '}
+                pela loja. Eles continuam visíveis aqui com a data em que foram feitos.
+              </p>
+            </div>
+            {loading ? (
+              <LoadingState label="Buscando seus pedidos arquivados..." />
+            ) : archivedOrders.length === 0 ? (
+              <EmptyState
+                icon={Box}
+                title="Nenhum pedido arquivado"
+                description="Pedidos com mais de 30 dias aparecem aqui automaticamente."
+              />
+            ) : (
+              <OrderAccordionList orders={archivedOrders} />
             )}
           </TabsContent>
           <TabsContent value="profile" className="mt-6">
@@ -763,7 +683,6 @@ export default function AccountPage() {
                         id="account-confirm-password"
                         type={showNewPassword ? 'text' : 'password'}
                         required
-                        minLength={8}
                         value={passwordData.confirmPassword}
                         onChange={(e) =>
                           setPasswordData({ ...passwordData, confirmPassword: e.target.value })
