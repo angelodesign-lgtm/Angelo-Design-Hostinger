@@ -75,18 +75,29 @@ export interface ProductVariantOptionType {
   // Quando true, a loja exige ao menos uma opção deste tipo escolhida antes de
   // adicionar ao carrinho (validação no cliente; sem migrar dados).
   required?: boolean
+  // 'single' (escolha única, padrão — inclui variações salvas sem o campo) ou
+  // 'multiple' (o cliente marca várias opções desta variação).
+  type?: ProductVariantOptionMode
 }
+
+export type ProductVariantOptionMode = 'single' | 'multiple'
 
 // Aceita o formato legado (array de strings, v0.0.60) e normaliza para o atual
 // com preço por opção — produtos salvos antes da feature continuam funcionando.
 export function normalizeVariantOptions(value: unknown): ProductVariantOptionType[] {
   if (!Array.isArray(value)) return []
   return value.map((type) => {
-    const raw = (type ?? {}) as { label?: unknown; options?: unknown; required?: unknown }
+    const raw = (type ?? {}) as {
+      label?: unknown
+      options?: unknown
+      required?: unknown
+      type?: unknown
+    }
     const rawOptions = Array.isArray(raw.options) ? raw.options : []
     return {
       label: String(raw.label ?? ''),
       required: raw.required === true,
+      type: raw.type === 'multiple' ? 'multiple' : 'single',
       options: rawOptions.map((option) => {
         if (typeof option === 'string') return { label: option, price: 0 }
         const obj = (option ?? {}) as { label?: unknown; price?: unknown }

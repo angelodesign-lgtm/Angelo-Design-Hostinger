@@ -188,6 +188,13 @@ routerAdd(
             .trim()
             .slice(0, 120)
           if (!label || !value) continue
+          // Mesma opção enviada duas vezes não soma o adicional em dobro.
+          let duplicate = false
+          for (let d = 0; d < chosenOptions.length; d++) {
+            if (chosenOptions[d].label === label && chosenOptions[d].value === value)
+              duplicate = true
+          }
+          if (duplicate) continue
           let price = 0
           for (let t = 0; t < variantOptions.length; t++) {
             const type = variantOptions[t] || {}
@@ -245,6 +252,29 @@ routerAdd(
               ' em ' +
               product.getString('name') +
               ' para continuar.',
+          )
+      }
+      // Variação de ESCOLHA ÚNICA (type !== 'multiple', inclusive cadastros antigos
+      // sem o campo) aceita no máximo uma opção por pedido.
+      for (let t = 0; t < variantOptions.length; t++) {
+        const singleType = variantOptions[t] || {}
+        if (singleType.type === 'multiple') continue
+        const singleLabel = String(singleType.label || '')
+          .trim()
+          .toLowerCase()
+        if (!singleLabel) continue
+        let picks = 0
+        for (let c = 0; c < chosenOptions.length; c++) {
+          if (
+            String(chosenOptions[c].label || '')
+              .trim()
+              .toLowerCase() === singleLabel
+          )
+            picks++
+        }
+        if (picks > 1)
+          throw new BadRequestError(
+            'Escolha apenas uma opção de ' + String(singleType.label || '') + '.',
           )
       }
       optionExtras = Math.round((optionExtras + Number.EPSILON) * 100) / 100

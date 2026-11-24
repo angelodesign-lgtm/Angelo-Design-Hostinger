@@ -68,6 +68,10 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
   const updateRequired = (index: number, required: boolean) =>
     onChange(options.map((item, current) => (current === index ? { ...item, required } : item)))
 
+  // Alterna a variação entre escolha única (padrão) e múltipla escolha.
+  const updateMode = (index: number, mode: 'single' | 'multiple') =>
+    onChange(options.map((item, current) => (current === index ? { ...item, type: mode } : item)))
+
   const addOption = (index: number) =>
     onChange(
       options.map((item, current) =>
@@ -154,6 +158,15 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
             <Button size="sm" variant="outline" onClick={() => addOption(index)}>
               <Plus className="mr-1.5 h-4 w-4" />
               Adicionar opção
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mb-0.5"
+              aria-label={`Tornar ${type.label || 'variação'} de ${type.type === 'multiple' ? 'escolha única' : 'múltipla escolha'}`}
+              onClick={() => updateMode(index, type.type === 'multiple' ? 'single' : 'multiple')}
+            >
+              {type.type === 'multiple' ? 'Múltipla escolha' : 'Escolha única'}
             </Button>
             <label className="flex cursor-pointer items-center gap-2 pb-1.5">
               <Checkbox

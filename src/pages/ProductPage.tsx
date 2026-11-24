@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { ChosenVariantOption, Product } from '@/lib/types'
 import { normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
 import { productsService } from '@/services/store'
@@ -160,13 +161,18 @@ export default function ProductPage() {
   // Marca/desmarca a opção de um tipo de variação (checkbox): marcar várias
   // opções do MESMO tipo é permitido — cada uma entra como escolha própria e
   // os adicionais são somados. Clicar de novo desmarca (remove da soma).
-  const toggleOption = (typeLabel: string, optionLabel: string) =>
+  // Escolha única: selecionar uma opção substitui a anterior do mesmo tipo.
+  const toggleOption = (typeLabel: string, optionLabel: string, multiple = true) =>
     setChosenOptions((current) => {
       const next = { ...current }
       const list = next[typeLabel] ?? []
-      const updated = list.includes(optionLabel)
-        ? list.filter((value) => value !== optionLabel)
-        : [...list, optionLabel]
+      const updated = !multiple
+        ? list.includes(optionLabel)
+          ? []
+          : [optionLabel]
+        : list.includes(optionLabel)
+          ? list.filter((value) => value !== optionLabel)
+          : [...list, optionLabel]
       if (updated.length > 0) next[typeLabel] = updated
       else delete next[typeLabel]
       return next
@@ -548,6 +554,9 @@ export default function ProductPage() {
                                 obrigatória
                               </span>
                             )}
+                            <span className="ml-1.5 text-[10px] font-medium text-muted-foreground">
+                              {type.type === 'multiple' ? '(várias opções)' : '(uma opção)'}
+                            </span>
                           </Label>
                           {chosen.length > 0 && (
                             <button
@@ -559,24 +568,45 @@ export default function ProductPage() {
                             </button>
                           )}
                         </div>
-                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
-                          {type.options.map((option) => {
-                            const isSelected = chosen.includes(option.label)
-                            return (
+                        {type.type === 'multiple' ? (
+                          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5">
+                            {type.options.map((option) => {
+                              const isSelected = chosen.includes(option.label)
+                              return (
+                                <label
+                                  key={option.label}
+                                  className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground"
+                                >
+                                  <Checkbox
+                                    checked={isSelected}
+                                    onCheckedChange={() => toggleOption(type.label, option.label)}
+                                    aria-label={`${type.label}: ${option.label}`}
+                                  />
+                                  {option.label}
+                                </label>
+                              )
+                            })}
+                          </div>
+                        ) : (
+                          <RadioGroup
+                            value={chosen[0] ?? ''}
+                            onValueChange={(value) => toggleOption(type.label, value, false)}
+                            className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5"
+                          >
+                            {type.options.map((option) => (
                               <label
                                 key={option.label}
                                 className="flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground"
                               >
-                                <Checkbox
-                                  checked={isSelected}
-                                  onCheckedChange={() => toggleOption(type.label, option.label)}
+                                <RadioGroupItem
+                                  value={option.label}
                                   aria-label={`${type.label}: ${option.label}`}
                                 />
                                 {option.label}
                               </label>
-                            )
-                          })}
-                        </div>
+                            ))}
+                          </RadioGroup>
+                        )}
                       </div>
                     )
                   })}
@@ -585,7 +615,7 @@ export default function ProductPage() {
                       ? `Atenção: você precisa escolher ao menos uma opção de ${missingRequired
                           .map((label) => `"${label}"`)
                           .join(', ')} antes de adicionar ao carrinho.`
-                      : 'Opcional — marque quantas opções quiser (inclusive várias do mesmo tipo); os valores de todas as marcadas são somados no total. Clicar de novo desmarca.'}
+                      : 'Opcional — variações de uma opção aceitam só uma escolha; as de várias opções aceitam marcar quantas quiser. Os adicionais de todas as escolhidas entram no total.'}
                   </p>
                 </div>
               )}
