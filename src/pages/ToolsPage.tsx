@@ -28,6 +28,9 @@ import { cn } from '@/lib/utils'
 import calculadoraFolhaImg from '@/assets/01-calculadora-aproveitamento-folha-7163b.png'
 import geradorQrImg from '@/assets/02-gerador-qr-code-7c698.png'
 import removedorFundoImg from '@/assets/03-removedor-de-fundo-b31a4.png'
+import conversorImagensImg from '@/assets/04-conversor-de-imagens-b5fbb.png'
+import paletaCoresImg from '@/assets/05-gerador-paleta-de-cores-5fdc1.png'
+import upscaleImagemImg from '@/assets/06-upscale-de-imagem-334e2.png'
 
 /**
  * Catálogo das Ferramentas Grátis. Cada ferramenta é um card que leva à sua própria área.
@@ -74,6 +77,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Conversor de Imagens',
     subtitle:
       'Converta suas imagens para PNG, JPEG, WebP, ICO ou PDF direto no navegador, com ajuste de qualidade e tamanho.',
+    image: conversorImagensImg,
   },
   {
     to: '/ferramentas/paleta-cores',
@@ -81,6 +85,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Gerador de Paletas de Cores',
     subtitle:
       'Crie paletas harmoniosas a partir de uma cor base, veja os valores em RGB ou CMYK, copie com um clique e baixe em PNG.',
+    image: paletaCoresImg,
   },
   {
     to: '/ferramentas/upscale-imagens',
@@ -88,6 +93,7 @@ const TOOLS: ToolDefinition[] = [
     title: 'Upscale de Imagens',
     subtitle:
       'Aumente a resolução de fotos e logotipos em 2x ou 4x com máxima nitidez e baixe em PNG sem perdas, direto no navegador.',
+    image: upscaleImagemImg,
   },
   {
     to: '/ferramentas/correcao-imagens',
