@@ -55,17 +55,19 @@ export default function App() {
                   <Route index element={<HomePage />} />
                   <Route path="loja" element={<ShopPage />} />
                   <Route path="ferramentas" element={<ToolsPage />} />
-                  <Route
-                    path="ferramentas/aproveitamento-folhas"
-                    element={<SheetYieldCalculator />}
-                  />
-                  <Route path="ferramentas/gerador-qr-code" element={<QrCodeGenerator />} />
-                  <Route path="ferramentas/removedor-fundo" element={<BackgroundRemover />} />
-                  <Route path="ferramentas/conversor-imagens" element={<ImageConverter />} />
-                  <Route path="ferramentas/paleta-cores" element={<ColorPaletteGenerator />} />
-                  <Route path="ferramentas/upscale-imagens" element={<ImageUpscaler />} />
-                  <Route path="ferramentas/correcao-imagens" element={<ImageCorrector />} />
-                  <Route path="ferramentas/mockup-3d" element={<Mockup3DGenerator />} />
+                  <Route element={<ProtectedRoute />}>
+                    <Route
+                      path="ferramentas/aproveitamento-folhas"
+                      element={<SheetYieldCalculator />}
+                    />
+                    <Route path="ferramentas/gerador-qr-code" element={<QrCodeGenerator />} />
+                    <Route path="ferramentas/removedor-fundo" element={<BackgroundRemover />} />
+                    <Route path="ferramentas/conversor-imagens" element={<ImageConverter />} />
+                    <Route path="ferramentas/paleta-cores" element={<ColorPaletteGenerator />} />
+                    <Route path="ferramentas/upscale-imagens" element={<ImageUpscaler />} />
+                    <Route path="ferramentas/correcao-imagens" element={<ImageCorrector />} />
+                    <Route path="ferramentas/mockup-3d" element={<Mockup3DGenerator />} />
+                  </Route>
                   <Route path="produto/:slug" element={<ProductPage />} />
                   <Route path="p/:slug" element={<ProductPage />} />
                   <Route path="carrinho" element={<CartPage />} />

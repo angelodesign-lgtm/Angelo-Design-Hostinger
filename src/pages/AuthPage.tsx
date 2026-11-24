@@ -207,7 +207,13 @@ export default function AuthPage() {
                 Entre ou crie sua conta para continuar.
               </p>
             </div>
-            <Tabs defaultValue="login">
+            <Tabs
+              defaultValue={
+                (location.state as { tab?: string } | null)?.tab === 'register'
+                  ? 'register'
+                  : 'login'
+              }
+            >
               <TabsList className="grid h-12 w-full grid-cols-2 rounded-xl bg-muted">
                 <TabsTrigger value="login" className="rounded-lg">
                   Entrar
