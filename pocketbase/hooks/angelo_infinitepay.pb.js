@@ -349,6 +349,260 @@ routerAdd(
           settings.getFloat('minimum_order').toFixed(2).replace('.', ','),
       )
 
+    // ===== Frete e entrega — RECALCULADO no servidor ========================
+    // Mesma lógica da rota de cotação em angelo_shipping.pb.js (e do checkout
+    // do Mercado Pago): o navegador envia só a ESCOLHA (method/cep/endereço/
+    // quoteId); o preço vem SEMPRE das zonas cadastradas (shipping_zones), do
+    // store_settings ou da API do Melhor Envio — nunca do valor enviado pelo
+    // cliente.
+    const shippingBody = body.shipping && typeof body.shipping === 'object' ? body.shipping : {}
+    const shippingMethodIn = String(shippingBody.method || '').trim()
+    const shippingCepIn = String(shippingBody.cep || '').replace(/\D/g, '')
+    const anyShippingEnabled =
+      settings.getBool('shipping_pickup_enabled') ||
+      settings.getBool('shipping_local_enabled') ||
+      settings.getBool('shipping_melhor_envio_enabled')
+
+    let shippingRounded = 0
+    let shippingLabel = ''
+    let shippingZoneName = ''
+    let shippingQuoteJson = null
+    let shippingAddressText = ''
+
+    if (shippingMethodIn !== '') {
+      if (!anyShippingEnabled)
+        throw new BadRequestError('Esta loja não está oferecendo entrega no momento')
+
+      if (shippingMethodIn === 'pickup') {
+        if (!settings.getBool('shipping_pickup_enabled'))
+          throw new BadRequestError('A retirada na loja não está disponível')
+        shippingLabel = 'Retirada na loja'
+        shippingRounded = 0
+        shippingAddressText = String(settings.getString('shipping_pickup_address') || '')
+          .trim()
+          .slice(0, 300)
+      } else if (shippingMethodIn === 'local') {
+        if (!settings.getBool('shipping_local_enabled'))
+          throw new BadRequestError('A entrega local não está disponível')
+        if (shippingCepIn.length !== 8)
+          throw new BadRequestError('Informe um CEP válido com 8 dígitos para a entrega local')
+        shippingAddressText = String(shippingBody.address || '')
+          .trim()
+          .slice(0, 300)
+
+        // Faixa vencedora: a de MENOR preço que atende este CEP/bairro/cidade.
+        let zoneRows = []
+        try {
+          zoneRows = e.app.findRecordsByFilter('shipping_zones', 'active = true', 'price', 200, 0)
+        } catch (_) {}
+        let districtIn = String(shippingBody.district || '')
+          .trim()
+          .toLowerCase()
+        let cityIn = String(shippingBody.city || '')
+          .trim()
+          .toLowerCase()
+        if (!districtIn && shippingBody.address)
+          districtIn = String(shippingBody.address).trim().toLowerCase()
+        let best = null
+        let bestPrice = -1
+        for (let i = 0; i < zoneRows.length; i++) {
+          const z = zoneRows[i]
+          const cepStart = z.getString('cep_start').replace(/\D/g, '')
+          const cepEnd = z.getString('cep_end').replace(/\D/g, '')
+          const zDistrict = z.getString('district').trim().toLowerCase()
+          const zCity = z.getString('city').trim().toLowerCase()
+          let match = false
+          if (cepStart.length === 8 && cepEnd.length === 8) {
+            match = shippingCepIn >= cepStart && shippingCepIn <= cepEnd
+          } else if (zDistrict && districtIn && districtIn.indexOf(zDistrict) !== -1) {
+            match = true
+          } else if (zCity && cityIn && cityIn.indexOf(zCity) !== -1) {
+            match = true
+          } else if (!cepStart && !cepEnd && !zDistrict && !zCity) {
+            // Faixa sem nenhum critério: atende qualquer localidade.
+            match = true
+          }
+          if (!match) continue
+          const price = z.getFloat('price')
+          if (bestPrice < 0 || price < bestPrice) {
+            best = z
+            bestPrice = price
+          }
+        }
+
+        if (best) {
+          shippingZoneName = best.getString('name')
+          const price = best.getFloat('price')
+          const freeFrom = best.getFloat('free_from')
+          // Regra de GRÁTIS: faixa com preço 0 ou pedido >= free_from da faixa
+          // (mesma base usada na cotação exibida no checkout: subtotal pós-cupom).
+          if (price <= 0 || (freeFrom > 0 && afterCoupon >= freeFrom)) {
+            shippingRounded = 0
+            shippingLabel = 'Entrega grátis'
+          } else {
+            shippingRounded = Math.round((price + Number.EPSILON) * 100) / 100
+            shippingLabel = 'Entrega local — ' + shippingZoneName
+          }
+        } else {
+          // Sem faixa: cai no preço fixo da Entrega Local (se houver).
+          const localPrice = settings.getFloat('shipping_local_price')
+          if (localPrice > 0) {
+            shippingRounded = Math.round((localPrice + Number.EPSILON) * 100) / 100
+            shippingLabel = 'Entrega local'
+          } else {
+            shippingRounded = 0
+            shippingLabel = 'Entrega grátis'
+          }
+        }
+      } else if (shippingMethodIn === 'melhor_envio') {
+        if (!settings.getBool('shipping_melhor_envio_enabled'))
+          throw new BadRequestError('O Melhor Envio não está disponível')
+        if (shippingCepIn.length !== 8)
+          throw new BadRequestError('Informe um CEP válido com 8 dígitos para o envio')
+        const quoteIdIn = String(shippingBody.quoteId || '').trim()
+        if (!quoteIdIn) throw new BadRequestError('Escolha uma opção de envio do Melhor Envio')
+
+        const envToken = String($os.getenv('MELHOR_ENVIO_TOKEN') || '').trim()
+        const token = envToken || String(settings.getString('melhor_envio_token') || '').trim()
+        if (!token)
+          throw new BadRequestError(
+            'O Melhor Envio não está configurado no servidor. Escolha outra opção de entrega.',
+          )
+        const isSandbox = /^test_|_test$/i.test(token) || token.indexOf('sandbox') !== -1
+        const apiUrl = isSandbox
+          ? 'https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate'
+          : 'https://www.melhorenvio.com.br/api/v2/me/shipment/calculate'
+        let originCep = String(settings.getString('shipping_pickup_address') || '').replace(
+          /\D/g,
+          '',
+        )
+        if (originCep.length !== 8)
+          throw new BadRequestError(
+            'Cadastre o CEP de origem da loja no endereço de retirada (Configurações → Frete e Entrega).',
+          )
+
+        const payloadProducts = []
+        for (let i = 0; i < items.length; i++) {
+          payloadProducts.push({
+            id: String(i + 1),
+            width: Math.max(1, Number(items[i].width || 10)),
+            height: Math.max(1, Number(items[i].height || 10)),
+            length: 15,
+            weight: 0.3,
+            insurance_value: Math.max(0, Number(items[i].line_total || 0)),
+            quantity: Math.max(1, Math.round(Number(items[i].quantity || 1))),
+          })
+        }
+
+        let meResponse
+        try {
+          meResponse = $http.send({
+            url:
+              apiUrl +
+              '?from=' +
+              encodeURIComponent(originCep) +
+              '&to=' +
+              encodeURIComponent(shippingCepIn),
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + token,
+              'User-Agent': 'AngeloDesign/1.0',
+            },
+            body: JSON.stringify({
+              from: { postal_code: originCep },
+              to: { postal_code: shippingCepIn },
+              products: payloadProducts,
+            }),
+            timeout: 25,
+          })
+        } catch (meNetworkError) {
+          console.error('Melhor Envio infinitepay recalc failed', meNetworkError)
+          throw new BadRequestError(
+            'Não foi possível confirmar o frete do Melhor Envio agora. Tente novamente.',
+          )
+        }
+        if (
+          meResponse.statusCode < 200 ||
+          meResponse.statusCode >= 300 ||
+          !meResponse.json ||
+          !Array.isArray(meResponse.json)
+        ) {
+          console.error(
+            'Melhor Envio infinitepay recalc error',
+            meResponse.statusCode,
+            meResponse.raw,
+          )
+          throw new BadRequestError(
+            'O Melhor Envio não confirmou a cotação escolhida. Recalcule o frete e tente novamente.',
+          )
+        }
+
+        // O preço vem SEMPRE da resposta da API — nunca do navegador.
+        const meRaw = meResponse.json
+        let chosen = null
+        for (let i = 0; i < meRaw.length; i++) {
+          const entry = meRaw[i] || {}
+          const price = Number(entry.custom_price != null ? entry.custom_price : entry.price || 0)
+          if (!(price > 0)) continue
+          if (String(entry.id || '') === quoteIdIn) {
+            const company = (entry.company && (entry.company.name || entry.company.real_name)) || ''
+            let days = 0
+            if (entry.delivery_time) days = Math.ceil(Number(entry.delivery_time) / 86400)
+            else if (entry.delivery_range && Number(entry.delivery_range.max) > 0)
+              days = Number(entry.delivery_range.max)
+            chosen = {
+              id: String(entry.id || ''),
+              label: (company ? company + ' — ' : '') + (entry.name || ''),
+              price: Math.round((price + Number.EPSILON) * 100) / 100,
+              days: days,
+            }
+            break
+          }
+        }
+        if (!chosen)
+          throw new BadRequestError(
+            'A opção de envio escolhida não está mais disponível. Recalcule o frete.',
+          )
+
+        shippingRounded = chosen.price
+        shippingLabel = chosen.label
+        shippingQuoteJson = chosen
+
+        // Frete grátis por localidade também se aplica ao Melhor Envio: se o
+        // subtotal atinge o free_from de uma faixa que atende este CEP, zera.
+        let meZoneRows = []
+        try {
+          meZoneRows = e.app.findRecordsByFilter('shipping_zones', 'active = true', 'price', 200, 0)
+        } catch (_) {}
+        for (let i = 0; i < meZoneRows.length; i++) {
+          const z = meZoneRows[i]
+          const cepStart = z.getString('cep_start').replace(/\D/g, '')
+          const cepEnd = z.getString('cep_end').replace(/\D/g, '')
+          const freeFrom = z.getFloat('free_from')
+          const matchesCep =
+            cepStart.length === 8 &&
+            cepEnd.length === 8 &&
+            shippingCepIn >= cepStart &&
+            shippingCepIn <= cepEnd
+          if (matchesCep && freeFrom > 0 && afterCoupon >= freeFrom) {
+            shippingRounded = 0
+            shippingLabel = 'Entrega grátis'
+            shippingZoneName = z.getString('name')
+            break
+          }
+        }
+      } else {
+        throw new BadRequestError('Opção de frete inválida')
+      }
+    } else if (anyShippingEnabled) {
+      // Entrega obrigatória quando há qualquer opção ativa no painel.
+      throw new BadRequestError('Escolha uma opção de entrega para concluir o pedido.')
+    }
+
+    const grandTotal = Math.round((total + shippingRounded + Number.EPSILON) * 100) / 100
+
     const customerName = String(body.customerName || customer.getString('name') || '').trim()
     const customerPhone = String(body.customerPhone || customer.getString('phone') || '').trim()
     const customerEmail = customer.getString('email')
@@ -370,7 +624,8 @@ routerAdd(
     order.set('subtotal', subtotal)
     order.set('discount_amount', couponDiscount)
     order.set('cashback_used', cashbackUsed)
-    order.set('total', total)
+    // Total COBRADO = produtos + frete recalculado no servidor.
+    order.set('total', grandTotal)
     order.set(
       'cashback_earned',
       Math.round(((total * settings.getFloat('cashback_percent')) / 100 + Number.EPSILON) * 100) /
@@ -386,6 +641,14 @@ routerAdd(
         .trim()
         .slice(0, 2000),
     )
+    // Dados de entrega escolhidos no checkout (preço JÁ validado acima).
+    order.set('shipping_method', shippingMethodIn)
+    order.set('shipping_label', shippingLabel)
+    order.set('shipping_price', shippingRounded)
+    order.set('shipping_address', shippingAddressText)
+    order.set('shipping_cep', shippingMethodIn === 'pickup' ? '' : shippingCepIn)
+    order.set('shipping_zone', shippingZoneName)
+    order.set('shipping_quote', shippingQuoteJson)
     e.app.save(order)
 
     // ===== Mensagem do WhatsApp (mesma do checkout do MP) ===================
@@ -424,7 +687,19 @@ routerAdd(
       )
     }
     textLines.push('')
-    textLines.push('Total: R$ ' + total.toFixed(2).replace('.', ','))
+    if (shippingMethodIn) {
+      textLines.push(
+        'Entrega: ' +
+          (shippingLabel || shippingMethodIn) +
+          (shippingRounded > 0
+            ? ' — R$ ' + shippingRounded.toFixed(2).replace('.', ',')
+            : ' — grátis'),
+      )
+      if (shippingAddressText) textLines.push('Endereço: ' + shippingAddressText)
+      if (shippingMethodIn !== 'pickup' && shippingCepIn.length === 8)
+        textLines.push('CEP: ' + shippingCepIn)
+    }
+    textLines.push('Total: R$ ' + grandTotal.toFixed(2).replace('.', ','))
     textLines.push('Pagamento: InfinitePay')
     textLines.push('Cliente: ' + customerName)
     const whatsappUrl =
@@ -438,7 +713,15 @@ routerAdd(
     const backendUrl = String($os.getenv('PB_INSTANCE_URL') || '').replace(/\/$/, '')
 
     // A API aceita os itens em centavos (inteiro); enviamos linha a linha.
+    // O FRETE entra como linha separada no link (preço recalculado no servidor).
     const ipItems = []
+    if (shippingRounded > 0) {
+      ipItems.push({
+        description: String('Frete — ' + (shippingLabel || 'Entrega')).slice(0, 255),
+        price: Math.round((shippingRounded + Number.EPSILON) * 100),
+        quantity: 1,
+      })
+    }
     for (let i = 0; i < items.length; i++) {
       const it = items[i]
       let description = it.name
@@ -526,7 +809,7 @@ routerAdd(
       demo: false,
       orderId: order.id,
       orderNumber: orderNumber,
-      total: total,
+      total: grandTotal,
       paymentUrl: String(checkoutUrl),
       whatsappUrl: whatsappUrl,
     })
