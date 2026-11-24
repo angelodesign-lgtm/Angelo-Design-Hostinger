@@ -279,10 +279,31 @@ routerAdd(
       }
       optionExtras = Math.round((optionExtras + Number.EPSILON) * 100) / 100
 
+      // Regra de preço: se o produto tem QUALQUER variação com preço > 0, cobra-se
+      // SOMENTE variação + adicionais (base_price ignorado — produtos novos são
+      // gravados com base 0). Produto antigo sem nenhuma variação com preço
+      // continua cobrando o base_price. Mesma regra do carrinho (chargeBasePrice).
+      let hasPricedVariant = false
+      for (let t = 0; t < variantOptions.length && !hasPricedVariant; t++) {
+        const typeOptions = Array.isArray(variantOptions[t].options)
+          ? variantOptions[t].options
+          : []
+        for (let k = 0; k < typeOptions.length; k++) {
+          const p =
+            typeof typeOptions[k] === 'object' && typeOptions[k] !== null
+              ? Number(typeOptions[k].price || 0)
+              : 0
+          if (p > 0) {
+            hasPricedVariant = true
+            break
+          }
+        }
+      }
+      const startingPrice = hasPricedVariant ? 0 : product.getFloat('base_price')
+
       // O adicional por opção é um valor fixo POR PEÇA (não multiplicado pela
-      // metragem): entra somado ao preço base do produto.
-      const unitPrice =
-        Math.round((product.getFloat('base_price') + optionExtras + Number.EPSILON) * 100) / 100
+      // metragem): entra somado ao preço de partida do produto.
+      const unitPrice = Math.round((startingPrice + optionExtras + Number.EPSILON) * 100) / 100
 
       // For meter items, lineTotal = (unitPrice * measurement) * quantity
       const effectiveUnitTotal = isMeter

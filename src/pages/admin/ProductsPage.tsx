@@ -9,7 +9,7 @@ import type {
 } from '@/lib/types'
 import { productCategoriesService, productsService } from '@/services/store'
 import { productFileUrl } from '@/lib/productFileUrl'
-import { normalizeProductImages, productPhotoNames } from '@/lib/types'
+import { lowestDisplayPrice, normalizeProductImages, productPhotoNames } from '@/lib/types'
 import { errorMessage, money } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
@@ -211,6 +211,11 @@ export default function ProductsPage() {
         }))
         .filter((type) => type.label && type.options.length > 0),
     }
+    // Preço base saiu do formulário: produtos novos/gravados a partir de agora
+    // ficam com base_price 0 — o preço cobrado é o das variações (a regra de
+    // cobrança soma o base apenas em produto antigo sem nenhuma variação com
+    // preço, então este zero nunca altera produtos existentes).
+    payload.base_price = 0
     // Fotos: array `images` = ordem desejada (a principal primeiro). O
     // saveWithPhotos regrava `images` com os nomes REAIS devolvidos em `photos`
     // e atualiza `image_url` para a principal (og:image e fallback dos antigos).
@@ -372,12 +377,12 @@ export default function ProductsPage() {
                             <span className="block text-xs text-muted-foreground">
                               {product.unit_type === 'metro'
                                 ? product.pricing_type === 'metro_quadrado'
-                                  ? 'Preço por m²'
-                                  : 'Preço por metro'
-                                : 'Preço base'}
+                                  ? 'A partir de (por m²)'
+                                  : 'A partir de (por metro)'
+                                : 'A partir de'}
                             </span>
                             <strong className="text-lg">
-                              {money(product.base_price)}
+                              {money(lowestDisplayPrice(product))}
                               {product.unit_type === 'metro' && (
                                 <span className="text-xs font-normal text-muted-foreground">
                                   /{product.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
@@ -558,16 +563,14 @@ export default function ProductsPage() {
                         Produto por metragem configurado
                       </div>
                       <p className="text-muted-foreground leading-relaxed">
-                        O <strong>Preço base</strong> abaixo passa a representar o{' '}
-                        <strong>
-                          valor por{' '}
-                          {editing.pricing_type === 'metro_quadrado'
-                            ? 'metro quadrado (m²)'
-                            : 'metro linear (m)'}
-                        </strong>
-                        . Na loja, o cliente poderá digitar as dimensões ou metros desejados e o
-                        valor total do pedido será calculado multiplicando a metragem pelo valor do
-                        metro (mais possíveis variações).
+                        Cadastre o <strong>preço por metro</strong> nas variações abaixo — cada
+                        opção de variação é o valor do{' '}
+                        {editing.pricing_type === 'metro_quadrado'
+                          ? 'metro quadrado (m²)'
+                          : 'metro linear (m)'}
+                        . Na loja, o cliente digita as dimensões ou metros desejados e o valor total
+                        do pedido é calculado multiplicando a metragem pelo valor da variação
+                        escolhida (mais possíveis adicionais).
                       </p>
                     </div>
                   </>
@@ -587,24 +590,6 @@ export default function ProductsPage() {
                     value={editing.short_description ?? ''}
                     onChange={(event) => updateField('short_description', event.target.value)}
                   />
-                </div>
-                <div className="space-y-2">
-                  <Label>
-                    {editing.unit_type === 'metro'
-                      ? `Valor por ${editing.pricing_type === 'metro_quadrado' ? 'metro quadrado (m²)' : 'metro linear (m)'} *`
-                      : 'Preço base *'}
-                  </Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={editing.base_price ?? 0}
-                    onChange={(event) => updateField('base_price', Number(event.target.value))}
-                  />
-                  {editing.unit_type === 'metro' && (
-                    <p className="text-[11px] text-muted-foreground">
-                      Cadastre o preço de 1 {editing.pricing_type === 'metro_quadrado' ? 'm²' : 'm'}
-                    </p>
-                  )}
                 </div>
                 <div className="space-y-2">
                   <Label>
@@ -710,10 +695,17 @@ export default function ProductsPage() {
                   }
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <div className="mb-3">
-                  <h3 className="font-display font-bold">Opções de personalização (opcional)</h3>
+                  <h3 className="font-display font-bold">
+                    {editing.unit_type === 'metro'
+                      ? 'Preço por metro (variações)'
+                      : 'Preço por variação'}
+                  </h3>
                   <p className="text-xs text-muted-foreground">
+                    {editing.unit_type === 'metro'
+                      ? 'Cada opção de variação é o valor do metro (m² ou m) cobrado na loja.'
+                      : 'Cada opção de variação é o preço cobrado na loja — não existe mais preço base.'}{' '}
                     Tipos de escolha que o cliente seleciona na loja — ex.: Quantidade, Acabamento,
                     Tamanho, Material ou Cor. Cada tipo tem suas próprias opções. Seguem o tipo de
                     unidade do produto:{' '}

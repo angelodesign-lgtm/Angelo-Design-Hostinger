@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { cartService } from '@/services/store'
 import type { CartItem, ChosenVariantOption, Product } from '@/lib/types'
-import { normalizeProductImages, sumOptionExtras } from '@/lib/types'
+import { chargeBasePrice, normalizeProductImages, sumOptionExtras } from '@/lib/types'
 import { useAuth } from './AuthContext'
 
 interface CartContextValue {
@@ -175,10 +175,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           (!isMeter || Math.abs(Number(item.measurement || 0) - Number(measurement || 0)) < 0.001),
       )
 
-      // unitPrice = preço base + adicionais das opções escolhidas (o adicional
+      // unitPrice = preço de partida (base_price só em produtos antigos sem
+      // nenhuma variação com preço) + preços das opções escolhidas (o adicional
       // entra como valor fixo por peça, mesmo em produtos por m²).
       const extras = sumOptionExtras(product.variant_options, chosen)
-      const baseUnitRate = product.base_price + extras
+      const baseUnitRate = chargeBasePrice(product) + extras
       const effectivePricePerUnit =
         isMeter && measurement
           ? Math.round((baseUnitRate * measurement + Number.EPSILON) * 100) / 100

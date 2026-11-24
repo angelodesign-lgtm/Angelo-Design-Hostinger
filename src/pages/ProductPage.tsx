@@ -19,7 +19,12 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import type { ChosenVariantOption, Product } from '@/lib/types'
-import { lowestDisplayPrice, normalizeVariantOptions, sumOptionExtras } from '@/lib/types'
+import {
+  chargeBasePrice,
+  lowestDisplayPrice,
+  normalizeVariantOptions,
+  sumOptionExtras,
+} from '@/lib/types'
 import { productsService } from '@/services/store'
 import { CategorySidebar, useCategoryTree } from '@/components/shop/CategorySidebar'
 import { useCart } from '@/contexts/CartContext'
@@ -212,12 +217,12 @@ export default function ProductPage() {
   // soma: quando o base é 0/vazio, vale apenas o menor preço de variação.
   const announcedPrice = product ? lowestDisplayPrice(product) : 0
 
-  // Preço REAL da peça (mesma fórmula da cobrança do carrinho): base +
-  // adicionais das opções escolhidas (× metragem, quando for o caso). O base
-  // 0/vazio NÃO é substituído pelo menor preço de variação aqui — o preço da
-  // variação escolhida entra UMA vez só, via optionExtras (antes, ratePerMeter
-  // já valia o menor preço de variação e somava de novo: preço dobrado).
-  const basePrice = Number(product?.base_price ?? 0) || 0
+  // Preço REAL da peça (mesma fórmula da cobrança do carrinho): preço de
+  // partida + adicionais das opções escolhidas (× metragem, quando for o caso).
+  // O preço de partida é chargeBasePrice: com variação precificada o base_price
+  // não entra (é a variação escolhida que É o preço do item, uma vez só, via
+  // optionExtras); produto antigo só com base continua cobrando o base_price.
+  const basePrice = product ? chargeBasePrice(product) : 0
   const itemPrice = useMemo(() => {
     if (!product) return 0
     if (!isMeterProduct) return Math.round((basePrice + optionExtras) * 100) / 100
@@ -425,8 +430,8 @@ export default function ProductPage() {
                 {isMeterProduct
                   ? 'O valor final do item é calculado pela metragem informada abaixo'
                   : optionExtras > 0
-                    ? 'Preço base + adicionais das opções escolhidas'
-                    : 'Preço base — adicionais das opções entram no valor final'}
+                    ? 'Preço das variações escolhidas'
+                    : 'Adicionais das variações entram no valor final'}
               </p>
 
               {/* Seção de cálculo de metragem quando produto for por metro.

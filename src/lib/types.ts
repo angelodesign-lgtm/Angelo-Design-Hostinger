@@ -61,7 +61,8 @@ export interface UserProfile {
 }
 
 // Opção dentro de um tipo de variação personalizada: rótulo exibido na loja e
-// valor adicional (R$) somado ao preço base do produto (0 quando sem adicional).
+// preço (R$) da escolha — em produtos com variação precificada é ele que é
+// cobrado, sem somar o base_price (0 quando sem adicional).
 export interface ProductVariantOption {
   label: string
   price?: number
@@ -113,9 +114,11 @@ export interface ChosenVariantOption {
   price?: number
 }
 
-// Soma os adicionais de preço das opções escolhidas na loja sobre o preço base:
-// para cada escolha, localiza a opção no cadastro do produto e soma seu price.
-// O valor do cliente é sempre revalidado no servidor contra esse mesmo cadastro.
+// Soma os preços das opções escolhidas na loja: para cada escolha, localiza a
+// opção no cadastro do produto e soma seu price. Em produtos com variação
+// precificada, é a variação escolhida que É o preço do item (o base_price não
+// entra — ver chargeBasePrice). O valor do cliente é sempre revalidado no
+// servidor contra esse mesmo cadastro.
 export function sumOptionExtras(
   variantOptions: ProductVariantOptionType[] | undefined,
   chosen: ChosenVariantOption[] | undefined,
@@ -137,26 +140,48 @@ export function sumOptionExtras(
   return Math.round(extras * 100) / 100
 }
 
-// Menor preço exibido ao cliente (card da loja, home e destaque da página do
-// produto): o menor valor cadastrado que NÃO seja zero entre o preço base e os
-// preços das opções das variações. Quando o preço base é 0/vazio, vale o menor
-// preço de variação (também ignorando zeros). Se não existir nenhum valor
-// não-zero cadastrado, mantém o preço base (mesmo que 0 — não há o que mostrar).
+// Alguma variação do produto tem preço > 0? Define a regra de preço do produto:
+// com variação precificada, o base_price é ignorado na exibição e na cobrança.
+export function hasPricedVariantOption(product: {
+  base_price?: number
+  variant_options?: ProductVariantOptionType[] | unknown
+}): boolean {
+  return normalizeVariantOptions(product?.variant_options).some((type) =>
+    type.options.some((option) => (Number(option.price ?? 0) || 0) > 0),
+  )
+}
+
+// Preço de partida da COBRANÇA do item (antes dos preços das opções escolhidas):
+// se o produto tem QUALQUER variação com preço, cobra-se SOMENTE a variação +
+// adicionais (base_price ignorado — produtos novos são gravados com base 0).
+// Produto antigo sem nenhuma variação com preço continua cobrando o base_price.
+export function chargeBasePrice(product: {
+  base_price?: number
+  variant_options?: ProductVariantOptionType[] | unknown
+}): number {
+  if (hasPricedVariantOption(product)) return 0
+  return Number(product?.base_price ?? 0) || 0
+}
+
+// Menor preço exibido ao cliente (card da loja, home, página do produto e
+// ordenação da loja): SOMENTE o menor preço entre as variações com preço > 0 —
+// o base_price é ignorado por completo na exibição. Sem nenhuma variação com
+// preço (produto antigo só com base), cai para o base_price (mesmo que 0 — não
+// há o que mostrar). Nunca é soma de valores.
 export function lowestDisplayPrice(product: {
   base_price?: number
-  variant_options?: ProductVariantOptionType[]
+  variant_options?: ProductVariantOptionType[] | unknown
 }): number {
   const base = Number(product?.base_price ?? 0) || 0
-  const candidates: number[] = []
-  if (base > 0) candidates.push(base)
+  const prices: number[] = []
   for (const type of normalizeVariantOptions(product?.variant_options)) {
     for (const option of type.options) {
       const price = Number(option.price ?? 0) || 0
-      if (price > 0) candidates.push(price)
+      if (price > 0) prices.push(price)
     }
   }
-  if (candidates.length === 0) return base
-  return Math.round(Math.min(...candidates) * 100) / 100
+  if (prices.length === 0) return base
+  return Math.round(Math.min(...prices) * 100) / 100
 }
 
 export type ProductUnitType = 'unidade' | 'metro'
