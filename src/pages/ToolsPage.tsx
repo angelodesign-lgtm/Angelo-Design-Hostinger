@@ -11,6 +11,7 @@ import {
   Scissors,
   Layers3,
   Wand2,
+  Crop,
   type LucideIcon,
 } from 'lucide-react'
 import { PageIntro } from '@/components/PageIntro'
@@ -91,6 +92,13 @@ const TOOLS: ToolDefinition[] = [
     title: 'Mockup 3D',
     subtitle:
       'Veja sua arte impressa em 3D antes de mandar para produção: cartão de visita, panfleto A5 ou tag 7×7, com acabamento e cenário, direto no navegador.',
+  },
+  {
+    to: '/ferramentas/cortar-imagem',
+    icon: Crop,
+    title: 'Cortar Imagem',
+    subtitle:
+      'Recorte fotos e artes com as alças dos cantos ou digitando o tamanho exato em pixels, com proporções prontas (1:1, 4:3, 16:9), e baixe em PNG direto no navegador.',
   },
 ]
 
