@@ -374,6 +374,7 @@ export function ImageCropper() {
                   dragging={dragging}
                   onStartDrag={startDrag}
                   imgRef={imgRef}
+                  showHandles={aspect === 'free'}
                 />
 
                 {/* Tamanho do recorte */}

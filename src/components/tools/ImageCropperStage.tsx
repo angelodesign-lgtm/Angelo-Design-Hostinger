@@ -37,6 +37,8 @@ interface ImageCropperStageProps {
   onStartDrag: (kind: DragKind) => (e: React.PointerEvent) => void
   /** Ref compartilhada da <img>: o pai mede o retângulo dela para converter px de tela. */
   imgRef: React.RefObject<HTMLImageElement | null>
+  /** Mostrar as 8 alças de redimensionamento (só no modo Livre). */
+  showHandles: boolean
 }
 
 /** Bolinha branca de alça (usada em cantos e laterais). */
@@ -59,6 +61,7 @@ export function ImageCropperStage({
   dragging,
   onStartDrag,
   imgRef,
+  showHandles,
 }: ImageCropperStageProps) {
   // Os listeners globais acompanham o ponteiro mesmo fora da imagem (mouse e toque).
   useEffect(() => {
@@ -113,43 +116,47 @@ export function ImageCropperStage({
               {cropWidth} × {cropHeight} px
             </span>
 
-            {/* Alças dos 4 cantos */}
-            {CORNERS.map((corner) => (
-              <button
-                key={corner}
-                type="button"
-                aria-label={`Alça do canto ${corner.toUpperCase()}`}
-                onPointerDown={onStartDrag(corner)}
-                className={cn(
-                  'absolute z-10 flex h-6 w-6 touch-none items-center justify-center rounded-full border-[3px] border-primary bg-white/90 shadow-md transition hover:scale-110',
-                  CORNER_CLASS[corner],
-                  activeCorner && 'opacity-0',
-                )}
-              />
-            ))}
+            {/* Alças dos 4 cantos (visíveis só no modo Livre) */}
+            {showHandles &&
+              CORNERS.map((corner) => (
+                <button
+                  key={corner}
+                  type="button"
+                  aria-label={`Alça do canto ${corner.toUpperCase()}`}
+                  onPointerDown={onStartDrag(corner)}
+                  className={cn(
+                    'absolute z-10 flex h-6 w-6 touch-none items-center justify-center rounded-full border-[3px] border-primary bg-white/90 shadow-md transition hover:scale-110',
+                    CORNER_CLASS[corner],
+                    activeCorner && 'opacity-0',
+                  )}
+                />
+              ))}
 
-            {/* Alças no meio das 4 laterais — redimensionam em um eixo só */}
-            {EDGES.map((edge) => (
-              <button
-                key={edge}
-                type="button"
-                aria-label={`Alça da lateral ${EDGE_LABEL[edge]}`}
-                onPointerDown={onStartDrag(edge)}
-                className={cn(
-                  'absolute z-10 flex touch-none items-center justify-center rounded-full bg-transparent transition hover:scale-110',
-                  EDGE_CLASS[edge],
-                  activeEdge && 'opacity-0',
-                )}
-              >
-                <HandleDot />
-              </button>
-            ))}
+            {/* Alças no meio das 4 laterais — redimensionam em um eixo só (só no modo Livre) */}
+            {showHandles &&
+              EDGES.map((edge) => (
+                <button
+                  key={edge}
+                  type="button"
+                  aria-label={`Alça da lateral ${EDGE_LABEL[edge]}`}
+                  onPointerDown={onStartDrag(edge)}
+                  className={cn(
+                    'absolute z-10 flex touch-none items-center justify-center rounded-full bg-transparent transition hover:scale-110',
+                    EDGE_CLASS[edge],
+                    activeEdge && 'opacity-0',
+                  )}
+                >
+                  <HandleDot />
+                </button>
+              ))}
           </div>
         </div>
       </div>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
         <Move className="h-3.5 w-3.5" />
-        Arraste dentro do retângulo para mover, puxe os cantos ou as laterais para redimensionar.
+        {showHandles
+          ? 'Arraste dentro do retângulo para mover, puxe os cantos ou as laterais para redimensionar.'
+          : 'Arraste dentro do retângulo para mover, ou digite o tamanho exato abaixo.'}
       </p>
     </div>
   )
