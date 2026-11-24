@@ -69,8 +69,8 @@ export function AdminLayout() {
   const sidebar = (
     <>
       <div className="flex h-[88px] items-center border-b border-white/10 px-5">
-        <span className="rounded-xl bg-white p-1.5">
-          <Logo compact />
+        <span className="inline-flex">
+          <Logo compact onDark className="drop-shadow-[0_2px_10px_rgba(0,0,0,.45)]" />
         </span>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5">

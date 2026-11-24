@@ -9,6 +9,8 @@ interface LogoProps {
   compact?: boolean
   /** Quando definido, a logo inteira vira um link para a rota (ex.: "/"). */
   to?: string
+  /** Sobre fundo escuro: o texto da marca embutida fica branco para leitura. */
+  onDark?: boolean
 }
 
 // Assina o evento global disparado quando a logo é salva/removida no painel,
@@ -47,7 +49,7 @@ function useLogoWithFallback() {
 
 /** Logo do site: usa a logomarca salva no painel quando existir; enquanto
  * carrega (ou se não houver) mantém a logo embutida como fallback. */
-export function Logo({ className, compact, to }: LogoProps) {
+export function Logo({ className, compact, to, onDark }: LogoProps) {
   const { effective, onError } = useLogoWithFallback()
 
   const mark = effective ? (
@@ -63,7 +65,12 @@ export function Logo({ className, compact, to }: LogoProps) {
         A
       </span>
       {!compact && (
-        <span className="font-display text-lg font-black tracking-tight text-foreground">
+        <span
+          className={cn(
+            'font-display text-lg font-black tracking-tight',
+            onDark ? 'text-white' : 'text-foreground',
+          )}
+        >
           Angelo<span className="text-primary">Design</span>
         </span>
       )}

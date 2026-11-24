@@ -83,6 +83,7 @@ export default function HomePage() {
             {/* Logo solta, fundo transparente; sombra suave para leitura sobre a foto */}
             <Logo
               to="/"
+              onDark
               className="h-14 w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,.45)] sm:h-20 lg:h-24"
             />
             <h1 className="mt-7 max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl pt-[0px]">
