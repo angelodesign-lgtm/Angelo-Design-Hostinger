@@ -80,9 +80,11 @@ export default function HomePage() {
         <div className="container-page relative grid min-h-[650px] items-center gap-12 py-20 lg:grid-cols-[1.08fr_.92fr] lg:py-24 pt-[0px] pb-[0px] opacity-[1]">
           <div className="pt-[0px] mt-[0px]">
             {/* Logo do site (painel) acima do título; cai na logo embutida sem imagem configurada */}
-            <div className="inline-flex items-center rounded-2xl bg-white px-4 py-3 shadow-lg shadow-black/20 sm:px-5 sm:py-4">
-              <Logo to="/" className="h-12 w-auto sm:h-16 lg:h-20" />
-            </div>
+            {/* Logo solta, fundo transparente; sombra suave para leitura sobre a foto */}
+            <Logo
+              to="/"
+              className="h-14 w-auto drop-shadow-[0_2px_10px_rgba(0,0,0,.45)] sm:h-20 lg:h-24"
+            />
             <h1 className="mt-7 max-w-3xl font-display text-5xl font-black leading-[.98] tracking-[-.045em] sm:text-6xl lg:text-7xl pt-[0px]">
               Sua marca merece <span className="text-gradient-bright">ser vista.</span>
             </h1>
