@@ -126,7 +126,7 @@ export default function HomePage() {
       <section className="border-b border-border bg-white">
         <div className="container-page grid divide-y divide-border py-1 md:grid-cols-3 md:divide-x md:divide-y-0">
           {[
-            { icon: ShieldCheck, title: 'Compra segura', text: 'Pix e cartão pelo Mercado Pago' },
+            { icon: ShieldCheck, title: 'Compra segura', text: 'Checkout Transparente' },
             { icon: BadgePercent, title: 'Cashback de volta', text: 'Economize no próximo pedido' },
             { icon: MessageCircle, title: 'Suporte próximo', text: 'Fale direto com nossa equipe' },
           ].map(({ icon: Icon, title, text }) => (
