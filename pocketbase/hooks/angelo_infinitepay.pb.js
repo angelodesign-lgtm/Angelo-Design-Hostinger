@@ -145,8 +145,7 @@ routerAdd(
       // Quantidade fracionada (2,5) só vale para produtos vendidos por m²
       // (pricing_type = metro_quadrado): nas demais unidades arredonda para
       // inteiro, vindo o valor de onde vier.
-      const allowDecimalQty = product.getString('pricing_type') === 'metro_quadrado'
-      if (!allowDecimalQty) quantity = Math.round(quantity)
+      // O arredondamento final depende da unidade da opção escolhida.
 
       // Catálogo de opções de personalização do produto (variant_options: array
       // de {label, options:[{label, price}]}). O preço de CADA adicional vem
@@ -155,22 +154,6 @@ routerAdd(
       const variantOptions =
         rawVariantOptions && rawVariantOptions !== 'null' ? JSON.parse(rawVariantOptions) : []
       if (!Array.isArray(variantOptions)) throw new BadRequestError('Opções do produto inválidas')
-      const unitType = product.getString('unit_type') || 'unidade'
-      const pricingType = product.getString('pricing_type') || 'unitario'
-      const isMeter =
-        unitType === 'metro' ||
-        pricingType === 'metragem_linear' ||
-        pricingType === 'metro_quadrado'
-
-      let measurement = requested.measurement ? Number(requested.measurement) : 1
-      const minMeasurement = product.getFloat('min_measurement') || 0.1
-      if (isMeter) {
-        if (measurement < minMeasurement) measurement = minMeasurement
-        measurement = Math.round((measurement + Number.EPSILON) * 1000) / 1000
-      } else {
-        measurement = 1
-      }
-
       // Opções escolhidas em tipos de variação personalizados do produto
       // (ex.: Quantidade, Acabamento, Tamanho, Material, Cor). O adicional de
       // cada uma é buscado no cadastro do produto (nunca confia no cliente).
@@ -226,6 +209,41 @@ routerAdd(
           chosenOptions.push({ label: label, value: value, price: price })
         }
       }
+      // Unidade definida na opção escolhida (compatível com produtos legados).
+      let selectedBillingOption = null
+      for (let c = 0; c < chosenOptions.length; c++) {
+        for (let t = 0; t < variantOptions.length; t++) {
+          const type = variantOptions[t] || {}
+          if (String(type.label || '').trim().toLowerCase() !== chosenOptions[c].label.toLowerCase()) continue
+          const opts = Array.isArray(type.options) ? type.options : []
+          for (let k = 0; k < opts.length; k++) {
+            const candidate = opts[k] || {}
+            if (String(candidate.label || '').trim().toLowerCase() === chosenOptions[c].value.toLowerCase() && candidate.unit_type) {
+              if (selectedBillingOption && (selectedBillingOption.unit_type !== candidate.unit_type || selectedBillingOption.pricing_type !== candidate.pricing_type))
+                throw new BadRequestError('Escolha opções com o mesmo tipo de unidade.')
+              selectedBillingOption = candidate
+            }
+          }
+        }
+      }
+      const unitType = selectedBillingOption?.unit_type || product.getString('unit_type') || 'unidade'
+      const pricingType = selectedBillingOption?.pricing_type || product.getString('pricing_type') || 'unitario'
+      const isMeter = unitType === 'metro' || pricingType === 'metragem_linear' || pricingType === 'metro_quadrado'
+      const allowDecimalQty = pricingType === 'metro_quadrado'
+      if (!allowDecimalQty) quantity = Math.round(quantity)
+      const minMeasurement = Number(selectedBillingOption?.min_measurement || product.getFloat('min_measurement') || 0.1)
+      let measurement = requested.measurement ? Number(requested.measurement) : 1
+      let width = requested.width ? Number(requested.width) : 0
+      let height = requested.height ? Number(requested.height) : 0
+      if (isMeter && pricingType === 'metro_quadrado') {
+        if (!(width > 0 && height > 0)) throw new BadRequestError('Informe largura e altura para calcular a área em m².')
+        measurement = Math.round((width * height + Number.EPSILON) * 1000) / 1000
+      }
+      if (isMeter) {
+        if (measurement < minMeasurement) measurement = minMeasurement
+        measurement = Math.round((measurement + Number.EPSILON) * 1000) / 1000
+      } else measurement = 1
+
       // Variação OBRIGATÓRIA: tipo com required = true exige ao menos uma opção
       // escolhida. A loja valida no cliente, mas chamadas diretas à API passam
       // sem o bloqueio da UI — aqui a regra é aplicada no servidor também.
@@ -320,7 +338,7 @@ routerAdd(
         ? pricingType === 'metro_quadrado'
           ? 'm²'
           : 'm'
-        : product.getString('unit') || 'un.'
+        : selectedBillingOption && unitType === 'unidade' ? 'un.' : product.getString('unit') || 'un.'
 
       items.push({
         product_id: product.id,
@@ -333,8 +351,8 @@ routerAdd(
         pricing_type: pricingType,
         measurement: isMeter ? measurement : undefined,
         unit_label: unitLabel,
-        width: requested.width ? Number(requested.width) : undefined,
-        height: requested.height ? Number(requested.height) : undefined,
+        width: isMeter && pricingType === 'metro_quadrado' ? width : undefined,
+        height: isMeter && pricingType === 'metro_quadrado' ? height : undefined,
         options: chosenOptions,
       })
     }

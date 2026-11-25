@@ -25,6 +25,9 @@ interface CartContextValue {
       measurement?: number
       width?: number
       height?: number
+      unitType?: 'unidade' | 'metro'
+      pricingType?: 'unitario' | 'metragem_linear' | 'metro_quadrado'
+      minMeasurement?: number
     },
     options?: ChosenVariantOption[],
   ) => Promise<void>
@@ -143,14 +146,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
         measurement?: number
         width?: number
         height?: number
+        unitType?: 'unidade' | 'metro'
+        pricingType?: 'unitario' | 'metragem_linear' | 'metro_quadrado'
+        minMeasurement?: number
       },
       options?: ChosenVariantOption[],
     ) => {
-      const isMeter = product.unit_type === 'metro'
+      const effectiveUnitType = measurementDetails?.unitType ?? product.unit_type ?? 'unidade'
+      const effectivePricingType = measurementDetails?.pricingType ?? product.pricing_type ?? 'unitario'
+      const isMeter = effectiveUnitType === 'metro'
       // Quantidade fracionada só existe para produtos vendidos por m²; nas
       // demais unidades a quantidade é forçada a inteiro (defesa extra além da
       // validação da página do produto).
-      const allowDecimal = product.pricing_type === 'metro_quadrado'
+      const allowDecimal = effectivePricingType === 'metro_quadrado'
       const safeQuantity = allowDecimal
         ? Math.max(0, Math.round(quantity * 1000) / 1000)
         : Math.max(0, Math.round(quantity))
@@ -158,10 +166,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const width = isMeter ? measurementDetails?.width : undefined
       const height = isMeter ? measurementDetails?.height : undefined
       const unitLabel = isMeter
-        ? product.pricing_type === 'metro_quadrado'
+        ? effectivePricingType === 'metro_quadrado'
           ? 'm²'
           : 'm'
-        : product.unit || 'un.'
+        : measurementDetails?.unitType === 'unidade' ? 'un.' : product.unit || 'un.'
 
       const chosen = (options ?? []).filter((option) => option.label && option.value)
       const signature = optionsSignature(chosen)
@@ -211,8 +219,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
               stock: product.stock_quantity,
               unlimitedStock: Boolean(product.unlimited_stock),
               options: chosen,
-              unitType: product.unit_type ?? 'unidade',
-              pricingType: product.pricing_type ?? 'unitario',
+              unitType: effectiveUnitType,
+              pricingType: effectivePricingType,
               measurement: isMeter ? measurement : undefined,
               unitLabel,
               width,

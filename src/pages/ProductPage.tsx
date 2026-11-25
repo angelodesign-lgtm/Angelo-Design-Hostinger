@@ -68,8 +68,6 @@ export default function ProductPage() {
   const [quantityText, setQuantityText] = useState('1')
   // Quantidade fracionada (ex.: 2,5) só é aceita em produtos vendidos por m²;
   // nas demais unidades o campo aceita apenas número inteiro.
-  const allowsFractionalQty = product?.pricing_type === 'metro_quadrado'
-  const quantity = parseQuantityText(quantityText, allowsFractionalQty)
   // Escolhas nas variações personalizadas do produto (ex.: Acabamento).
   // OPCIONAL e MULTI-SELEÇÃO: cada tipo guarda um ARRAY de opções marcadas —
   // o cliente pode marcar várias opções do MESMO tipo, e os adicionais de
@@ -153,8 +151,6 @@ export default function ProductPage() {
     }
   }, [product])
 
-  const isMeterProduct = product?.unit_type === 'metro'
-  const isSqm = allowsFractionalQty || (!product?.pricing_type && isMeterProduct)
   const unlimitedStock = Boolean(product?.unlimited_stock)
 
   // Variações personalizadas cadastradas no painel + a escolha atual de cada uma.
@@ -162,6 +158,22 @@ export default function ProductPage() {
   const chosenList: ChosenVariantOption[] = customOptions.flatMap((type) =>
     (chosenOptions[type.label] ?? []).map((value) => ({ label: type.label, value })),
   )
+  // A unidade de cobrança vem da opção selecionada. Produtos antigos continuam
+  // usando a configuração legada do próprio produto.
+  const selectedBillingOptions = chosenList.flatMap((pick) => {
+    const type = customOptions.find((item) => item.label.toLowerCase() === pick.label.toLowerCase())
+    const option = type?.options.find((item) => item.label.toLowerCase() === pick.value.toLowerCase())
+    return option ? [option] : []
+  })
+  const selectedBillingOption = selectedBillingOptions.find((option) => Boolean(option.unit_type))
+  const isMeterProduct = selectedBillingOption
+    ? selectedBillingOption.unit_type === 'metro'
+    : product?.unit_type === 'metro'
+  const effectivePricingType = selectedBillingOption?.pricing_type ?? product?.pricing_type
+  const isSqm = isMeterProduct && (effectivePricingType === 'metro_quadrado' || !effectivePricingType)
+  const allowsFractionalQty = isSqm
+  const quantity = parseQuantityText(quantityText, allowsFractionalQty)
+  const selectedMinMeasurement = Number(selectedBillingOption?.min_measurement || product?.min_measurement || 0.1)
 
   // Marca/desmarca a opção de um tipo de variação (checkbox): marcar várias
   // opções do MESMO tipo é permitido — cada uma entra como escolha própria e
@@ -204,13 +216,13 @@ export default function ProductPage() {
       const w = Math.max(0.01, Number(width || 0))
       const h = Math.max(0.01, Number(height || 0))
       const calculated = Math.round((w * h + Number.EPSILON) * 1000) / 1000
-      const min = Number(product?.min_measurement || 0.1)
+      const min = selectedMinMeasurement
       return Math.max(min, calculated)
     }
     const m = Math.max(0.01, Number(linearMeters || 0))
-    const min = Number(product?.min_measurement || 0.1)
+    const min = selectedMinMeasurement
     return Math.max(min, Math.round((m + Number.EPSILON) * 1000) / 1000)
-  }, [isMeterProduct, isSqm, width, height, linearMeters, product?.min_measurement])
+  }, [isMeterProduct, isSqm, width, height, linearMeters, selectedMinMeasurement])
 
   // Preço ANUNCIADO no topo da página: o menor valor cadastrado não-zero entre
   // preço base e preços das opções — o MESMO valor do card da loja. Nunca é
@@ -226,7 +238,7 @@ export default function ProductPage() {
   const itemPrice = useMemo(() => {
     if (!product) return 0
     if (!isMeterProduct) return Math.round((basePrice + optionExtras) * 100) / 100
-    return Math.round((basePrice * currentMeasurement + Number.EPSILON) * 100) / 100 + optionExtras
+    return Math.round(((basePrice + optionExtras) * currentMeasurement + Number.EPSILON) * 100) / 100
   }, [product, isMeterProduct, basePrice, currentMeasurement, optionExtras])
 
   // Preço do título (produto por unidade): enquanto nada foi escolhido (ou o
@@ -342,6 +354,9 @@ export default function ProductPage() {
             measurement: currentMeasurement,
             width: isSqm ? width : undefined,
             height: isSqm ? height : undefined,
+            unitType: 'metro',
+            pricingType: isMeterProduct ? (isSqm ? 'metro_quadrado' : 'metragem_linear') : 'unitario',
+            minMeasurement: selectedMinMeasurement,
           },
           chosenList,
         )
@@ -351,7 +366,7 @@ export default function ProductPage() {
           description: `${fmtQty(quantity)}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
         })
       } else {
-        await addItem(product, quantity, undefined, chosenList)
+        await addItem(product, quantity, { unitType: 'unidade', pricingType: 'unitario' }, chosenList)
         toast({
           title: 'Adicionado ao carrinho',
           description: `${fmtQty(quantity)}x ${product.name}`,
@@ -423,7 +438,7 @@ export default function ProductPage() {
                   {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
                 </span>
                 <strong className="font-display text-3xl font-black text-primary">
-                  {money(isMeterProduct ? announcedPrice : headlinePrice)}
+                  {money(isMeterProduct ? (basePrice + optionExtras || announcedPrice) : headlinePrice)}
                 </strong>
                 {isMeterProduct && (
                   <span className="text-xs font-semibold text-muted-foreground">
@@ -531,8 +546,7 @@ export default function ProductPage() {
                   <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="text-muted-foreground">
-                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(announcedPrice)}
-                        {optionExtras > 0 ? ` + ${money(optionExtras)} (opções)` : ''}
+                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(basePrice + optionExtras)}
                       </span>
                       <span className="font-semibold text-foreground">
                         Valor da peça:{' '}

@@ -12,26 +12,12 @@ interface VariantOptionsManagerProps {
   // Aceita também o formato legado (array de strings) — normalizado aqui.
   value?: unknown
   onChange: (value: ProductVariantOptionType[]) => void
-  // Produto em edição: as variações seguem o tipo de unidade (unit_type) dele.
+  // Produto em edição: unidade pode ser definida individualmente por opção.
   product?: Partial<Product> | null
 }
 
-// Rótulo da unidade do produto base, para exibir junto às variações: m², m ou
-// o rótulo livre (un, cento, kit...). Quantidade fracionada só no m².
-const unitInfo = (product?: Partial<Product> | null) => {
-  const isMeter = product?.unit_type === 'metro'
-  const pricing = product?.pricing_type
-  const label = isMeter
-    ? pricing === 'metragem_linear'
-      ? 'm (metro linear)'
-      : 'm² (metro quadrado)'
-    : product?.unit || 'Un (unidade)'
-  const fractional = pricing === 'metro_quadrado'
-  return { label, fractional }
-}
-
 // Aceita vírgula OU ponto como separador decimal ("1,50" === "1.50").
-// Vazio/inválido vira 0 — opção sem adicional.
+// Vazio/inválido vira 0 — opção sem preço.
 const parsePriceText = (raw: string): number => {
   const normalized = String(raw || '')
     .trim()
@@ -42,17 +28,11 @@ const parsePriceText = (raw: string): number => {
   return Math.round(value * 100) / 100
 }
 
-// Gerenciador de variações personalizadas do produto: cada tipo tem um rótulo
-// (ex.: "Tamanho", "Acabamento") e uma lista de opções { label, price } — o
-// price é o valor adicional em R$ somado ao preço base do produto na loja.
-// Persistido como array JSON no campo variant_options.
+// Gerenciador de variações: cada tipo tem um rótulo e suas opções possuem
+// preço e unidade de cobrança próprios. Persistido em variant_options.
 export function VariantOptionsManager({ value, onChange, product }: VariantOptionsManagerProps) {
   const options = normalizeVariantOptions(value)
-  // As variações seguem o tipo de unidade do PRODUTO BASE (Un ou m²): a
-  // quantidade/opções respeitam essa unidade (inteira para Un, fracionada para
-  // m²) e o rótulo aparece onde faz sentido.
-  const unit = unitInfo(product)
-  // Texto bruto digitado no campo do adicional, por opção — permite digitar
+  // Texto bruto digitado no campo de preço, por opção — permite digitar
   // "1," sem o campo pular para "1" a cada tecla.
   const [priceText, setPriceText] = useState<Record<string, string>>({})
 
@@ -111,6 +91,23 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
     )
   }
 
+  const updateOptionUnit = (typeIndex: number, optionIndex: number, unitType: 'unidade' | 'metro') =>
+    onChange(options.map((item, current) => current !== typeIndex ? item : {
+      ...item,
+      options: item.options.map((option, optionCurrent) => optionCurrent !== optionIndex ? option : {
+        ...option,
+        unit_type: unitType,
+        pricing_type: unitType === 'metro' ? 'metro_quadrado' : 'unitario',
+        min_measurement: unitType === 'metro' ? (option.min_measurement || 0.1) : undefined,
+      }),
+    }))
+
+  const updateOptionMinimum = (typeIndex: number, optionIndex: number, value: number) =>
+    onChange(options.map((item, current) => current !== typeIndex ? item : {
+      ...item,
+      options: item.options.map((option, optionCurrent) => optionCurrent !== optionIndex ? option : { ...option, min_measurement: value }),
+    }))
+
   const removeOption = (typeIndex: number, optionIndex: number) =>
     onChange(
       options.map((item, current) =>
@@ -129,10 +126,7 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
         <p className="text-sm font-semibold text-foreground">Nenhuma variação personalizada</p>
         <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
           Crie tipos de escolha para o cliente, como Tamanho (P, M, G), Acabamento (Fosco,
-          Brilhante), Quantidade, Material ou Cor. Cada opção pode ter um valor adicional em R$ que
-          entra no preço final. Produto sem variações continua sendo vendido como item único. As
-          variações seguem a unidade do produto ({unit.label}
-          {unit.fractional ? ' — quantidade fracionada' : ' — quantidade inteira'}).
+          Brilhante), Quantidade, Material ou Cor. Cada opção possui seu próprio preço e pode ser vendida por unidade ou por m², independentemente das demais. Produto sem variações continua sendo vendido como item único.
         </p>
         <Button size="sm" variant="outline" className="mt-3" onClick={addType}>
           <Plus className="mr-1.5 h-4 w-4" />
@@ -188,10 +182,11 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
           </div>
           {type.options.length > 0 && (
             <div className="mt-3 space-y-2">
-              <div className="hidden gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[1fr_150px_84px_28px]">
-                <span>Opção ({unit.label})</span>
-                <span>Valor adicional</span>
-                <span>Na loja</span>
+              <div className="hidden gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid sm:grid-cols-[1fr_145px_120px_70px_28px]">
+                <span>Opção</span>
+                <span>Tipo de unidade</span>
+                <span>Preço (R$)</span>
+                <span>Preço cadastrado</span>
                 <span />
               </div>
               {type.options.map((option, optionIndex) => {
@@ -202,23 +197,37 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
                 return (
                   <div
                     key={optionIndex}
-                    className="grid gap-2 rounded-xl border border-border bg-white p-2 sm:grid-cols-[1fr_150px_84px_28px] sm:items-center"
+                    className="grid gap-2 rounded-xl border border-border bg-white p-2 sm:grid-cols-[1fr_145px_120px_70px_28px] sm:items-center"
                   >
                     <Input
                       value={option.label}
-                      placeholder={unit.fractional ? 'Ex.: 2,5 m²' : 'Ex.: G'}
-                      aria-label={`Opção ${optionIndex + 1} de ${type.label || 'variação'} (${unit.label})`}
+                      placeholder="Ex.: G"
+                      aria-label={`Opção ${optionIndex + 1} de ${type.label || 'variação'}`}
                       onChange={(event) =>
                         updateOptionLabel(index, optionIndex, event.target.value)
                       }
                       className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0"
                     />
+                    <div className="space-y-1">
+                      <select
+                        aria-label={`Tipo de unidade da opção ${option.label || optionIndex + 1}`}
+                        value={option.unit_type ?? product?.unit_type ?? 'unidade'}
+                        onChange={(event) => updateOptionUnit(index, optionIndex, event.target.value as 'unidade' | 'metro')}
+                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="unidade">Unidade</option>
+                        <option value="metro">m² (área)</option>
+                      </select>
+                      {(option.unit_type ?? product?.unit_type) === 'metro' && (
+                        <Input type="number" min="0.01" step="0.01" aria-label="Área mínima faturada em m²" title="Área mínima faturada em m²" value={option.min_measurement ?? 0.1} onChange={(event) => updateOptionMinimum(index, optionIndex, Number(event.target.value))} className="h-7 text-xs" />
+                      )}
+                    </div>
                     <div className="relative">
                       <Input
                         inputMode="decimal"
                         value={text}
                         placeholder="0,00"
-                        aria-label={`Valor adicional da opção ${option.label || optionIndex + 1}`}
+                        aria-label={`Preço da opção da opção ${option.label || optionIndex + 1}`}
                         onChange={(event) =>
                           updateOptionPrice(index, optionIndex, event.target.value)
                         }
@@ -229,7 +238,7 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
                       </span>
                     </div>
                     <span className="text-xs font-bold text-primary">
-                      {option.price ? `+${money(option.price)}` : ''}
+                      {option.price ? money(option.price) : ''}
                     </span>
                     <button
                       type="button"
@@ -246,8 +255,7 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
           )}
           {type.options.length === 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Nenhuma opção ainda — clique em "Adicionar opção". Valores em {unit.label}
-              {unit.fractional ? ' (aceita fracionado, ex.: 2,5)' : ' (quantidade inteira)'}.
+              Nenhuma opção ainda — clique em "Adicionar opção". Defina a unidade individualmente em cada opção.
             </p>
           )}
         </div>
