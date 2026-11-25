@@ -153,7 +153,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       options?: ChosenVariantOption[],
     ) => {
       const effectiveUnitType = measurementDetails?.unitType ?? product.unit_type ?? 'unidade'
-      const effectivePricingType = measurementDetails?.pricingType ?? product.pricing_type ?? 'unitario'
+      const effectivePricingType =
+        measurementDetails?.pricingType ?? product.pricing_type ?? 'unitario'
       const isMeter = effectiveUnitType === 'metro'
       // Quantidade fracionada só existe para produtos vendidos por m²; nas
       // demais unidades a quantidade é forçada a inteiro (defesa extra além da
@@ -169,7 +170,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ? effectivePricingType === 'metro_quadrado'
           ? 'm²'
           : 'm'
-        : measurementDetails?.unitType === 'unidade' ? 'un.' : product.unit || 'un.'
+        : measurementDetails?.unitType === 'unidade'
+          ? 'un.'
+          : product.unit || 'un.'
 
       const chosen = (options ?? []).filter((option) => option.label && option.value)
       const signature = optionsSignature(chosen)

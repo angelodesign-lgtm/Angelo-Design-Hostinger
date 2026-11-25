@@ -107,13 +107,32 @@ export function normalizeVariantOptions(value: unknown): ProductVariantOptionTyp
       type: raw.type === 'multiple' ? 'multiple' : 'single',
       options: rawOptions.map((option) => {
         if (typeof option === 'string') return { label: option, price: 0, free: false }
-        const obj = (option ?? {}) as { label?: unknown; price?: unknown; free?: unknown; unit_type?: unknown; pricing_type?: unknown; min_measurement?: unknown }
+        const obj = (option ?? {}) as {
+          label?: unknown
+          price?: unknown
+          free?: unknown
+          unit_type?: unknown
+          pricing_type?: unknown
+          min_measurement?: unknown
+        }
         return {
           label: String(obj.label ?? ''),
           price: Number(obj.price ?? 0) || 0,
           free: obj.free === true,
-          unit_type: obj.unit_type === 'metro' ? 'metro' : obj.unit_type === 'unidade' ? 'unidade' : undefined,
-          pricing_type: obj.pricing_type === 'metro_quadrado' ? 'metro_quadrado' : obj.pricing_type === 'metragem_linear' ? 'metragem_linear' : obj.pricing_type === 'unitario' ? 'unitario' : undefined,
+          unit_type:
+            obj.unit_type === 'metro'
+              ? 'metro'
+              : obj.unit_type === 'unidade'
+                ? 'unidade'
+                : undefined,
+          pricing_type:
+            obj.pricing_type === 'metro_quadrado'
+              ? 'metro_quadrado'
+              : obj.pricing_type === 'metragem_linear'
+                ? 'metragem_linear'
+                : obj.pricing_type === 'unitario'
+                  ? 'unitario'
+                  : undefined,
           min_measurement: Number(obj.min_measurement ?? 0) || undefined,
         }
       }),

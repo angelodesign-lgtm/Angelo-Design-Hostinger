@@ -207,8 +207,16 @@ export default function ProductsPage() {
               const price = typeof option === 'string' ? 0 : Number(option?.price ?? 0) || 0
               const unit_type = typeof option === 'string' ? undefined : option?.unit_type
               const pricing_type = typeof option === 'string' ? undefined : option?.pricing_type
-              const min_measurement = typeof option === 'string' ? undefined : option?.min_measurement
-              return { label: (label ?? '').trim(), price, free: typeof option === 'string' ? false : option?.free === true, unit_type, pricing_type, min_measurement }
+              const min_measurement =
+                typeof option === 'string' ? undefined : option?.min_measurement
+              return {
+                label: (label ?? '').trim(),
+                price,
+                free: typeof option === 'string' ? false : option?.free === true,
+                unit_type,
+                pricing_type,
+                min_measurement,
+              }
             })
             .filter((option) => option.label),
         }))
@@ -471,9 +479,7 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>
-Custo base
-                  </Label>
+                  <Label>Custo base</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -576,7 +582,9 @@ Custo base
                 <div className="mb-3">
                   <h3 className="font-display font-bold">Variações e preços</h3>
                   <p className="text-xs text-muted-foreground">
-                    Crie opções como Tamanho, Acabamento, Material ou Cor. Em cada opção, escolha se a cobrança será por unidade ou por m². Para m², informe o preço por metro quadrado e a área mínima faturada.
+                    Crie opções como Tamanho, Acabamento, Material ou Cor. Em cada opção, escolha se
+                    a cobrança será por unidade ou por m². Para m², informe o preço por metro
+                    quadrado e a área mínima faturada.
                   </p>
                 </div>
                 <VariantOptionsManager

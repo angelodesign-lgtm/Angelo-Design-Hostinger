@@ -162,7 +162,9 @@ export default function ProductPage() {
   // usando a configuração legada do próprio produto.
   const selectedBillingOptions = chosenList.flatMap((pick) => {
     const type = customOptions.find((item) => item.label.toLowerCase() === pick.label.toLowerCase())
-    const option = type?.options.find((item) => item.label.toLowerCase() === pick.value.toLowerCase())
+    const option = type?.options.find(
+      (item) => item.label.toLowerCase() === pick.value.toLowerCase(),
+    )
     return option ? [option] : []
   })
   const selectedBillingOption = selectedBillingOptions.find((option) => Boolean(option.unit_type))
@@ -170,10 +172,13 @@ export default function ProductPage() {
     ? selectedBillingOption.unit_type === 'metro'
     : product?.unit_type === 'metro'
   const effectivePricingType = selectedBillingOption?.pricing_type ?? product?.pricing_type
-  const isSqm = isMeterProduct && (effectivePricingType === 'metro_quadrado' || !effectivePricingType)
+  const isSqm =
+    isMeterProduct && (effectivePricingType === 'metro_quadrado' || !effectivePricingType)
   const allowsFractionalQty = isSqm
   const quantity = parseQuantityText(quantityText, allowsFractionalQty)
-  const selectedMinMeasurement = Number(selectedBillingOption?.min_measurement || product?.min_measurement || 0.1)
+  const selectedMinMeasurement = Number(
+    selectedBillingOption?.min_measurement || product?.min_measurement || 0.1,
+  )
 
   // Marca/desmarca a opção de um tipo de variação (checkbox): marcar várias
   // opções do MESMO tipo é permitido — cada uma entra como escolha própria e
@@ -238,7 +243,9 @@ export default function ProductPage() {
   const itemPrice = useMemo(() => {
     if (!product) return 0
     if (!isMeterProduct) return Math.round((basePrice + optionExtras) * 100) / 100
-    return Math.round(((basePrice + optionExtras) * currentMeasurement + Number.EPSILON) * 100) / 100
+    return (
+      Math.round(((basePrice + optionExtras) * currentMeasurement + Number.EPSILON) * 100) / 100
+    )
   }, [product, isMeterProduct, basePrice, currentMeasurement, optionExtras])
 
   // Preço do título (produto por unidade): enquanto nada foi escolhido (ou o
@@ -355,7 +362,11 @@ export default function ProductPage() {
             width: isSqm ? width : undefined,
             height: isSqm ? height : undefined,
             unitType: 'metro',
-            pricingType: isMeterProduct ? (isSqm ? 'metro_quadrado' : 'metragem_linear') : 'unitario',
+            pricingType: isMeterProduct
+              ? isSqm
+                ? 'metro_quadrado'
+                : 'metragem_linear'
+              : 'unitario',
             minMeasurement: selectedMinMeasurement,
           },
           chosenList,
@@ -366,7 +377,12 @@ export default function ProductPage() {
           description: `${fmtQty(quantity)}x ${product.name} (${currentMeasurement} ${unitSymbol})`,
         })
       } else {
-        await addItem(product, quantity, { unitType: 'unidade', pricingType: 'unitario' }, chosenList)
+        await addItem(
+          product,
+          quantity,
+          { unitType: 'unidade', pricingType: 'unitario' },
+          chosenList,
+        )
         toast({
           title: 'Adicionado ao carrinho',
           description: `${fmtQty(quantity)}x ${product.name}`,
@@ -438,7 +454,9 @@ export default function ProductPage() {
                   {isMeterProduct ? `Valor por ${isSqm ? 'm²' : 'metro'}:` : 'Preço'}
                 </span>
                 <strong className="font-display text-3xl font-black text-primary">
-                  {money(isMeterProduct ? (basePrice + optionExtras || announcedPrice) : headlinePrice)}
+                  {money(
+                    isMeterProduct ? basePrice + optionExtras || announcedPrice : headlinePrice,
+                  )}
                 </strong>
                 {isMeterProduct && (
                   <span className="text-xs font-semibold text-muted-foreground">
@@ -546,7 +564,8 @@ export default function ProductPage() {
                   <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="text-muted-foreground">
-                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} × {money(basePrice + optionExtras)}
+                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} ×{' '}
+                        {money(basePrice + optionExtras)}
                       </span>
                       <span className="font-semibold text-foreground">
                         Valor da peça:{' '}

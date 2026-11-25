@@ -214,29 +214,51 @@ routerAdd(
       for (let c = 0; c < chosenOptions.length; c++) {
         for (let t = 0; t < variantOptions.length; t++) {
           const type = variantOptions[t] || {}
-          if (String(type.label || '').trim().toLowerCase() !== chosenOptions[c].label.toLowerCase()) continue
+          if (
+            String(type.label || '')
+              .trim()
+              .toLowerCase() !== chosenOptions[c].label.toLowerCase()
+          )
+            continue
           const opts = Array.isArray(type.options) ? type.options : []
           for (let k = 0; k < opts.length; k++) {
             const candidate = opts[k] || {}
-            if (String(candidate.label || '').trim().toLowerCase() === chosenOptions[c].value.toLowerCase() && candidate.unit_type) {
-              if (selectedBillingOption && (selectedBillingOption.unit_type !== candidate.unit_type || selectedBillingOption.pricing_type !== candidate.pricing_type))
+            if (
+              String(candidate.label || '')
+                .trim()
+                .toLowerCase() === chosenOptions[c].value.toLowerCase() &&
+              candidate.unit_type
+            ) {
+              if (
+                selectedBillingOption &&
+                (selectedBillingOption.unit_type !== candidate.unit_type ||
+                  selectedBillingOption.pricing_type !== candidate.pricing_type)
+              )
                 throw new BadRequestError('Escolha opções com o mesmo tipo de unidade.')
               selectedBillingOption = candidate
             }
           }
         }
       }
-      const unitType = selectedBillingOption?.unit_type || product.getString('unit_type') || 'unidade'
-      const pricingType = selectedBillingOption?.pricing_type || product.getString('pricing_type') || 'unitario'
-      const isMeter = unitType === 'metro' || pricingType === 'metragem_linear' || pricingType === 'metro_quadrado'
+      const unitType =
+        selectedBillingOption?.unit_type || product.getString('unit_type') || 'unidade'
+      const pricingType =
+        selectedBillingOption?.pricing_type || product.getString('pricing_type') || 'unitario'
+      const isMeter =
+        unitType === 'metro' ||
+        pricingType === 'metragem_linear' ||
+        pricingType === 'metro_quadrado'
       const allowDecimalQty = pricingType === 'metro_quadrado'
       if (!allowDecimalQty) quantity = Math.round(quantity)
-      const minMeasurement = Number(selectedBillingOption?.min_measurement || product.getFloat('min_measurement') || 0.1)
+      const minMeasurement = Number(
+        selectedBillingOption?.min_measurement || product.getFloat('min_measurement') || 0.1,
+      )
       let measurement = requested.measurement ? Number(requested.measurement) : 1
       let width = requested.width ? Number(requested.width) : 0
       let height = requested.height ? Number(requested.height) : 0
       if (isMeter && pricingType === 'metro_quadrado') {
-        if (!(width > 0 && height > 0)) throw new BadRequestError('Informe largura e altura para calcular a área em m².')
+        if (!(width > 0 && height > 0))
+          throw new BadRequestError('Informe largura e altura para calcular a área em m².')
         measurement = Math.round((width * height + Number.EPSILON) * 1000) / 1000
       }
       if (isMeter) {
@@ -338,7 +360,9 @@ routerAdd(
         ? pricingType === 'metro_quadrado'
           ? 'm²'
           : 'm'
-        : selectedBillingOption && unitType === 'unidade' ? 'un.' : product.getString('unit') || 'un.'
+        : selectedBillingOption && unitType === 'unidade'
+          ? 'un.'
+          : product.getString('unit') || 'un.'
 
       items.push({
         product_id: product.id,

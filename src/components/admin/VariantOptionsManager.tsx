@@ -91,22 +91,45 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
     )
   }
 
-  const updateOptionUnit = (typeIndex: number, optionIndex: number, unitType: 'unidade' | 'metro') =>
-    onChange(options.map((item, current) => current !== typeIndex ? item : {
-      ...item,
-      options: item.options.map((option, optionCurrent) => optionCurrent !== optionIndex ? option : {
-        ...option,
-        unit_type: unitType,
-        pricing_type: unitType === 'metro' ? 'metro_quadrado' : 'unitario',
-        min_measurement: unitType === 'metro' ? (option.min_measurement || 0.1) : undefined,
-      }),
-    }))
+  const updateOptionUnit = (
+    typeIndex: number,
+    optionIndex: number,
+    unitType: 'unidade' | 'metro',
+  ) =>
+    onChange(
+      options.map((item, current) =>
+        current !== typeIndex
+          ? item
+          : {
+              ...item,
+              options: item.options.map((option, optionCurrent) =>
+                optionCurrent !== optionIndex
+                  ? option
+                  : {
+                      ...option,
+                      unit_type: unitType,
+                      pricing_type: unitType === 'metro' ? 'metro_quadrado' : 'unitario',
+                      min_measurement:
+                        unitType === 'metro' ? option.min_measurement || 0.1 : undefined,
+                    },
+              ),
+            },
+      ),
+    )
 
   const updateOptionMinimum = (typeIndex: number, optionIndex: number, value: number) =>
-    onChange(options.map((item, current) => current !== typeIndex ? item : {
-      ...item,
-      options: item.options.map((option, optionCurrent) => optionCurrent !== optionIndex ? option : { ...option, min_measurement: value }),
-    }))
+    onChange(
+      options.map((item, current) =>
+        current !== typeIndex
+          ? item
+          : {
+              ...item,
+              options: item.options.map((option, optionCurrent) =>
+                optionCurrent !== optionIndex ? option : { ...option, min_measurement: value },
+              ),
+            },
+      ),
+    )
 
   const removeOption = (typeIndex: number, optionIndex: number) =>
     onChange(
@@ -126,7 +149,9 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
         <p className="text-sm font-semibold text-foreground">Nenhuma variação personalizada</p>
         <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
           Crie tipos de escolha para o cliente, como Tamanho (P, M, G), Acabamento (Fosco,
-          Brilhante), Quantidade, Material ou Cor. Cada opção possui seu próprio preço e pode ser vendida por unidade ou por m², independentemente das demais. Produto sem variações continua sendo vendido como item único.
+          Brilhante), Quantidade, Material ou Cor. Cada opção possui seu próprio preço e pode ser
+          vendida por unidade ou por m², independentemente das demais. Produto sem variações
+          continua sendo vendido como item único.
         </p>
         <Button size="sm" variant="outline" className="mt-3" onClick={addType}>
           <Plus className="mr-1.5 h-4 w-4" />
@@ -212,14 +237,31 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
                       <select
                         aria-label={`Tipo de unidade da opção ${option.label || optionIndex + 1}`}
                         value={option.unit_type ?? product?.unit_type ?? 'unidade'}
-                        onChange={(event) => updateOptionUnit(index, optionIndex, event.target.value as 'unidade' | 'metro')}
+                        onChange={(event) =>
+                          updateOptionUnit(
+                            index,
+                            optionIndex,
+                            event.target.value as 'unidade' | 'metro',
+                          )
+                        }
                         className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
                       >
                         <option value="unidade">Unidade</option>
                         <option value="metro">m² (área)</option>
                       </select>
                       {(option.unit_type ?? product?.unit_type) === 'metro' && (
-                        <Input type="number" min="0.01" step="0.01" aria-label="Área mínima faturada em m²" title="Área mínima faturada em m²" value={option.min_measurement ?? 0.1} onChange={(event) => updateOptionMinimum(index, optionIndex, Number(event.target.value))} className="h-7 text-xs" />
+                        <Input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          aria-label="Área mínima faturada em m²"
+                          title="Área mínima faturada em m²"
+                          value={option.min_measurement ?? 0.1}
+                          onChange={(event) =>
+                            updateOptionMinimum(index, optionIndex, Number(event.target.value))
+                          }
+                          className="h-7 text-xs"
+                        />
                       )}
                     </div>
                     <div className="relative">
@@ -255,7 +297,8 @@ export function VariantOptionsManager({ value, onChange, product }: VariantOptio
           )}
           {type.options.length === 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Nenhuma opção ainda — clique em "Adicionar opção". Defina a unidade individualmente em cada opção.
+              Nenhuma opção ainda — clique em "Adicionar opção". Defina a unidade individualmente em
+              cada opção.
             </p>
           )}
         </div>
