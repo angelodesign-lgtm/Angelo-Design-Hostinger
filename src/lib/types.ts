@@ -69,6 +69,9 @@ export interface ProductVariantOption {
   // Marcado no painel ("Grátis"): a opção não custa nada — exibida como
   // "Grátis" (nunca R$ 0,00) e cobrada a R$ 0,00.
   free?: boolean
+  unit_type?: ProductUnitType
+  pricing_type?: ProductPricingType
+  min_measurement?: number
 }
 
 // Tipo de variação personalizado do produto (ex.: Quantidade, Acabamento,
@@ -104,11 +107,14 @@ export function normalizeVariantOptions(value: unknown): ProductVariantOptionTyp
       type: raw.type === 'multiple' ? 'multiple' : 'single',
       options: rawOptions.map((option) => {
         if (typeof option === 'string') return { label: option, price: 0, free: false }
-        const obj = (option ?? {}) as { label?: unknown; price?: unknown; free?: unknown }
+        const obj = (option ?? {}) as { label?: unknown; price?: unknown; free?: unknown; unit_type?: unknown; pricing_type?: unknown; min_measurement?: unknown }
         return {
           label: String(obj.label ?? ''),
           price: Number(obj.price ?? 0) || 0,
           free: obj.free === true,
+          unit_type: obj.unit_type === 'metro' ? 'metro' : obj.unit_type === 'unidade' ? 'unidade' : undefined,
+          pricing_type: obj.pricing_type === 'metro_quadrado' ? 'metro_quadrado' : obj.pricing_type === 'metragem_linear' ? 'metragem_linear' : obj.pricing_type === 'unitario' ? 'unitario' : undefined,
+          min_measurement: Number(obj.min_measurement ?? 0) || undefined,
         }
       }),
     }
