@@ -563,10 +563,6 @@ export default function ProductPage() {
                   {/* Prévia do cálculo do metro em tempo real */}
                   <div className="mt-4 rounded-2xl bg-white p-3.5 border border-border/80">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-muted-foreground">
-                        Cálculo: {currentMeasurement} {isSqm ? 'm²' : 'm'} ×{' '}
-                        {money(basePrice + optionExtras)}
-                      </span>
                       <span className="font-semibold text-foreground">
                         Valor da peça:{' '}
                         <strong className="text-primary text-sm">{money(itemPrice)}</strong>
@@ -803,20 +799,6 @@ export default function ProductPage() {
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     Compartilhar
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={copyLink}
-                    className="h-9 gap-1.5 rounded-full text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    {copied ? (
-                      <Check className="h-3.5 w-3.5 text-green-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    {copied ? 'Copiado!' : 'Copiar link'}
                   </Button>
                 </div>
               </div>
