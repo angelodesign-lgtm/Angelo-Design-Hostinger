@@ -14,11 +14,11 @@ migrate(
     ensure(new NumberField({ name: 'shipping_price', onlyInt: false, min: 0 }))
     // Endereço de entrega digitado pelo cliente (rua, número, bairro, cidade).
     ensure(new TextField({ name: 'shipping_address', max: 400 }))
-    // CEP informado (8 dígitos) e a localidade que Resolveu a taxa.
+    // CEP informado (8 dígitos) e a localidade que resolveu a taxa.
     ensure(new TextField({ name: 'shipping_cep', max: 9 }))
     ensure(new TextField({ name: 'shipping_zone', max: 120 }))
-    // Cotação do Melhor Envio escolhida (id/label/price/days no json).
-    ensure(new JsonField({ name: 'shipping_quote', max: 2000 }))
+    // Cotação do Melhor Envio escolhida (id/label/price/days no JSON).
+    ensure(new JSONField({ name: 'shipping_quote' }))
     app.save(col)
   },
   (app) => {
