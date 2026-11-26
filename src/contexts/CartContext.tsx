@@ -197,6 +197,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
           ? Math.round((baseUnitRate * measurement + Number.EPSILON) * 100) / 100
           : baseUnitRate
 
+      // Impede adicionar produtos cujo valor total seja zero.
+      if (effectivePricePerUnit <= 0 || safeQuantity <= 0) {
+        throw new Error(
+          'Não é possível adicionar produtos com valor total de R$ 0,00 ao carrinho, escolha alguma opção.',
+        )
+      }
+
       const nextItems = existing
         ? items.map((item) =>
             item === existing
