@@ -252,7 +252,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const removeItem = useCallback(
     (productId: string, optionsKey: string) =>
-      persist(items.filter((item) => itemKey(item) !== optionsKey)),
+      persist(items.filter((item) => item.productId !== productId || itemKey(item) !== optionsKey)),
     [items, persist],
   )
 
