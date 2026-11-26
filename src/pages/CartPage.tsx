@@ -185,8 +185,8 @@ export default function CartPage() {
                           // Para m² o item pode estar em 2,5 — somar 1 mantém a
                           // fração; para as demais unidades força inteiro.
                           void setQuantity(
+                            item.productId,
                             itemKey(item),
-                            '',
                             item.pricingType === 'metro_quadrado'
                               ? item.quantity + 1
                               : Math.round(item.quantity + 1),
