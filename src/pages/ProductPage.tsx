@@ -276,7 +276,7 @@ export default function ProductPage() {
     const title = product.name
     const text = `Confira ${product.name} na Angelo Design: ${product.short_description}`
     // Share the clean frontend product URL (which works directly)
-    const url = shareableUrl
+    const url = backendShareUrl
 
     if (navigator.share) {
       try {
@@ -293,7 +293,7 @@ export default function ProductPage() {
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(shareableUrl)
+      await navigator.clipboard.writeText(backendShareUrl)
       setCopied(true)
       toast({
         title: 'Link copiado!',
@@ -311,7 +311,7 @@ export default function ProductPage() {
 
   const shareViaWhatsApp = () => {
     if (!product) return
-    const message = `Olá! Dá uma olhada nesse produto da Angelo Design: *${product.name}*\n\n${product.short_description}\n\nAcesse: ${shareableUrl}`
+    const message = `Olá! Dá uma olhada nesse produto da Angelo Design: *${product.name}*\n\n${product.short_description}\n\nAcesse: ${backendShareUrl}`
     const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`
     window.open(waUrl, '_blank', 'noopener,noreferrer')
   }
