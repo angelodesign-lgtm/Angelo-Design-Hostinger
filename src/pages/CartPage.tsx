@@ -157,7 +157,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
                     <button
-                      onClick={() => void removeItem(itemKey(item), '')}
+                      onClick={() => void removeItem(item.productId, itemKey(item))}
                       className="order-2 flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive sm:order-none"
                     >
                       <Trash2 className="h-4 w-4" />
