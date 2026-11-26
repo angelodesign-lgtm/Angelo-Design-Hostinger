@@ -168,7 +168,12 @@ export default function CartPage() {
                         variant="ghost"
                         size="icon"
                         className="h-9 w-9 rounded-full"
-                        onClick={() => void setQuantity(itemKey(item), '', item.quantity - 1)}
+                        onClick={() => void setQuantity(item.productId,
+  itemKey(item),
+  item.pricingType === 'metro_quadrado'
+    ? item.quantity + 1
+    : Math.round(item.quantity + 1),
+)
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </Button>
