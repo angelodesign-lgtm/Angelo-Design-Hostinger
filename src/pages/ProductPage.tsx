@@ -347,6 +347,15 @@ export default function ProductPage() {
       })
       return
     }
+    if (totalPrice <= 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Produto sem preço válido',
+        description:
+          'Este produto não pode ser adicionado ao carrinho porque o valor total da seleção é R$ 0,00. Escolha uma opção com preço ou entre em contato conosco.',
+      })
+      return
+    }
     if (!isAuthenticated) {
       navigate('/entrar', { state: { from: `/produto/${product.slug}` } })
       return
