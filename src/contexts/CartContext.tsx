@@ -39,12 +39,13 @@ interface CartContextValue {
 
 // Chave que identifica um item dentro do carrinho: produto + conjunto de
 // opções escolhidas (duas escolhas diferentes viram linhas distintas).
-export const itemKey = (item: Pick<CartItem, 'productId' | 'options'>): string => {
+export const itemKey = (item: Pick<CartItem, 'productId' | 'options' | 'measurement'>): string => {
   const opts = (item.options ?? [])
     .map((option) => `${option.label}:${option.value}`)
     .sort()
     .join('|')
-  return `${item.productId}::${opts}`
+
+  return `${item.productId}::${opts}::${item.measurement ?? 0}`
 }
 
 const CartContext = createContext<CartContextValue | undefined>(undefined)
