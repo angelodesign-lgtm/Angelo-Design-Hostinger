@@ -240,7 +240,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     async (productId: string, optionsKey: string, quantity: number) => {
       const nextItems = items
         .map((item) => {
-          if (itemKey(item) !== optionsKey) return item
+          if (item.productId !== productId || itemKey(item) !== optionsKey) return item
           const limit = item.unlimitedStock ? Infinity : item.stock
           return { ...item, quantity: Math.max(0, Math.min(quantity, limit)) }
         })
