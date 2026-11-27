@@ -143,11 +143,20 @@ export default function AuthPage() {
       })
       navigate(destination, { replace: true })
     } catch (error) {
-      toast({
-        variant: 'destructive',
-        title: 'Não foi possível criar a conta',
-        description: errorMessage(error),
-      })
+      const message = error instanceof Error ? error.message : ''
+      if (message.startsWith('CADASTRO_AGUARDANDO_CONFIRMACAO:')) {
+        toast({
+          title: 'Cadastro criado! Confirme seu e-mail.',
+          description: message.replace('CADASTRO_AGUARDANDO_CONFIRMACAO:', '').trim(),
+        })
+        navigate('/entrar', { replace: true })
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Não foi possível criar a conta',
+          description: errorMessage(error),
+        })
+      }
     } finally {
       setLoading(false)
     }

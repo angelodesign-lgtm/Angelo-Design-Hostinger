@@ -11,7 +11,11 @@ import { useToast } from '@/hooks/use-toast'
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
-  const token = searchParams.get('token') || ''
+  const hasRecoveryHash =
+    typeof window !== 'undefined' && /access_token=|type=recovery/.test(window.location.hash)
+  const token =
+    searchParams.get('token') ||
+    (searchParams.get('code') || hasRecoveryHash ? 'supabase-recovery' : '')
   const navigate = useNavigate()
   const { toast } = useToast()
   const { confirmPasswordReset } = useAuth()

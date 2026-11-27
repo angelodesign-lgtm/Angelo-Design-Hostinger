@@ -252,8 +252,8 @@ export default function AccountPage() {
       await changeEmail(trimmedNew, trimmedConfirm, emailData.currentPassword)
       setEmailData({ newEmail: '', confirmEmail: '', currentPassword: '' })
       toast({
-        title: 'E-mail alterado com sucesso!',
-        description: `Seu novo e-mail de login agora é ${trimmedNew}.`,
+        title: 'Confirme a alteração do e-mail',
+        description: `Enviamos instruções de confirmação para concluir a troca para ${trimmedNew}. O e-mail de acesso só será atualizado após a confirmação exigida pelo Supabase.`,
       })
     } catch (error) {
       toast({
