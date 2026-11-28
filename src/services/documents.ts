@@ -1,10 +1,11 @@
-import pb from '@/lib/pocketbase/client'
+
+import { supabase } from '@/lib/supabase/client'
 import type { Order } from '@/lib/types'
 
-// Documentos gerados no painel (Ordem de Serviço, Recibo, Orçamento). Numeração
-// sequencial por tipo: OS-0001, REC-0001, ORC-0001 — o número vem da contagem
-// de registros já existentes do tipo + 1 (com fallback se duas abas criarem ao
-// mesmo tempo, o índice único doc_type+doc_number rejeita e tentamos de novo).
+// Documentos gerados no painel:
+// Ordem de Serviço, Recibo e Orçamento.
+// A numeração é gerada com segurança pela função SQL create_document.
+
 export type DocType = 'ordem_servico' | 'recibo' | 'orcamento'
 
 export interface DocumentItem {
@@ -32,8 +33,61 @@ export interface StoreDocument {
   updated: string
 }
 
+interface DatabaseDocument {
+  id: string
+  doc_type: DocType
+  doc_number: number | string
+  order: string | null
+  customer_name: string
+  customer_phone: string | null
+  customer_email: string | null
+  customer_address: string | null
+  items: DocumentItem[]
+  subtotal: number | string
+  discount_amount: number | string
+  total: number | string
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+// Converte os campos do banco para o formato utilizado pelo frontend.
+function mapDocument(row: DatabaseDocument): StoreDocument {
+  return {
+    id: row.id,
+    doc_type: row.doc_type,
+    doc_number: Number(row.doc_number),
+    order: row.order || undefined,
+    customer_name: row.customer_name || '',
+    customer_phone: row.customer_phone || '',
+    customer_email: row.customer_email || '',
+    customer_address: row.customer_address || '',
+    items: Array.isArray(row.items) ? row.items : [],
+    subtotal: Number(row.subtotal ?? 0),
+    discount_amount: Number(row.discount_amount ?? 0),
+    total: Number(row.total ?? 0),
+    notes: row.notes || '',
+    created: row.created_at,
+    updated: row.updated_at,
+  }
+}
+
 export const documentsService = {
-  list: () => pb.collection('documents').getFullList<StoreDocument>({ sort: '-created' }),
+  // Lista os documentos cadastrados.
+  list: async (): Promise<StoreDocument[]> => {
+    const { data, error } = await supabase
+      .from('documents')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    if (error) throw error
+
+    return (data || []).map((row) =>
+      mapDocument(row as DatabaseDocument),
+    )
+  },
+
+  // Cria o documento pela função SQL, que controla a numeração sequencial.
   create: async (data: {
     doc_type: DocType
     order?: string
@@ -47,33 +101,45 @@ export const documentsService = {
     total: number
     notes?: string
   }): Promise<StoreDocument> => {
-    const prefix = data.doc_type === 'recibo' ? 'REC' : data.doc_type === 'orcamento' ? 'ORC' : 'OS'
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const existing = await pb.collection('documents').getFullList<StoreDocument>({
-        filter: pb.filter('doc_type = {:type}', { type: data.doc_type }),
-      })
-      const next = existing.reduce((max, doc) => Math.max(max, doc.doc_number), 0) + 1
-      try {
-        return await pb.collection('documents').create<StoreDocument>({
-          ...data,
-          doc_number: next,
-        })
-      } catch (error) {
-        // Colisão de numeração (outra aba criou ao mesmo tempo): tenta de novo.
-        const message = String(error ?? '')
-        if (!message.includes('doc_number') || attempt === 2) throw error
-      }
+    const { data: result, error } = await supabase.rpc('create_document', {
+      p_data: {
+        doc_type: data.doc_type,
+        order: data.order || null,
+        customer_name: data.customer_name,
+        customer_phone: data.customer_phone || null,
+        customer_email: data.customer_email || null,
+        customer_address: data.customer_address || null,
+        items: data.items,
+        subtotal: data.subtotal,
+        discount_amount: data.discount_amount ?? 0,
+        total: data.total,
+        notes: data.notes || null,
+      },
+    })
+
+    if (error) throw error
+
+    const row = Array.isArray(result) ? result[0] : result
+
+    if (!row) {
+      throw new Error('O Supabase não retornou o documento criado.')
     }
-    // Inalcançável (o loop lança antes), mas o TS exige um retorno.
-    throw new Error('Não foi possível gerar o número do documento')
+
+    return mapDocument(row as DatabaseDocument)
   },
-  remove: (id: string) => pb.collection('documents').delete(id),
+
+  // Exclui um documento pelo identificador.
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase
+      .from('documents')
+      .delete()
+      .eq('id', id)
+
+    if (error) throw error
+  },
 }
 
-// Converte um pedido da loja nos dados iniciais de um documento (modo "a partir
-// de um pedido existente"). Itens de metragem entram como quantidade 1 + preço
-// unitário = total da linha (o documento é um resumo financeiro, não de
-// produção); itens comuns mantêm quantidade e preço unitário.
+// Converte um pedido da loja nos dados iniciais de um documento.
 export function documentFromOrder(order: Order): {
   order: string
   customer_name: string
@@ -87,10 +153,11 @@ export function documentFromOrder(order: Order): {
 } {
   const items: DocumentItem[] = order.items.map((item) => {
     const metered = item.unit_type === 'metro' && (item.measurement ?? 0) > 0
+
     const lineTotal = metered
       ? Number((item.unit_price * (item.measurement ?? 0)).toFixed(2))
       : Number(item.line_total ?? 0)
-    // Descrição inclui as opções escolhidas (com adicional, quando houver).
+
     const optionText = (item.options ?? [])
       .filter((option) => option.label && option.value)
       .map((option) =>
@@ -99,18 +166,25 @@ export function documentFromOrder(order: Order): {
           : `${option.label}: ${option.value}`,
       )
       .join(', ')
+
     const description = metered
       ? `${item.name} — ${item.measurement} ${item.unit_label || 'm'}${optionText ? ` (${optionText})` : ''}`
           .replace(/\s+/g, ' ')
           .trim()
       : `${item.name}${optionText ? ` — ${optionText}` : ''}`
+
     return {
       description,
       quantity: metered ? 1 : item.quantity,
-      unit_price: metered ? lineTotal / Math.max(1, item.quantity) : item.unit_price,
-      line_total: Number((lineTotal * (metered ? 1 : item.quantity)).toFixed(2)),
+      unit_price: metered
+        ? lineTotal / Math.max(1, item.quantity)
+        : item.unit_price,
+      line_total: Number(
+        (lineTotal * (metered ? 1 : item.quantity)).toFixed(2),
+      ),
     }
   })
+
   return {
     order: order.id,
     customer_name: order.customer_name || '',
@@ -120,7 +194,10 @@ export function documentFromOrder(order: Order): {
     items,
     subtotal: Number(order.subtotal ?? 0),
     discount_amount: Number(
-      (Number(order.discount_amount ?? 0) + Number(order.cashback_used ?? 0)).toFixed(2),
+      (
+        Number(order.discount_amount ?? 0) +
+        Number(order.cashback_used ?? 0)
+      ).toFixed(2),
     ),
     total: Number(order.total ?? 0),
   }
