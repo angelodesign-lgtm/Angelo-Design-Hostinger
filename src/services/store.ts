@@ -1,4 +1,5 @@
 import pb from '@/lib/pocketbase/client'
+import { supabase } from '@/lib/supabase/client'
 import { setSiteLogoCache, storeSettingsFileUrl } from '@/services/siteLogo'
 import type {
   CartRecord,
@@ -35,117 +36,244 @@ import type {
 import { productFileUrl } from '@/lib/productFileUrl'
 export { productFileUrl }
 
+// Produtos e categorias migrados para o Supabase.
+// O restante dos serviços deste arquivo continua temporariamente no PocketBase.
+const mapProductRow = (row: any): Product => ({
+  ...row,
+  created: row.created_at ?? row.created ?? '',
+  updated: row.updated_at ?? row.updated ?? '',
+  photos: Array.isArray(row.photos) ? row.photos : [],
+  images: Array.isArray(row.images) ? row.images : [],
+})
+
+const mapCategoryRow = (row: any): ProductCategory => ({
+  ...row,
+  parent: row.parent ?? '',
+  created: row.created_at ?? row.created ?? '',
+  updated: row.updated_at ?? row.updated ?? '',
+})
+
+const throwSupabaseError = (error: { message?: string } | null) => {
+  if (error) throw new Error(error.message || 'Erro ao acessar o Supabase.')
+}
+
+const productStorage = supabase.storage.from('angelo-assets')
+
+const safeFileExtension = (file: File) => {
+  const fromName = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (fromName && fromName.length <= 8) return fromName
+  if (file.type === 'image/png') return 'png'
+  if (file.type === 'image/webp') return 'webp'
+  return 'jpg'
+}
+
 export const productsService = {
-  list: () => pb.collection('products').getFullList<Product>({ sort: '-featured,name' }),
-  getById: (id: string) => pb.collection('products').getOne<Product>(id),
+  list: async (): Promise<Product[]> => {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .order('featured', { ascending: false })
+      .order('name', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map(mapProductRow)
+  },
+
+  getById: async (id: string): Promise<Product> => {
+    const { data, error } = await supabase.from('products').select('*').eq('id', id).single()
+    throwSupabaseError(error)
+    return mapProductRow(data)
+  },
+
   getBySlugOrId: async (slugOrId: string): Promise<Product | null> => {
-    const trimmed = slugOrId.trim()
-    if (!trimmed) return null
-    // Try by slug first
-    try {
-      const records = await pb.collection('products').getList<Product>(1, 1, {
-        filter: pb.filter('slug = {:val}', { val: trimmed }),
-      })
-      if (records.items.length > 0) return records.items[0]
-    } catch (_) {
-      // fallback
-    }
-    // Try by id
-    try {
-      return await pb.collection('products').getOne<Product>(trimmed)
-    } catch (_) {
+    const value = slugOrId.trim()
+    if (!value) return null
+    const bySlug = await supabase.from('products').select('*').eq('slug', value).maybeSingle()
+    if (bySlug.error) throw new Error(bySlug.error.message)
+    if (bySlug.data) return mapProductRow(bySlug.data)
+
+    // O ID do Supabase é UUID. Evita disparar consulta inválida para slugs.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
       return null
     }
+    const byId = await supabase.from('products').select('*').eq('id', value).maybeSingle()
+    if (byId.error) throw new Error(byId.error.message)
+    return byId.data ? mapProductRow(byId.data) : null
   },
-  create: (data: Partial<Product>) => pb.collection('products').create<Product>(data),
-  update: (id: string, data: Partial<Product>) =>
-    pb.collection('products').update<Product>(id, data),
-  // Salva o produto enviando fotos junto (FormData): `photos` recebe os
-  // arquivos novos + os nomes já salvos a manter; ao final o json `images` é
-  // regravado com EXATAMENTE os nomes que o PocketBase devolveu em `photos`
-  // (na ordem escolhida), para as duas listas nunca mais divergirem.
-  // Fotos antigas removidas da fila saem do campo file.
+
+  create: async (data: Partial<Product>): Promise<Product> => {
+    const { created, updated, ...payload } = data
+    const { data: row, error } = await supabase
+      .from('products')
+      .insert(payload)
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapProductRow(row)
+  },
+
+  update: async (id: string, data: Partial<Product>): Promise<Product> => {
+    const { created, updated, ...payload } = data
+    const { data: row, error } = await supabase
+      .from('products')
+      .update(payload)
+      .eq('id', id)
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapProductRow(row)
+  },
+
+  // Cria/atualiza o registro e armazena as imagens no bucket público angelo-assets.
+  // `photos` e `images` guardam os caminhos no Storage; a primeira foto é a principal.
   saveWithPhotos: async (
     id: string | null,
     data: Record<string, unknown>,
     newPhotos: File[],
     photosToKeep: string[],
-  ) => {
-    const form = new FormData()
-    // images/image_url saem do spread (tratados abaixo) e `photos` também: é
-    // campo file e o formulário o espalha como array ([] / nomes) — no FormData
-    // viraria um value part com o texto "[]", que o PocketBase trata como
-    // "manter arquivo chamado []" e recusa o PATCH ("Failed to update record").
-    // image_url ('') é omitido: o campo url do PocketBase rejeita string vazia
-    // ("Must be a valid url.") — omitir preserva o valor antigo em update.
-    const { images, image_url, photos, ...rest } = data
-    const imageUrl = typeof image_url === 'string' ? image_url.trim() : ''
-    const imagesSent = Array.isArray(images) ? (images as unknown[]).map(String) : null
-    Object.entries(rest).forEach(([key, value]) => {
-      if (value === undefined || value === null) return
-      form.append(key, typeof value === 'object' ? JSON.stringify(value) : String(value))
-    })
-    if (imageUrl) form.append('image_url', imageUrl)
-    if (newPhotos.length > 0) {
-      // Arquivos novos primeiro; a lista de "arquivos a manter" (nomes de fotos
-      // já salvas) preserva as antigas junto das novas. Nomes que ainda não
-      // existem no storage (novas) NÃO entram na lista.
-      newPhotos.forEach((file) => form.append('photos', file))
-      photosToKeep.forEach((name) => form.append('photos', name))
-    } else if (photosToKeep.length === 0) {
-      // sem fotos novas e nenhuma para manter: limpa o campo de arquivos
-      form.append('photos', '')
-    } else {
-      // só as fotos já salvas: lista de nomes a manter
-      photosToKeep.forEach((name) => form.append('photos', name))
+  ): Promise<Product> => {
+    const { id: _id, images: requestedImages, photos: _photos, created: _created, updated: _updated, created_at: _createdAt, updated_at: _updatedAt, ...raw } = data
+    const payload: Record<string, unknown> = { ...raw }
+    const existing = id ? await productsService.getById(id) : null
+    let productId = id
+    let createdHere = false
+
+    if (!productId) {
+      const { data: inserted, error } = await supabase
+        .from('products')
+        .insert(payload)
+        .select('id')
+        .single()
+      throwSupabaseError(error)
+      productId = inserted.id
+      createdHere = true
     }
-    const saved = id
-      ? await pb.collection('products').update<Product>(id, form)
-      : await pb.collection('products').create<Product>(form)
-    // Sincroniza o json legado `images` com os nomes REAIS devolvidos em
-    // `photos` (o upload pode renomear arquivos duplicados): a lista gravada é
-    // exatamente o conjunto de nomes do campo `photos`, na ordem escolhida no
-    // painel (a principal primeiro). Só faz o segundo PATCH quando algo mudou.
-    const storedNames = Array.isArray(saved.photos) ? (saved.photos as string[]) : []
-    if (storedNames.length === 0) return saved
-    const wantedOrder = imagesSent ?? photosToKeep
-    const ordered = [
-      ...wantedOrder.filter((name) => storedNames.includes(name)),
-      ...storedNames.filter((name) => !wantedOrder.includes(name)),
-    ]
-    const imagesDiverged = imagesSent !== null && imagesSent.join(',') !== ordered.join(',')
-    // image_url (campo url, legado mas ainda lido como fallback e og:image):
-    // aponta para a foto principal. Só grava quando mudou — omitir a chave
-    // preserva o valor antigo (o campo url rejeita string vazia).
-    const mainUrl = productFileUrl(saved.id, ordered[0])
-    const urlDiverged = saved.image_url !== mainUrl
-    if (imagesDiverged || urlDiverged) {
-      const synced = await pb.collection('products').update<Product>(saved.id, {
-        ...(imagesDiverged ? { images: ordered } : {}),
-        ...(urlDiverged ? { image_url: mainUrl } : {}),
+
+    const uploadedPaths: string[] = []
+    try {
+      for (const file of newPhotos) {
+        const path = `products/${productId}/${crypto.randomUUID()}.${safeFileExtension(file)}`
+        const { error } = await productStorage.upload(path, file, {
+          cacheControl: '31536000',
+          contentType: file.type || 'image/jpeg',
+          upsert: false,
+        })
+        throwSupabaseError(error)
+        uploadedPaths.push(path)
+      }
+
+      const keptPaths = photosToKeep.filter((path) => typeof path === 'string' && path.trim())
+      // `requestedImages` mantém a ordem visual do formulário, inclusive quando
+      // fotos novas e já salvas estão intercaladas.
+      const requestedOrder = Array.isArray(requestedImages)
+        ? requestedImages.map(String)
+        : [...keptPaths]
+      const newLabels = requestedOrder.filter((name) => !keptPaths.includes(name))
+      const uploadedByLabel = new Map<string, string>()
+      newLabels.forEach((label, index) => {
+        if (uploadedPaths[index]) uploadedByLabel.set(label, uploadedPaths[index])
       })
-      return { ...saved, ...synced }
+      const orderedPaths = requestedOrder
+        .map((name) => (keptPaths.includes(name) ? name : uploadedByLabel.get(name)))
+        .filter((path): path is string => Boolean(path))
+      const imageUrls = orderedPaths.map((path) =>
+        productStorage.getPublicUrl(path).data.publicUrl,
+      )
+      const { data: savedRow, error: saveError } = await supabase
+        .from('products')
+        .update({
+          ...payload,
+          photos: orderedPaths,
+          images: orderedPaths,
+          image_url: imageUrls[0] ?? (typeof payload.image_url === 'string' ? payload.image_url : null),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', productId)
+        .select('*')
+        .single()
+      throwSupabaseError(saveError)
+
+      const oldPaths = Array.isArray(existing?.photos)
+        ? (existing!.photos as unknown[]).filter((p): p is string => typeof p === 'string' && p.startsWith('products/'))
+        : []
+      const removedPaths = oldPaths.filter((path) => !orderedPaths.includes(path))
+      if (removedPaths.length) {
+        const { error: removeError } = await productStorage.remove(removedPaths)
+        // A falha de limpeza não invalida o produto já salvo; evita perder o registro.
+        if (removeError) console.warn('Não foi possível remover fotos antigas do Storage:', removeError.message)
+      }
+      return mapProductRow(savedRow)
+    } catch (error) {
+      if (uploadedPaths.length) await productStorage.remove(uploadedPaths)
+      if (createdHere && productId) {
+        await supabase.from('products').delete().eq('id', productId)
+      }
+      throw error
     }
-    return saved
   },
-  remove: (id: string) => pb.collection('products').delete(id),
+
+  remove: async (id: string): Promise<void> => {
+    const product = await productsService.getById(id)
+    const paths = Array.isArray(product.photos)
+      ? (product.photos as unknown[]).filter((p): p is string => typeof p === 'string' && p.startsWith('products/'))
+      : []
+    const { error } = await supabase.from('products').delete().eq('id', id)
+    throwSupabaseError(error)
+    if (paths.length) {
+      const { error: storageError } = await productStorage.remove(paths)
+      if (storageError) console.warn('Produto excluído, mas houve falha ao remover fotos:', storageError.message)
+    }
+  },
 }
 
 export const productCategoriesService = {
-  // Categorias de produto cadastradas no painel. `listActive` é usado pela
-  // loja pública (filtros); o painel lista todas.
-  list: () =>
-    pb.collection('product_categories').getFullList<ProductCategory>({ sort: 'sort,name' }),
-  listActive: () =>
-    pb.collection('product_categories').getFullList<ProductCategory>({
-      sort: 'sort,name',
-      filter: pb.filter('active = {:active}', { active: true }),
-    }),
-  create: (data: Partial<ProductCategory>) =>
-    pb.collection('product_categories').create<ProductCategory>(data),
-  update: (id: string, data: Partial<ProductCategory>) =>
-    pb.collection('product_categories').update<ProductCategory>(id, data),
-  remove: (id: string) => pb.collection('product_categories').delete(id),
+  list: async (): Promise<ProductCategory[]> => {
+    const { data, error } = await supabase
+      .from('product_categories')
+      .select('*')
+      .order('sort', { ascending: true })
+      .order('name', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map(mapCategoryRow)
+  },
+
+  listActive: async (): Promise<ProductCategory[]> => {
+    const { data, error } = await supabase
+      .from('product_categories')
+      .select('*')
+      .eq('active', true)
+      .order('sort', { ascending: true })
+      .order('name', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map(mapCategoryRow)
+  },
+
+  create: async (data: Partial<ProductCategory>): Promise<ProductCategory> => {
+    const { created, updated, ...payload } = data
+    const { data: row, error } = await supabase
+      .from('product_categories')
+      .insert({ ...payload, parent: payload.parent || null })
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapCategoryRow(row)
+  },
+
+  update: async (id: string, data: Partial<ProductCategory>): Promise<ProductCategory> => {
+    const { created, updated, ...payload } = data
+    const { data: row, error } = await supabase
+      .from('product_categories')
+      .update({ ...payload, ...(payload.parent !== undefined ? { parent: payload.parent || null } : {}) })
+      .eq('id', id)
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapCategoryRow(row)
+  },
+
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('product_categories').delete().eq('id', id)
+    throwSupabaseError(error)
+  },
 }
 
 export const cartService = {

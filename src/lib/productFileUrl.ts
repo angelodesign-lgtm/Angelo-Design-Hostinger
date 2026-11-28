@@ -1,34 +1,20 @@
-import pb from '@/lib/pocketbase/client'
+import { supabase } from '@/lib/supabase/client'
 
-// URL pública de uma foto enviada ao campo file `photos` do produto (padrão
-// PocketBase files — o SDK não devolve collectionId, então usamos o nome).
-// Vive em módulo próprio para types.ts poder usá-la sem importar services/
-// store.ts (que importaria types.ts de volta — ciclo de módulos).
-export const productFileUrl = (recordId: string, filename: string) => {
-  const url = pb.buildURL(`/api/files/products/${recordId}/${filename}`)
-  // O campo url do PocketBase (products.image_url) exige URL absoluta: quando
-  // o base do cliente é relativo (VITE_POCKETBASE_URL vazio), o buildURL
-  // devolve um caminho "/api/files/..." e o save falha com
-  // "Must be a valid url." — completa com a origem da página nesses casos.
-  if (!/^https?:\/\//i.test(url) && typeof window !== 'undefined') {
-    try {
-      return new URL(url, window.location.origin).toString()
-    } catch {
-      return url
-    }
-  }
-  return url
+// Fotos de produtos agora ficam no bucket público `angelo-assets` do Supabase.
+// Os valores em `photos`/`images` são caminhos como products/<id>/<arquivo>.
+export const productFileUrl = (_recordId: string, filename: string) => {
+  const value = String(filename || '').trim()
+  if (!value) return ''
+  if (/^https?:\/\//i.test(value)) return value
+  const path = value.startsWith('products/') ? value : `products/${_recordId}/${value}`
+  return supabase.storage.from('angelo-assets').getPublicUrl(path).data.publicUrl
 }
 
-// Lista de nomes de arquivos de um campo file/array do PocketBase (photos,
-// images json etc.): aceita string ("a,b") ou array, sempre devolvendo nomes.
+// Compatibilidade com o formato legado (string "a,b") e com arrays JSON.
 export const fileNamesOf = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.filter(Boolean).map(String)
   if (typeof value === 'string' && value.trim() !== '') {
-    return value
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
+    return value.split(',').map((part) => part.trim()).filter(Boolean)
   }
   return []
 }

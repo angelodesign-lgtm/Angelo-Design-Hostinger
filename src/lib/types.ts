@@ -231,12 +231,9 @@ export function lowestDisplayPrice(product: {
 export type ProductUnitType = 'unidade' | 'metro'
 export type ProductPricingType = 'unitario' | 'metragem_linear' | 'metro_quadrado'
 
-// Fotos do produto (até 10): `photos` é o campo FILE real — os nomes que o
-// PocketBase devolve nele são os arquivos que existem no storage, e é a fonte
-// de verdade das fotos (card da loja, galeria e preview de compartilhamento).
-// `images` é um campo json legado de nomes; só vale como fallback quando um
-// nome tem correspondência em `photos`. Produtos antigos sem fotos continuam
-// funcionando via image_url (último fallback).
+// Fotos do produto (até 10): `photos` guarda os caminhos no bucket Supabase
+// Storage `angelo-assets`; `images` mantém a mesma ordem para compatibilidade.
+// `image_url` é o fallback legado e aponta para a foto principal.
 export interface ProductPhotosSource {
   id: string
   photos?: unknown
@@ -262,9 +259,8 @@ export function normalizeProductImages(product: ProductPhotosSource | null | und
   return product.image_url ? [product.image_url] : []
 }
 
-// Nomes das fotos gravadas no campo file `photos` — a fonte de verdade. Ordem:
-// json `images` reordena os nomes quando TODOS existirem em `photos`
-// (mantém a ordem escolhida no painel); nomes que não existem são ignorados.
+// Caminhos das fotos no bucket Supabase Storage. `images` preserva a ordem
+// escolhida no painel quando todos os caminhos ainda existem em `photos`.
 export function productPhotoNames(product: Partial<ProductPhotosSource>): string[] {
   const stored = fileNamesOf(product.photos)
   if (stored.length === 0) return []
@@ -282,8 +278,8 @@ export function productImageNames(product: Partial<ProductPhotosSource>): string
   return fileNamesOf(product.images)
 }
 
-// Produto da loja. Fotos: `photos` (file) é a fonte de verdade; `images` (json)
-// e `image_url` são legados (ver normalizeProductImages).
+// Produto da loja. `photos` e `images` guardam caminhos no Supabase Storage;
+// `image_url` mantém a URL pública da foto principal.
 export interface Product {
   id: string
   name: string
