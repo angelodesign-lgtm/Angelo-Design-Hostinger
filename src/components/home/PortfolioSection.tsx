@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { PortfolioItem } from '@/lib/types'
 import { portfolioService } from '@/services/portfolio'
-import pb from '@/lib/pocketbase/client'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 
 // Seção "Portfólio" da home: fotos dos trabalhos realizados (itens ativos do
@@ -34,9 +33,8 @@ export function PortfolioSection() {
   if (items.length === 0) return null
 
   const current = openIndex !== null ? items[openIndex] : null
-  const fullUrl = (item: PortfolioItem) => pb.files.getURL(item as never, item.image)
-  const thumbUrl = (item: PortfolioItem) =>
-    pb.files.getURL(item as never, item.image, { thumb: '800x600' })
+  const fullUrl = (item: PortfolioItem) => portfolioService.imageUrl(item)
+  const thumbUrl = (item: PortfolioItem) => portfolioService.imageUrl(item)
 
   return (
     <section className="container-page py-12 lg:py-14">

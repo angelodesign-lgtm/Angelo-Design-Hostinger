@@ -34,6 +34,7 @@ import type {
 // productFileUrl mudou para src/lib/productFileUrl.ts (types.ts também usa —
 // evita ciclo de módulos); reexportado aqui para os importadores antigos.
 import { productFileUrl } from '@/lib/productFileUrl'
+import { mediaFileUrl, removeMediaFile, uploadMediaFile } from '@/lib/supabase/media'
 export { productFileUrl }
 
 // Produtos e categorias migrados para o Supabase.
@@ -357,49 +358,76 @@ export const customersService = {
 }
 
 export const heroSlidesService = {
-  // Slides do carrossel do hero da home. `activeOnly` é usado pela página
-  // pública; o painel lista todos. Imagens são arquivos do PocketBase: a URL
-  // pública do arquivo vem de pb.files.getURL.
-  list: () => pb.collection('hero_slides').getFullList<HeroSlide>({ sort: 'sort,created' }),
-  listActive: () =>
-    pb.collection('hero_slides').getFullList<HeroSlide>({
-      sort: 'sort,created',
-      filter: pb.filter('active = {:active}', { active: true }),
-    }),
-  create: (data: Partial<HeroSlide>, image?: File | null) => {
-    const form = new FormData()
-    Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) form.append(key, String(value))
-    })
-    if (image) form.append('image', image)
-    return pb.collection('hero_slides').create<HeroSlide>(form)
+  list: async (): Promise<HeroSlide[]> => {
+    const { data, error } = await supabase.from('hero_slides').select('*')
+      .order('sort', { ascending: true }).order('created_at', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map((row: any) => ({
+      ...row, image: row.image ?? '', created: row.created_at ?? row.created ?? '',
+      updated: row.updated_at ?? row.updated ?? '',
+    }))
   },
-  update: (id: string, data: Partial<HeroSlide>, image?: File | null) => {
-    const form = new FormData()
-    Object.entries(data).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) form.append(key, String(value))
-    })
-    if (image) form.append('image', image)
-    return pb.collection('hero_slides').update<HeroSlide>(id, form)
+  listActive: async (): Promise<HeroSlide[]> => {
+    const { data, error } = await supabase.from('hero_slides').select('*').eq('active', true)
+      .order('sort', { ascending: true }).order('created_at', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map((row: any) => ({
+      ...row, image: row.image ?? '', created: row.created_at ?? row.created ?? '',
+      updated: row.updated_at ?? row.updated ?? '',
+    }))
   },
-  move: async (id: string, direction: 'up' | 'down') => {
-    const records = await pb.collection('hero_slides').getFullList<HeroSlide>({
-      sort: 'sort,created',
-    })
+  create: async (data: Partial<HeroSlide>, image?: File | null): Promise<HeroSlide> => {
+    if (!image) throw new Error('Escolha uma imagem para o slide.')
+    const id = crypto.randomUUID()
+    const uploadedPath = await uploadMediaFile('hero-slides', id, image)
+    const payload = { id, image: uploadedPath, title: data.title ?? '', subtitle: data.subtitle ?? '',
+      sort: Number(data.sort ?? 0), active: data.active ?? true }
+    const { data: inserted, error } = await supabase.from('hero_slides').insert(payload).select('*').single()
+    if (error) {
+      await removeMediaFile(uploadedPath).catch(() => undefined)
+      throwSupabaseError(error)
+    }
+    return { ...inserted, created: inserted.created_at ?? '', updated: inserted.updated_at ?? '' } as HeroSlide
+  },
+  update: async (id: string, data: Partial<HeroSlide>, image?: File | null): Promise<HeroSlide> => {
+    const { data: current, error: readError } = await supabase.from('hero_slides').select('*').eq('id', id).single()
+    throwSupabaseError(readError)
+    const uploadedPath = image ? await uploadMediaFile('hero-slides', id, image) : ''
+    const payload: Record<string, unknown> = {
+      title: data.title ?? current.title ?? '', subtitle: data.subtitle ?? current.subtitle ?? '',
+      sort: data.sort ?? current.sort ?? 0, active: data.active ?? current.active ?? true,
+      updated_at: new Date().toISOString(),
+    }
+    if (uploadedPath) payload.image = uploadedPath
+    const { data: saved, error } = await supabase.from('hero_slides').update(payload).eq('id', id).select('*').single()
+    if (error) {
+      if (uploadedPath) await removeMediaFile(uploadedPath).catch(() => undefined)
+      throwSupabaseError(error)
+    }
+    if (uploadedPath && current.image) await removeMediaFile(current.image).catch((e) => console.warn('Falha ao limpar imagem anterior do slide:', e))
+    return { ...saved, created: saved.created_at ?? '', updated: saved.updated_at ?? '' } as HeroSlide
+  },
+  move: async (id: string, direction: 'up' | 'down'): Promise<void> => {
+    const records = await heroSlidesService.list()
     const index = records.findIndex((slide) => slide.id === id)
-    const swapWith = direction === 'up' ? index - 1 : index + 1
-    if (index === -1 || swapWith < 0 || swapWith >= records.length) return
-    // Troca os dois e regrava sort = posição + 1 para TODOS: dois slides com
-    // sort igual (ou 0) não trocariam de lugar se só trocássemos os valores.
+    const target = direction === 'up' ? index - 1 : index + 1
+    if (index < 0 || target < 0 || target >= records.length) return
     const reordered = [...records]
-    ;[reordered[index], reordered[swapWith]] = [reordered[swapWith], reordered[index]]
-    const batch = pb.createBatch()
-    reordered.forEach((slide, position) => {
-      batch.collection('hero_slides').update(slide.id, { sort: position + 1 })
-    })
-    await batch.send()
+    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+    for (const [position, slide] of reordered.entries()) {
+      const { error } = await supabase.from('hero_slides')
+        .update({ sort: position + 1, updated_at: new Date().toISOString() }).eq('id', slide.id)
+      throwSupabaseError(error)
+    }
   },
-  remove: (id: string) => pb.collection('hero_slides').delete(id),
+  remove: async (id: string): Promise<void> => {
+    const { data: current, error: readError } = await supabase.from('hero_slides').select('image').eq('id', id).single()
+    throwSupabaseError(readError)
+    const { error } = await supabase.from('hero_slides').delete().eq('id', id)
+    throwSupabaseError(error)
+    if (current?.image) await removeMediaFile(current.image).catch((e) => console.warn('Falha ao limpar imagem do slide:', e))
+  },
+  imageUrl: (slide: Pick<HeroSlide, 'id' | 'image'>) => mediaFileUrl(slide.image, 'hero-slides', slide.id),
 }
 
 export const settingsService = {

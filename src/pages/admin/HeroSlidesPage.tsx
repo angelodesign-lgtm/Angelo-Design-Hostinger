@@ -12,7 +12,6 @@ import {
 import type { HeroSlide } from '@/lib/types'
 import { heroSlidesService } from '@/services/store'
 import { errorMessage } from '@/lib/format'
-import pb from '@/lib/pocketbase/client'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
@@ -157,8 +156,7 @@ export default function HeroSlidesPage() {
     }
   }
 
-  const slidesUrl = (slide: HeroSlide) =>
-    slide.image ? pb.files.getURL(slide as never, slide.image) : ''
+  const slidesUrl = (slide: HeroSlide) => heroSlidesService.imageUrl(slide)
 
   return (
     <>

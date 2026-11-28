@@ -12,7 +12,6 @@ import {
   Truck,
   WalletCards,
 } from 'lucide-react'
-import pb from '@/lib/pocketbase/client'
 import type { Product } from '@/lib/types'
 import { heroSlidesService, productsService } from '@/services/store'
 import { ProductCard } from '@/components/ProductCard'
@@ -42,7 +41,7 @@ export default function HomePage() {
         setSlides(
           records.map((slide) => ({
             ...slide,
-            imageUrl: pb.files.getURL(slide, slide.image),
+            imageUrl: heroSlidesService.imageUrl(slide),
           })),
         ),
       )

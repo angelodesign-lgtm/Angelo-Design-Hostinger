@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight, ImageIcon, Plus, Trash2 } from 'lucide-react
 import type { PortfolioItem } from '@/lib/types'
 import { portfolioService } from '@/services/portfolio'
 import { errorMessage } from '@/lib/format'
-import pb from '@/lib/pocketbase/client'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
@@ -145,8 +144,7 @@ export default function PortfolioPage() {
     }
   }
 
-  const imageUrl = (item: PortfolioItem) =>
-    item.image ? pb.files.getURL(item as never, item.image) : ''
+  const imageUrl = (item: PortfolioItem) => portfolioService.imageUrl(item)
 
   return (
     <>
