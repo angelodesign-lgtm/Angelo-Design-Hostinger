@@ -4,7 +4,8 @@ import type { Order } from '@/lib/types'
 import { money, errorMessage } from '@/lib/format'
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader'
 import { LoadingState } from '@/components/LoadingState'
-import { DocumentPrintView, type DocPayloadData } from '@/components/admin/DocumentPrintView'
+import type { DocPayloadData } from '@/components/admin/DocumentPrintView'
+import '@/components/admin/documentPreview.css'
 import { DocumentPrintPages } from '@/components/admin/DocumentPrintPages'
 import { openPrintWindow } from '@/components/admin/printWindow'
 import { buildDocumentPdf, shareDocumentPdf, STORE_WHATSAPP } from '@/components/admin/documentPdf'
@@ -604,15 +605,18 @@ export default function DocumentsPage() {
 
       {/* Modal de visualização / impressão */}
       <Dialog open={Boolean(viewing)} onOpenChange={(open) => !open && setViewing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="w-[95vw] max-w-[1100px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Visualizar documento</DialogTitle>
             <DialogDescription>
-              Confira os dados e clique em Imprimir — abre uma janela limpa somente com o documento
-              e envia direto para a impressão/PDF.
+              Esta é a versão que será utilizada na impressão e no PDF enviado pelo WhatsApp.
             </DialogDescription>
           </DialogHeader>
-          {viewing ? <DocumentPrintView data={viewing} /> : null}
+          {viewing ? (
+            <div className="document-preview-root overflow-x-hidden rounded-md bg-neutral-100 p-3">
+              <DocumentPrintPages data={viewing} assets={printAssets} />
+            </div>
+          ) : null}
           <DialogFooter className="sm:justify-end">
             <Button variant="outline" onClick={() => setViewing(null)}>
               Fechar

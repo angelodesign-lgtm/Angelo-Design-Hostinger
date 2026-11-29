@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap');
+
 /*
  * Estilos da folha de impressão dos documentos do painel (usados APENAS na
  * janela dedicada de impressão — printWindow.tsx — e pelo fallback em iframe).
@@ -16,7 +18,7 @@ html,
 body {
   background: #f5f5f5;
   font-family:
-    'Inter',
+    'DM Sans',
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -111,4 +113,9 @@ body {
 /* Botão de copiar Pix: visível só na tela do modal, nunca na folha. */
 .no-print {
   /* sem estilo extra na tela; some no @media print acima */
+}
+
+/* Mesma tipografia do site na impressão e no PDF. */
+.font-display {
+  font-family: 'Manrope', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
 }

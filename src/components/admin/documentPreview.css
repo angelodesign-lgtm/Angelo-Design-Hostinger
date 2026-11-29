@@ -1,0 +1,77 @@
+/* Pré-visualização: mesmas dimensões e peças da folha usada na impressão e no PDF.
+   Os seletores ficam limitados ao modal para não alterar o restante do painel. */
+.document-preview-root {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  color: #171717;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.document-preview-root .doc-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 296mm;
+  padding: 12mm 15mm;
+  margin: 0 auto 24px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.15);
+}
+
+.document-preview-root .doc-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 60%;
+  max-width: 400px;
+  height: auto;
+  transform: translate(-50%, -50%);
+  opacity: 0.08;
+  pointer-events: none;
+  user-select: none;
+}
+
+.document-preview-root .doc-page-number {
+  position: absolute;
+  right: 0;
+  bottom: 3mm;
+  left: 0;
+  text-align: center;
+  font-size: 10px;
+  color: #a3a3a3;
+}
+
+.document-preview-root .doc-footer-bar {
+  position: absolute;
+  right: 15mm;
+  bottom: 10mm;
+  left: 15mm;
+  z-index: 10;
+}
+
+.document-preview-root .font-display {
+  font-family: 'Manrope', 'DM Sans', system-ui, sans-serif;
+}
+
+
+/* Em telas menores, reduz somente a visualização dentro do modal.
+   A folha continua com 210 mm e a impressão/PDF não são afetados. */
+@media (max-width: 900px) {
+  .document-preview-root {
+    zoom: 0.82;
+  }
+}
+
+@media (max-width: 700px) {
+  .document-preview-root {
+    zoom: 0.68;
+  }
+}
+
+@media (max-width: 520px) {
+  .document-preview-root {
+    zoom: 0.52;
+  }
+}
