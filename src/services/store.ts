@@ -318,21 +318,115 @@ export const couponsService = {
   remove: (id: string) => pb.collection('coupons').delete(id),
 }
 
+const mapInventoryRow = (row: any): InventoryItem => ({
+  ...row,
+  supplier: row.supplier ?? '',
+  created: row.created_at ?? row.created ?? '',
+  updated: row.updated_at ?? row.updated ?? '',
+})
+
+const mapPayableRow = (row: any): Payable => ({
+  ...row,
+  category: row.category ?? '',
+  notes: row.notes ?? '',
+  created: row.created_at ?? row.created ?? '',
+  updated: row.updated_at ?? row.updated ?? '',
+})
+
+const mapCostCalculationRow = (row: any): CostCalculation => ({
+  ...row,
+  width: row.width ?? 0,
+  height: row.height ?? 0,
+  material_cost_sqm: row.material_cost_sqm ?? 0,
+  finish_cost_unit: row.finish_cost_unit ?? 0,
+  labor_cost: row.labor_cost ?? 0,
+  waste_percent: row.waste_percent ?? 0,
+  margin_percent: row.margin_percent ?? 0,
+  total_cost: row.total_cost ?? 0,
+  unit_cost: row.unit_cost ?? 0,
+  suggested_price: row.suggested_price ?? 0,
+  created: row.created_at ?? row.created ?? '',
+})
+
+const withoutTimestamps = <T extends { created?: string; updated?: string }>(data: T) => {
+  const { created: _created, updated: _updated, ...payload } = data
+  return payload
+}
+
 export const inventoryService = {
-  list: () => pb.collection('inventory').getFullList<InventoryItem>({ sort: 'name' }),
-  create: (data: Partial<InventoryItem>) => pb.collection('inventory').create<InventoryItem>(data),
-  update: (id: string, data: Partial<InventoryItem>) =>
-    pb.collection('inventory').update<InventoryItem>(id, data),
-  remove: (id: string) => pb.collection('inventory').delete(id),
+  list: async (): Promise<InventoryItem[]> => {
+    const { data, error } = await supabase
+      .from('inventory')
+      .select('*')
+      .order('name', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map(mapInventoryRow)
+  },
+
+  create: async (data: Partial<InventoryItem>): Promise<InventoryItem> => {
+    const { data: row, error } = await supabase
+      .from('inventory')
+      .insert(withoutTimestamps(data))
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapInventoryRow(row)
+  },
+
+  update: async (id: string, data: Partial<InventoryItem>): Promise<InventoryItem> => {
+    const { data: row, error } = await supabase
+      .from('inventory')
+      .update(withoutTimestamps(data))
+      .eq('id', id)
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapInventoryRow(row)
+  },
+
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('inventory').delete().eq('id', id)
+    throwSupabaseError(error)
+  },
 }
 
 export const payablesService = {
-  list: () => pb.collection('payables').getFullList<Payable>({ sort: 'due_date' }),
-  create: (data: Partial<Payable>) => pb.collection('payables').create<Payable>(data),
-  update: (id: string, data: Partial<Payable>) =>
-    pb.collection('payables').update<Payable>(id, data),
-  remove: (id: string) => pb.collection('payables').delete(id),
+  list: async (): Promise<Payable[]> => {
+    const { data, error } = await supabase
+      .from('payables')
+      .select('*')
+      .order('due_date', { ascending: true })
+    throwSupabaseError(error)
+    return (data ?? []).map(mapPayableRow)
+  },
+
+  create: async (data: Partial<Payable>): Promise<Payable> => {
+    const { data: row, error } = await supabase
+      .from('payables')
+      .insert(withoutTimestamps(data))
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapPayableRow(row)
+  },
+
+  update: async (id: string, data: Partial<Payable>): Promise<Payable> => {
+    const { data: row, error } = await supabase
+      .from('payables')
+      .update(withoutTimestamps(data))
+      .eq('id', id)
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapPayableRow(row)
+  },
+
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('payables').delete().eq('id', id)
+    throwSupabaseError(error)
+  },
 }
+
 
 export const financeService = {
   list: () =>
@@ -345,10 +439,29 @@ export const financeService = {
 }
 
 export const costService = {
-  list: () => pb.collection('cost_calculations').getFullList<CostCalculation>({ sort: '-created' }),
-  create: (data: Partial<CostCalculation>) =>
-    pb.collection('cost_calculations').create<CostCalculation>(data),
-  remove: (id: string) => pb.collection('cost_calculations').delete(id),
+  list: async (): Promise<CostCalculation[]> => {
+    const { data, error } = await supabase
+      .from('cost_calculations')
+      .select('*')
+      .order('created_at', { ascending: false })
+    throwSupabaseError(error)
+    return (data ?? []).map(mapCostCalculationRow)
+  },
+
+  create: async (data: Partial<CostCalculation>): Promise<CostCalculation> => {
+    const { data: row, error } = await supabase
+      .from('cost_calculations')
+      .insert(withoutTimestamps(data))
+      .select('*')
+      .single()
+    throwSupabaseError(error)
+    return mapCostCalculationRow(row)
+  },
+
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('cost_calculations').delete().eq('id', id)
+    throwSupabaseError(error)
+  },
 }
 
 export const customersService = {
