@@ -277,39 +277,156 @@ export const productCategoriesService = {
   },
 }
 
+
+const mapCartRow = (row: any): CartRecord => ({
+  id: row.id,
+  customer: row.customer_id ?? row.customer ?? '',
+  items: Array.isArray(row.items) ? row.items : [],
+  created: row.created_at ?? row.created ?? '',
+  updated: row.updated_at ?? row.updated ?? '',
+})
+
 export const cartService = {
-  getCurrent: async () => {
-    const records = await pb.collection('carts').getFullList<CartRecord>({ sort: '-updated' })
-    return records[0] ?? null
+  getCurrent: async (): Promise<CartRecord | null> => {
+    const { data: authData, error: authError } = await supabase.auth.getUser()
+    throwSupabaseError(authError)
+
+    if (!authData.user) return null
+
+    const { data, error } = await supabase
+      .from('carts')
+      .select('*')
+      .eq('customer_id', authData.user.id)
+      .maybeSingle()
+
+    throwSupabaseError(error)
+    return data ? mapCartRow(data) : null
   },
-  create: (customer: string, items: CartRecord['items']) =>
-    pb.collection('carts').create<CartRecord>({ customer, items }),
-  update: (id: string, items: CartRecord['items']) =>
-    pb.collection('carts').update<CartRecord>(id, { items }),
-  remove: (id: string) => pb.collection('carts').delete(id),
+
+  create: async (customer: string, items: CartRecord['items']): Promise<CartRecord> => {
+    const { data, error } = await supabase
+      .from('carts')
+      .upsert(
+        { customer_id: customer, items },
+        { onConflict: 'customer_id' },
+      )
+      .select('*')
+      .single()
+
+    throwSupabaseError(error)
+    return mapCartRow(data)
+  },
+
+  update: async (id: string, items: CartRecord['items']): Promise<CartRecord> => {
+    const { data, error } = await supabase
+      .from('carts')
+      .update({ items, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('*')
+      .single()
+
+    throwSupabaseError(error)
+    return mapCartRow(data)
+  },
+
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('carts').delete().eq('id', id)
+    throwSupabaseError(error)
+  },
+}
+
+
+const mapOrderRow = (row: any): Order => ({
+  ...row,
+  customer: row.customer_id ?? row.customer ?? '',
+  created: row.created_at ?? row.created ?? '',
+  updated: row.updated_at ?? row.updated ?? '',
+  items: Array.isArray(row.items) ? row.items : [],
+})
+
+const mapOrderPayload = (data: Partial<Order>): Record<string, unknown> => {
+  const { customer, created, updated, ...payload } = data
+  return {
+    ...payload,
+    ...(customer !== undefined ? { customer_id: customer } : {}),
+    ...(created !== undefined ? { created_at: created } : {}),
+    ...(updated !== undefined ? { updated_at: updated } : {}),
+  }
 }
 
 export const ordersService = {
-  // Área do cliente: sem os arquivados (ficam na aba "Arquivados" de Minha
-  // conta). O painel usa listAll (orders completo) ou listArchived.
-  list: () =>
-    pb.collection('orders').getFullList<Order>({
-      sort: '-created',
-      filter: pb.filter('archived != {:archived}', { archived: true }),
-    }),
-  listAll: () => pb.collection('orders').getFullList<Order>({ sort: '-created' }),
-  listArchived: () =>
-    pb.collection('orders').getFullList<Order>({
-      sort: '-created',
-      filter: pb.filter('archived = {:archived}', { archived: true }),
-    }),
-  update: (id: string, data: Partial<Order>) => pb.collection('orders').update<Order>(id, data),
-  // Arquivar/desarquivar é só organização visual do painel: muda o campo
-  // `archived`, nunca o status de pagamento/produção nem o financeiro.
-  setArchived: (id: string, archived: boolean) =>
-    pb.collection('orders').update<Order>(id, { archived }),
-  remove: (id: string) => pb.collection('orders').delete(id),
+  // Pedidos não arquivados.
+  list: async (): Promise<Order[]> => {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('archived', false)
+      .order('created_at', { ascending: false })
+
+    throwSupabaseError(error)
+    return (data ?? []).map(mapOrderRow)
+  },
+
+  // Todos os pedidos visíveis ao usuário conforme as políticas RLS.
+  listAll: async (): Promise<Order[]> => {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    throwSupabaseError(error)
+    return (data ?? []).map(mapOrderRow)
+  },
+
+  // Pedidos arquivados.
+  listArchived: async (): Promise<Order[]> => {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('archived', true)
+      .order('created_at', { ascending: false })
+
+    throwSupabaseError(error)
+    return (data ?? []).map(mapOrderRow)
+  },
+
+  // Atualização administrativa do pedido.
+  update: async (id: string, data: Partial<Order>): Promise<Order> => {
+    const { data: row, error } = await supabase
+      .from('orders')
+      .update(mapOrderPayload(data))
+      .eq('id', id)
+      .select('*')
+      .single()
+
+    throwSupabaseError(error)
+    return mapOrderRow(row)
+  },
+
+  // Arquivar ou desarquivar sem alterar status ou informações financeiras.
+  setArchived: async (id: string, archived: boolean): Promise<Order> => {
+    const { data: row, error } = await supabase
+      .from('orders')
+      .update({ archived })
+      .eq('id', id)
+      .select('*')
+      .single()
+
+    throwSupabaseError(error)
+    return mapOrderRow(row)
+  },
+
+  // A exclusão respeita as políticas RLS já existentes no Supabase.
+  remove: async (id: string): Promise<void> => {
+    const { error } = await supabase
+      .from('orders')
+      .delete()
+      .eq('id', id)
+
+    throwSupabaseError(error)
+  },
 }
+
 
 export const couponsService = {
   list: () => pb.collection('coupons').getFullList<Coupon>({ sort: '-active,code' }),
